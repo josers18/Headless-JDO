@@ -426,20 +426,9 @@ body {
 .obs-trace-entry { margin-block: 8px 0; }
 .obs-trace-link { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; font: 500 12px/1.3 system-ui,sans-serif; color: var(--hz-text-muted); }
 .obs-trace-link:hover { color: var(--brand-link,var(--hz-accent)); }
-.obs-trace { position: fixed; inset: 0 0 0 auto; margin: 0; height: 100dvh; max-height: 100dvh; width: min(510px, 100%); max-width: 100%; padding: clamp(22px,3vw,34px); overflow-y: auto; background: var(--hz-surface); color: var(--hz-text); border: 1px solid var(--hz-border-soft); }
-.obs-trace::backdrop { background: rgb(10 12 20 / .4); }
-[data-detail-layout=center] .obs-trace { inset: 0; margin: auto; border-radius: 12px; width: min(660px,94vw); height: fit-content; max-height: 86dvh; }
-.obs-trace header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
-.obs-trace header small { color: var(--hz-text-muted); font-size: 13px; }
-.obs-trace header h2 { margin-top: 5px; font: 550 27px/1.2 system-ui,sans-serif; letter-spacing: -.035em; }
-.obs-trace header button { padding: 8px; }
 .obs-trace-stats { display: flex; flex-wrap: wrap; gap: 26px; margin: 22px 0 10px; border-block: 1px solid var(--hz-border-soft); padding: 16px 0; }
 .obs-trace-stats dt,.obs-trace-status { font: 13px/1.5 system-ui,sans-serif; color: var(--hz-text-muted); }
 .obs-trace-stats dd { font: 500 24px/1.5 system-ui,sans-serif; font-variant-numeric: tabular-nums; }
-.obs-trace-events { display: grid; gap: 18px; margin-top: 22px; }
-.obs-trace-events .group.relative { padding: 12px 0; border: 0; border-bottom: 1px solid var(--hz-border-soft); background: transparent; }
-.obs-trace-events pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--hz-bg); color: var(--hz-text); line-height: 1.55; }
-.obs-trace-events button { flex-wrap: wrap; overflow-wrap: anywhere; }
 @media (min-width: 1280px) {
   .obs-shell .observatory-home { display: grid; grid-template-columns: 132px minmax(0,1fr); column-gap: clamp(22px,2vw,38px); }
   .observatory-home > :is(.obs-mast,.obs-grid) { grid-column: 2; }
@@ -471,16 +460,9 @@ body {
 .obs-signals [aria-label="Refresh signals"] { padding: 4px 0; font-size: 12px; color: var(--brand-link,var(--hz-accent)); border: 0; text-transform: none; letter-spacing: normal; }
 .obs-life li { flex-wrap: wrap; }
 .obs-prep-note { margin-top: 18px; padding: 14px 16px; border-left: 2px solid var(--brand-secondary,var(--hz-accent)); border-radius: 3px; background: var(--hz-bg); }
-.obs-prep-note h4,.obs-trace-call h4 { color: var(--hz-text-muted); font: 600 12px/1.45 system-ui,sans-serif; }
+.obs-prep-note h4 { color: var(--hz-text-muted); font: 600 12px/1.45 system-ui,sans-serif; }
 .obs-prep-note p { margin-top: 6px; font: 400 18px/1.4 Georgia,serif; }
 .obs-trace-model { font-size: 13px; color: var(--hz-text-muted); margin-top: 14px; overflow-wrap: anywhere; }
-.obs-trace-call { padding: 12px 0; border-bottom: 1px solid var(--hz-border-soft); }
-.obs-trace-call button { display: grid; width: 100%; grid-template-columns: 16px minmax(0,1fr) auto; gap: 10px; align-items: center; text-align: left; }
-.obs-trace-call strong,.obs-trace-call small { display: block; overflow-wrap: anywhere; }
-.obs-trace-call strong { font-size: 14px; font-weight: 550; }
-.obs-trace-call small { font-size: 12px; color: var(--hz-text-muted); }
-.obs-trace-call h4 { margin: 12px 0 4px; }
-.obs-trace-call pre { padding: 12px; border-radius: 4px; font-size: 12px; max-height: 18rem; overflow: auto; }
 @container (min-width: 320px) {
   .obs-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .obs-metric[data-primary] { grid-column: 1 / -1; }

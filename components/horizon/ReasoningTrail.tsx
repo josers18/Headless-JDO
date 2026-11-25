@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Loader2, Check, X, Activity, ShieldOff } from "lucide-react";
-import { cn, formatToolLeafForDisplay } from "@/lib/utils";
+import { X, Activity } from "lucide-react";
+import { formatToolLeafForDisplay } from "@/lib/utils";
 
 export interface Step {
   server: string;
@@ -36,7 +36,7 @@ type Group =
       server: string;
       tool: string;
       count: number;
-      firstPreview: string;
+      steps: Step[];
       status: "error";
       originalIndex: number;
       /** Iteration the collapsed run belongs to (from its first step). */
@@ -117,8 +117,9 @@ export function ReasoningTrail({
         setOpen(true);
       }}><Activity className="glyph" size={15} />Reasoning trail</button>
       {open && <dialog ref={dialog} className="obs-trace" aria-label="Reasoning trail" onClose={() => setOpen(false)}>
-        <header><div><small>{source}</small><h2>Reasoning trail</h2></div>
-          <button type="button" aria-label="Close reasoning trail" onClick={() => dialog.current?.close()}><X size={24}/></button></header>
+        <div className="drawerhead"><small>{source}</small>
+          <button type="button" className="drawer-x" aria-label="Close reasoning trail" onClick={() => dialog.current?.close()}><X size={24}/></button></div>
+        <h2>Reasoning trail</h2>
         {inferenceMeta && <p className="obs-trace-model">{inferenceMeta.backend} · {inferenceMeta.model}</p>}
         <dl className="obs-trace-stats">
           <div><dt>Tool calls</dt><dd>{steps.length}</dd></div>
@@ -126,7 +127,7 @@ export function ReasoningTrail({
           <div><dt>Tokens {totalTokens.exact ? "used" : "(estimated)"}</dt><dd>{totalTokens.total.toLocaleString()}</dd></div></>}
         </dl>
         <p className="obs-trace-status">{[counts.ok && counts.ok+" completed", counts.running && counts.running+" running", counts.handled && counts.handled+" handled", counts.errors && counts.errors+" failed"].filter(Boolean).join(" · ")}</p>
-        <div className="obs-trace-events">{showIterationGroups
+        <h3>Execution details</h3><div>{showIterationGroups
           ? <IterationGroupedTrail groups={groups} iterationUsage={iterationUsage}/>
           : groups.map(g => <GroupBody key={g.originalIndex} group={g}/>)}</div>
       </dialog>}
@@ -142,12 +143,11 @@ function GroupBody({ group }: { group: Group }) {
       {group.kind === "single" ? (
         <TrailRow step={group.step} />
       ) : (
-        <AggregateRow
-          server={group.server}
-          tool={group.tool}
-          count={group.count}
-          firstPreview={group.firstPreview}
-        />
+        <details className="trace-call">
+          <summary>{formatToolLeafForDisplay(group.tool)} · {group.count} failed attempts</summary>
+          <p>{group.server}</p>
+          {group.steps.map((step,index)=><TrailRow key={index} step={step} />)}
+        </details>
       )}
     </div>
   );
@@ -165,16 +165,8 @@ function TurnSection({
 }) {
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center gap-2 pt-1.5 first:pt-0">
-        <span className="text-[9px] uppercase tracking-[0.18em] text-text-muted/60">
-          turn {usage.iteration}
-        </span>
-        <span className="h-px flex-1 bg-border-soft/40" />
-        <span className="font-mono text-[9px] tabular-nums text-text-muted/70">
-          {usage.exact ? "" : "≈"}
-          {fmtTok(usage.inputTokens)} in / {fmtTok(usage.outputTokens)} out{usage.durationMs!=null && " · "+(usage.durationMs/1000).toFixed(2)+" s"}
-        </span>
-      </div>
+      <h4>Turn {usage.iteration}</h4>
+      <p className="sub">{usage.exact ? "" : "≈"}{fmtTok(usage.inputTokens)} tokens in · {fmtTok(usage.outputTokens)} out{usage.durationMs!=null && " · "+(usage.durationMs/1000).toFixed(2)+" s"}</p>
       {groups.map((g, i) => (
         <GroupBody key={`grp-${g.originalIndex}-${i}`} group={g} />
       ))}
@@ -236,67 +228,6 @@ function IterationGroupedTrail({
   );
 }
 
-// Aggregate row — used when consecutive error rows from the same
-// server+tool share an error signature. Shows one line with ×N so the
-// trail isn't a wall of identical red rows. Still expandable to see the
-// original payload.
-function AggregateRow({
-  server,
-  tool,
-  count,
-  firstPreview,
-}: {
-  server: string;
-  tool: string;
-  count: number;
-  firstPreview: string;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const formatted = useMemo(() => prettyPreview(firstPreview), [firstPreview]);
-  const isBlocked = /blocked by schema-mismatch breaker/i.test(firstPreview);
-
-  return (
-    <div className="group relative rounded-md border border-amber-400/15 bg-amber-400/5 px-3 py-2 transition-colors">
-      <button
-        type="button"
-        onClick={() => setExpanded((e) => !e)}
-        className="flex w-full items-center gap-2 text-left font-mono text-[11.5px]"
-      >
-        <ShieldOff
-          size={11}
-          strokeWidth={2.4}
-          className="shrink-0 text-amber-300"
-        />
-        <span className="text-accent">{server}</span>
-        <span className="text-text-muted/70">
-          .{formatToolLeafForDisplay(tool)}
-        </span>
-        <span className="ml-2 rounded border border-amber-400/30 bg-amber-400/10 px-1.5 py-[1px] text-[10px] tabular-nums text-amber-200/90">
-          ×{count}
-        </span>
-        <span className="ml-auto truncate text-[10px] text-text-muted/60">
-          {isBlocked
-            ? "breaker — further calls suppressed"
-            : `${count} guesses caught — recovered`}
-        </span>
-        <ChevronRight
-          size={11}
-          className={cn(
-            "ml-2 shrink-0 text-text-muted/50 transition-transform duration-fast",
-            expanded && "rotate-90"
-          )}
-        />
-      </button>
-      {expanded && (
-        <pre className="mt-2 max-h-[240px] overflow-auto rounded-md border border-amber-400/30 bg-black/40 px-3 py-2 font-mono text-[11px] leading-snug text-amber-200/90">
-
-          {formatted && "Response preview\n"+formatted}
-        </pre>
-      )}
-    </div>
-  );
-}
-
 // Collapse consecutive same-server, same-tool error rows whose previews
 // share an error signature. Non-error rows and heterogeneous sequences
 // render as individual single rows. We only collapse runs of 2+ matching
@@ -321,7 +252,7 @@ function collapseGroups(steps: Step[]): Group[] {
     while (j < steps.length) {
       const next = steps[j];
       if (!next) break;
-      if (errorSignature(next) !== sig) break;
+      if (next.iteration !== s.iteration || errorSignature(next) !== sig) break;
       j++;
     }
     const run = j - i;
@@ -331,7 +262,7 @@ function collapseGroups(steps: Step[]): Group[] {
         server: s.server,
         tool: s.tool,
         count: run,
-        firstPreview: s.preview ?? "",
+        steps: steps.slice(i,j),
         status: "error",
         originalIndex: i,
         iteration: s.iteration,
@@ -376,54 +307,15 @@ function errorSignature(step: Step): string | null {
 // colored left rail + danger color on the preview so they're instantly
 // legible.
 function TrailRow({ step }: { step: Step }) {
-  const [expanded, setExpanded] = useState(false);
-  const canExpand = Boolean(step.preview || step.input);
-  const formatted = useMemo(
-    () => (step.preview ? prettyPreview(step.preview) : ""),
-    [step.preview]
-  );
-  const handled = step.status === "error" && isHandledError(step);
-  const status = handled ? "Handled" : step.status === "running" ? "Running" : step.status === "error" ? "Failed" : step.status === "ok" ? "Completed" : "Recorded";
-
-  return <article className="obs-trace-call">
-    <button type="button" disabled={!canExpand} aria-expanded={canExpand ? expanded : undefined} onClick={() => setExpanded(!expanded)}>
-      <StatusDot status={step.status} handled={handled}/>
-      <span><small>{[step.server, status].filter(Boolean).join(" · ")}</small><strong>{formatToolLeafForDisplay(step.tool)}</strong></span>
-      {canExpand && <ChevronRight size={16} className={expanded ? "rotate-90" : ""}/>}
-    </button>
-    {expanded && <div>
-      {step.resultTokens != null && <small>Estimated result size · {step.resultTokens.toLocaleString()} tokens</small>}
-      {step.input != null && <><h4>Request arguments</h4><pre>{JSON.stringify(step.input,(k,v)=>/authorization|credential|password|secret|access.token|refresh.token|api.key/i.test(k)?"[redacted]":v,2)}</pre></>}
-      {formatted && <><h4>Response preview</h4><pre>{formatted}</pre></>}
-    </div>}
-  </article>;
-}
-
-function StatusDot({
-  status,
-  handled = false,
-}: {
-  status?: Step["status"];
-  handled?: boolean;
-}) {
-  if (status === "running")
-    return <Loader2 size={11} className="shrink-0 animate-spin text-accent" />;
-  if (status === "error") {
-    if (handled)
-      return (
-        <ShieldOff
-          size={11}
-          strokeWidth={2.4}
-          className="shrink-0 text-amber-300"
-        />
-      );
-    return <X size={11} strokeWidth={2.6} className="shrink-0 text-red-400" />;
-  }
-  if (status === "ok")
-    return <Check size={11} strokeWidth={2.6} className="shrink-0 text-emerald-400" />;
-  return (
-    <span className="h-[6px] w-[6px] shrink-0 rounded-full bg-text-muted/40" />
-  );
+  const status = isHandledError(step) && step.status === "error" ? "Handled" :
+    step.status === "error" ? "Failed" : step.status === "ok" ? "Completed" :
+    step.status === "running" ? "Running" : "Recorded";
+  return <details className="trace-call">
+    <summary>{step.server} · {formatToolLeafForDisplay(step.tool)} · {status}</summary>
+    {step.resultTokens != null && <p className="sub">Estimated result size · {step.resultTokens.toLocaleString()} tokens</p>}
+    {step.input != null && <><h4>Request arguments</h4><pre>{JSON.stringify(step.input,(k,v)=>/authorization|credential|password|secret|access.token|refresh.token|api.key/i.test(k)?"[redacted]":v,2)}</pre></>}
+    {step.preview && <><h4>Response preview</h4><pre>{prettyPreview(step.preview)}</pre></>}
+  </details>;
 }
 
 // A "handled" error is one whose preview matches a known schema-mismatch

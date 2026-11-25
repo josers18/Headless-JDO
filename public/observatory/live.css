@@ -59,7 +59,6 @@ body .section-rail[hidden] { visibility:hidden;display:none }
 #workspace-ask .ask-pair {border:0;background:transparent}
 #workspace-ask .ask-answer {padding:10px 0}
 #workspace-ask #composer {max-width:none}
-.obs-trace header {padding:0;background:transparent;border:0}
 .obs-dialog form[method=dialog] {background:none;border:0;box-shadow:none}
 body [data-detail-layout=center] dialog,.obs-dialog {color:var(--ink)}
 .obs-shell nav.section-rail[aria-label="Section navigation"] {max-width:none}
