@@ -6,15 +6,17 @@
  *            used only when primary fails — see lib/llm/provider.ts.
  */
 
+import { bedrockClient, bedrockModel, usesBedrock } from "@/lib/inference/bedrock";
 import OpenAI from "openai";
 import { optionalEnv, requireEnv } from "@/lib/utils";
 
-export type InferenceBackend = "heroku" | "onyx";
+export type InferenceBackend = "heroku" | "onyx" | "bedrock";
 
 let _herokuClient: OpenAI | null = null;
 let _onyxClient: OpenAI | null = null;
 
 export function openAiClientFor(backend: InferenceBackend): OpenAI {
+  if (backend === "bedrock") return bedrockClient();
   if (backend === "heroku") {
     if (!_herokuClient) {
       const base = requireEnv("INFERENCE_URL").replace(/\/$/, "");
@@ -43,6 +45,7 @@ export function openAiClientFor(backend: InferenceBackend): OpenAI {
 }
 
 export function modelIdFor(backend: InferenceBackend): string {
+  if (backend === "bedrock") return bedrockModel();
   if (backend === "heroku") {
     return process.env.INFERENCE_MODEL_ID ?? "claude-4-5-sonnet";
   }
@@ -55,6 +58,7 @@ export function modelIdFor(backend: InferenceBackend): string {
 
 /** True when Kimi/Onyx fallback can be attempted (both URL and key set). */
 export function isOnyxInferenceConfigured(): boolean {
+  if (usesBedrock()) return false;
   const url = optionalEnv("HEROKU_INFERENCE_ONYX_URL");
   const key = optionalEnv("HEROKU_INFERENCE_ONYX_KEY");
   return Boolean(url?.trim() && key?.trim());
@@ -70,5 +74,5 @@ export function resolveInferenceBackend(input: {
   routeHint?: string;
 }): InferenceBackend {
   if (input.inferenceBackend) return input.inferenceBackend;
-  return "heroku";
+  return usesBedrock() ? "bedrock" : "heroku";
 }

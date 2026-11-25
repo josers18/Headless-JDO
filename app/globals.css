@@ -102,16 +102,16 @@
 :root:not([data-theme]),
 html[data-theme="horizon-dark"] {
   color-scheme: dark;
-  --hz-bg: #0a0b0d;
-  --hz-surface: #111316;
-  --hz-surface2: #17191d;
-  --hz-border: #23262b;
-  --hz-border-soft: #1b1e23;
-  --hz-text: #f2f3f5;
-  --hz-text-muted: #8a8f98;
-  --hz-text-dim: #5b6069;
-  --hz-accent: #5b8def;
-  --hz-accent-dim: #3a5fa8;
+  --hz-bg: #191b29;
+  --hz-surface: #232637;
+  --hz-surface2: #2a2d3e;
+  --hz-border: #46495b;
+  --hz-border-soft: #383c4e;
+  --hz-text: #f4f1fa;
+  --hz-text-muted: #b7bacb;
+  --hz-text-dim: #9195a9;
+  --hz-accent: #d4bdf0;
+  --hz-accent-dim: #9681b3;
   --hz-accent-2: #a78bfa;
   --hz-accent-warm: #f0b37a;
 
@@ -313,3 +313,18 @@ body {
 .stagger-4 { animation-delay: 360ms; }
 .stagger-5 { animation-delay: 500ms; }
 .stagger-6 { animation-delay: 660ms; }
+
+/* Observatory home uses the active Horizon palette for every surface. */
+.observatory-home .observatory-brief{background:var(--hz-surface);border:1px solid var(--hz-border-soft);border-radius:14px;padding:clamp(18px,3vw,38px)}
+.observatory-brief h1,.observatory-brief h2{font-family:Georgia,serif;letter-spacing:-.035em}
+.observatory-settings{position:fixed;bottom:1rem;left:.65rem;z-index:55}
+.observatory-settings summary{list-style:none;cursor:pointer;border-radius:.6rem;padding:.6rem;background:var(--hz-surface);color:var(--hz-text)}
+.observatory-settings summary::-webkit-details-marker{display:none}
+.observatory-settings>div{position:absolute;bottom:0;left:3.4rem;width:15rem;border:1px solid var(--hz-border-soft);background:var(--hz-surface);border-radius:.7rem;padding:.8rem}
+.observatory-settings :is(a,span,strong){display:block;padding:.35rem;font-size:.82rem}
+.observatory-settings [aria-current]{color:var(--hz-accent);font-weight:650}
+.observatory-settings span{color:var(--hz-text-muted)}
+.workspace-conversation{position:fixed;z-index:65;bottom:1rem;left:50%;transform:translateX(-50%);width:min(720px,95vw);max-height:60dvh;overflow:auto;background:var(--hz-surface);border:1px solid var(--hz-border-soft);border-radius:12px;padding:0 16px}
+#workspace-ask .pointer-events-none.fixed{z-index:65}
+#workspace-ask .pointer-events-auto>div:first-child{max-height:55dvh;overflow:auto}
+@media(max-width:1023px){.observatory-settings{bottom:5rem}}

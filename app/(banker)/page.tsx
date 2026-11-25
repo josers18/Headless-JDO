@@ -1,3 +1,6 @@
+import { WorkspaceAsk } from "@/components/horizon/WorkspaceAsk";
+import { Settings } from "lucide-react";
+import { usesBedrock } from "@/lib/inference/bedrock";
 import { cookies } from "next/headers";
 import { HorizonMark } from "@/components/brand/HorizonMark";
 import { HeaderClock } from "@/components/horizon/HeaderClock";
@@ -14,7 +17,6 @@ import { ThemeSwitcher } from "@/components/horizon/ThemeSwitcher";
 import { UserMenu } from "@/components/horizon/UserMenu";
 import { getBankerMenuProfile } from "@/lib/salesforce/token";
 import { InstitutionDemoMode } from "@/components/horizon/InstitutionDemoMode";
-import { AskBar } from "@/components/horizon/AskBar";
 import { PulseStrip } from "@/components/horizon/PulseStrip";
 import { SignInBanner } from "@/components/horizon/SignInBanner";
 import { HorizonSignedIn } from "@/components/horizon/HorizonSignedIn";
@@ -27,12 +29,23 @@ import { SectionRail } from "@/components/horizon/SectionRail";
 // section's SSE stream into a cascade of 401s.
 export const dynamic = "force-dynamic";
 
-export default async function HorizonHome() {
+export default async function HorizonHome({ searchParams }: { searchParams: Promise<{ runtime?: string }> }) {
+  const { runtime } = await searchParams;
+  const hasAgentOAuth = Boolean(process.env.SF_AGENT_CLIENT_ID && process.env.SF_AGENT_CLIENT_SECRET);
+  const selected = runtime === "models" && hasAgentOAuth ? "models" : runtime === "coworker" && hasAgentOAuth && process.env.SF_COWORKER_AGENT_ID ? "coworker" : "horizon";
+  const primary = usesBedrock() ? "Bedrock · OpenAI" : "Horizon";
   const signedIn = Boolean((await cookies()).get("hz_sf")?.value);
   const bankerMenu = signedIn ? await getBankerMenuProfile() : null;
 
   return (
-    <main className="relative mx-auto w-full max-w-[960px] px-6 pb-56 xl:max-w-[1400px] xl:pl-[200px]">
+    <main className="observatory-home relative mx-auto w-full max-w-[960px] px-6 pb-56 xl:max-w-[1400px] xl:pl-[200px]">
+      {signedIn && <details className="observatory-settings">
+        <summary aria-label="Workspace runtime settings"><Settings size={20} /></summary>
+        <div><strong>Workspace runtime</strong>
+          {([[ "horizon", primary, true ], ["coworker", "Coworker · Search Agent", hasAgentOAuth && Boolean(process.env.SF_COWORKER_AGENT_ID)], ["models", "Agentforce Models API", hasAgentOAuth]] as const).map(([id,label,available]) =>
+            available ? <a key={id} aria-current={selected===id?"page":undefined} href={id==="horizon"?"/":"/?runtime="+id}>{label}</a> : <span key={id}>{label} · Setup required</span>)}
+        </div>
+      </details>}
       {!signedIn && (
         <>
           <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 pt-12 animate-fade-rise md:pt-16">
@@ -67,6 +80,7 @@ export default async function HorizonHome() {
               Today
             </div>
             <div className="flex items-center justify-end gap-3">
+              <WorkspaceAsk runtime={selected} label={selected==="horizon"?primary:selected==="models"?"Agentforce Models API":"Coworker · Search Agent"} />
               {bankerMenu && (
                 <UserMenu
                   bankerName={bankerMenu.name}
@@ -103,7 +117,7 @@ export default async function HorizonHome() {
                   column with Signals at the bottom (original rhythm). */}
               <div className="xl:grid xl:grid-cols-[minmax(0,3fr)_minmax(0,1fr)] xl:gap-10">
                 <div className="min-w-0">
-                <section className="mt-12 md:mt-16 animate-fade-rise stagger-1">
+                <section className="observatory-brief mt-8 animate-fade-rise stagger-1">
                   <MorningBrief />
                 </section>
 
@@ -159,7 +173,7 @@ export default async function HorizonHome() {
             </SectionContentPresenceProvider>
           </HorizonSignedIn>
 
-          <AskBar />
+
         </>
       )}
     </main>

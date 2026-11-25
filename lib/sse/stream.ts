@@ -10,6 +10,7 @@ import {
 } from "@/lib/sse/sectionCache";
 
 export type SseEvent =
+  | { type: "cached" }
   | { type: "text_delta"; text: string }
   | { type: "tool_use"; server: McpServerName; tool: string; input: unknown }
   | {
@@ -23,6 +24,7 @@ export type SseEvent =
     }
   | {
       type: "iteration_usage";
+      durationMs?: number;
       iteration: number;
       inputTokens: number;
       outputTokens: number;
@@ -105,6 +107,7 @@ export function forwardAgentEvent(
     send({
       type: "iteration_usage",
       iteration: e.iterationUsage.iteration,
+      durationMs: e.iterationUsage.durationMs,
       inputTokens: e.iterationUsage.inputTokens,
       outputTokens: e.iterationUsage.outputTokens,
       exact: e.iterationUsage.exact,
@@ -243,6 +246,7 @@ export function makeCacheableSseStream(
           cacheKey.localDay
         );
         if (!cached) return false;
+        safeSend({ type: "cached" });
         for (const e of cached.events) safeSend(e);
         safeSend({ type: "done" });
         return true;

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isOnyxInferenceConfigured } from "@/lib/llm/inferenceClients";
+import { isOnyxInferenceConfigured, resolveInferenceBackend, modelIdFor } from "@/lib/llm/inferenceClients";
 
 export const runtime = "nodejs";
 
@@ -11,6 +11,8 @@ export async function GET() {
     app: "horizon",
     time: new Date().toISOString(),
     inference: {
+      provider: resolveInferenceBackend({}),
+      model: modelIdFor(resolveInferenceBackend({})),
       kimiFallbackConfigured,
       /** @deprecated Route-based Onyx routing removed — kept false for older monitors. */
       secondaryConfigured: kimiFallbackConfigured,

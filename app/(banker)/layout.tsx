@@ -42,6 +42,7 @@ export default async function BankerLayout({
           <Suspense fallback={null}>{children}</Suspense>
         </div>
         <MobileNav signedIn={signedIn} />
+        {signedIn && <button data-open-telemetry className="fixed bottom-20 right-3 z-40 rounded-lg border border-border-soft bg-surface px-3 py-2 text-xs text-text lg:bottom-3">Model telemetry</button>}
       </div>
     </SessionUsageProvider>
   );

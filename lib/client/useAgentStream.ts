@@ -1,5 +1,7 @@
 "use client";
 
+import { observeTurn } from "./turnTelemetry";
+
 import { useCallback, useRef, useState } from "react";
 import type { Step, IterationUsage } from "@/components/horizon/ReasoningTrail";
 import type { AskThreadMessage } from "@/types/ask-thread";
@@ -174,6 +176,7 @@ export function useAgentStream(): AgentStreamState {
       abortRef.current?.abort();
       const ctrl = new AbortController();
       abortRef.current = ctrl;
+      const report = observeTurn(url.split("?")[0] || url, ctrl.signal);
       setNarrative("");
       setSteps([]);
       setIterationUsage([]);
@@ -212,6 +215,7 @@ export function useAgentStream(): AgentStreamState {
             setError(
               "Connection timed out waiting for response. Try Refresh."
             );
+            report({ type: "error" });
             setState("error");
             return;
           }
@@ -227,6 +231,7 @@ export function useAgentStream(): AgentStreamState {
             continue;
           }
           setError(e instanceof Error ? e.message : String(e));
+          report({ type: "error" });
           setState("error");
           return;
         } finally {
@@ -237,6 +242,7 @@ export function useAgentStream(): AgentStreamState {
 
         if (res.status === 401) {
           setError("Session expired. Visit /api/connect to reactivate.");
+          report({ type: "error" });
           setState("error");
           return;
         }
@@ -254,12 +260,14 @@ export function useAgentStream(): AgentStreamState {
             ? `Request failed: ${res.status} (service busy — try Refresh)`
             : `Request failed: ${res.status}`
         );
+        report({ type: "error" });
         setState("error");
         return;
       }
 
       if (!res?.ok || !res.body) {
         setError("Request failed: no response body");
+        report({ type: "error" });
         setState("error");
         return;
       }
@@ -335,6 +343,7 @@ export function useAgentStream(): AgentStreamState {
         } else if (msg.type === "error") {
           sseReportedError = true;
           setError(msg.message);
+          report({ type: "error" });
           setState("error");
         } else if (msg.type === "thread_snapshot" && Array.isArray(msg.messages)) {
           opts?.onThreadSnapshot?.(msg.messages);
@@ -372,6 +381,7 @@ export function useAgentStream(): AgentStreamState {
             } catch {
               continue;
             }
+            report(msg);
             applyEvent(msg);
           }
         }
@@ -380,16 +390,19 @@ export function useAgentStream(): AgentStreamState {
           setError(
             "Response timed out — the agent is taking too long. Try Refresh."
           );
+          report({ type: "error" });
           setState("error");
         } else if (ctrl.signal.aborted) {
           return;
         } else if (!sseReportedError) {
+          report({ type: "done" });
           setState("done");
         }
       } catch (e) {
         if (abortRef.current !== ctrl) return;
         if (!ctrl.signal.aborted) {
           setError(e instanceof Error ? e.message : String(e));
+          report({ type: "error" });
           setState("error");
         }
       }

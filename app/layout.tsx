@@ -37,6 +37,7 @@ export default async function RootLayout({
           the correct `[data-theme]` overrides. Implemented as a static asset to
           satisfy eslint (no raw sync script tags in JSX).
         */}
+        <Script src="/horizon-telemetry.js" strategy="beforeInteractive" />
         <Script src="/hz-theme-boot.js" strategy="beforeInteractive" />
         <ThemeProvider>
           <SfInstanceProvider instanceUrl={sf?.instance_url ?? null}>

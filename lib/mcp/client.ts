@@ -178,6 +178,9 @@ export interface ConnectOptions {
   salesforceToken: string;
   /** Include the Heroku Inference toolkit as a 4th MCP server if INFERENCE_* are set. */
   includeHerokuToolkit?: boolean;
+  /** Offer the curated account snapshot on client detail requests. */
+  includeAccountSnapshot?: boolean;
+  includeCrmAnalytics?: boolean;
   /** Abort in-flight connects. */
   signal?: AbortSignal;
 }
@@ -190,8 +193,15 @@ export async function connectMcpClients(
   const plan: Array<{ server: McpServerName; token: string }> = SF_SERVERS.map(
     (s) => ({ server: s, token: salesforceToken })
   );
+  if (opts.includeAccountSnapshot) {
+    plan.push({ server: "account_snapshot", token: salesforceToken });
+  }
+  if (opts.includeCrmAnalytics) {
+    plan.push({ server: "crm_analytics", token: salesforceToken });
+  }
   const inferenceKey = process.env.INFERENCE_KEY;
   if (
+    process.env.INFERENCE_PROVIDER !== "bedrock" &&
     includeHerokuToolkit &&
     inferenceKey &&
     process.env.INFERENCE_URL
@@ -239,7 +249,7 @@ export async function connectMcpClients(
         server: planned.server,
         error: errStr,
       });
-      if (SF_SERVERS.includes(planned.server)) {
+      if (planned.server !== "heroku_toolkit") {
         failedSf.push({ server: planned.server, error: errStr });
       }
     }
@@ -261,7 +271,7 @@ export async function connectMcpClients(
   // When every SF server fails with an auth-looking error, throw a clear
   // re-auth message. makeSseStream surfaces this as the error event and
   // the client's 401 handler prompts a /api/connect trip.
-  const anySfConnected = SF_SERVERS.some((s) => clients.has(s));
+  const anySfConnected = [...clients.keys()].some(s => s !== "heroku_toolkit");
   if (!anySfConnected && failedSf.length > 0) {
     const authShaped = failedSf.some(({ error }) =>
       /invalid token|unauthorized|401|expired|forbidden|403/i.test(error)
@@ -288,6 +298,7 @@ export async function connectMcpClients(
         try {
           const res = await c.listTools();
           for (const t of res.tools) {
+            if (server === "account_snapshot" && t.name !== "getAccountSnapshot") continue;
             const qualifiedName = `${server}${TOOL_SEP}${t.name}`;
             out.push({
               server,
@@ -322,7 +333,7 @@ export async function connectMcpClients(
     if (!entry) {
       // Accept raw names as a last resort: split on __ if present.
       const i = qualifiedName.indexOf(TOOL_SEP);
-      if (i > 0) {
+      if (i > 0 && !qualifiedName.startsWith(`account_snapshot${TOOL_SEP}`)) {
         const server = qualifiedName.slice(0, i) as McpServerName;
         const name = qualifiedName.slice(i + TOOL_SEP.length);
         return callViaClient(server, name, args);

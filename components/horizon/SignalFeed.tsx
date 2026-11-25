@@ -84,7 +84,7 @@ export function SignalFeed() {
         return;
       }
       const ib = json?.inference_backend;
-      if (ib === "heroku" || ib === "onyx") {
+      if (ib === "heroku" || ib === "onyx" || ib === "bedrock") {
         setInferenceMeta({
           backend: ib as InferenceBackend,
           model: typeof json?.model === "string" ? json.model : "",

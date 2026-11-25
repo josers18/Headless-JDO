@@ -104,6 +104,8 @@ export async function runAgentWithMcp(
 
   const registry = await connectMcpClients({
     salesforceToken: input.salesforceToken,
+    includeCrmAnalytics: input.route === "ask" && process.env.SF_CRM_ANALYTICS_ENABLED === "true",
+    includeAccountSnapshot: input.route === "client" && process.env.SF_ACCOUNT_SNAPSHOT_ENABLED === "true",
   });
 
   // Preload both catalogs from Redis in parallel (each refreshed every
@@ -195,6 +197,7 @@ export async function runAgentWithMcp(
   };
 
   try {
+    if (requested === "bedrock") return afterRun(withInferenceBackend(await runOnce(requested), requested));
     if (requested === "onyx") {
       log.info("agent.inference.kimi_only", {
         routeHint: input.routeHint ?? "",

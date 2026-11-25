@@ -82,6 +82,7 @@ export type AskDataAgentEvent =
   | { type: "error"; message: string }
   | {
       type: "usage";
+      durationMs?: number;
       iteration: number;
       inputTokens: number;
       outputTokens: number;
@@ -185,6 +186,7 @@ export async function* runAskDataAgent(
     let turnText = "";
     let stopReason: string | null = null;
 
+    const modelStarted = Date.now();
     try {
       for await (const ev of streamHeroku({
         tier: "reasoning",
@@ -228,6 +230,7 @@ export async function* runAskDataAgent(
             outputTokens: ev.outputTokens,
             exact: ev.exact,
             model: ev.model,
+            durationMs: Date.now() - modelStarted,
           };
         }
       }

@@ -1,0 +1,14 @@
+/** Publish execution metadata in this browser tab only. */
+export function observeTurn(surface: string, signal?: AbortSignal) {
+  const id = crypto.randomUUID();
+  const send = (event: { type: string }) => {
+    document.dispatchEvent(new CustomEvent("horizon-turn", { detail: { id, surface, event } }));
+  };
+  send({ type: "start" });
+  const cancel = () => send({ type: "cancelled" });
+  signal?.addEventListener("abort", cancel, { once: true });
+  return <T extends { type: string }>(event: T) => {
+    if (["done", "error", "cancelled"].includes(event.type)) signal?.removeEventListener("abort", cancel);
+    if (["done", "error", "cancelled", "inference_meta", "usage_meta", "iteration_usage", "tool_result", "tool_use", "tool_call", "cached"].includes(event.type)) send(event);
+  };
+}

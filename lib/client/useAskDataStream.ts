@@ -1,5 +1,7 @@
 "use client";
 
+import { observeTurn } from "./turnTelemetry";
+
 import { useCallback, useRef, useState } from "react";
 import type { AskDataSseEvent } from "@/lib/sse/askData";
 import type { IterationUsage } from "@/components/horizon/ReasoningTrail";
@@ -76,6 +78,7 @@ export function useAskDataStream(): AskDataStream {
 
       const controller = new AbortController();
       abortRef.current = controller;
+      const report = observeTurn("Ask My Data", controller.signal);
       try {
         const res = await fetch("/api/ask-data", {
           method: "POST",
@@ -86,6 +89,7 @@ export function useAskDataStream(): AskDataStream {
         if (!res.ok || !res.body) {
           const text = await res.text().catch(() => "");
           setError(`Ask My Data request failed (${res.status}) ${text.slice(0, 200)}`);
+          report({ type: "error" });
           setState("error");
           return;
         }
@@ -120,10 +124,12 @@ export function useAskDataStream(): AskDataStream {
           return;
         }
         setError(e instanceof Error ? e.message : "stream failed");
+        report({ type: "error" });
         setState("error");
       }
 
       function applyEvent(ev: AskDataSseEvent) {
+        report(ev);
         switch (ev.type) {
           case "token":
             setNarrative((n) => n + ev.text);

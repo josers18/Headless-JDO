@@ -91,6 +91,7 @@ export type AnalyzeAgentEvent =
   | { type: "error"; message: string }
   | {
       type: "usage";
+      durationMs?: number;
       iteration: number;
       inputTokens: number;
       outputTokens: number;
@@ -194,6 +195,7 @@ export async function* runAnalyzeAgent(
     let turnText = "";
     let stopReason: string | null = null;
 
+    const modelStarted = Date.now();
     try {
       // Iteration 1 may FORCE analyze_data when the route detected a
       // visualization / drill-down follow-up. Kimi has been observed
@@ -265,6 +267,7 @@ export async function* runAnalyzeAgent(
             outputTokens: ev.outputTokens,
             exact: ev.exact,
             model: ev.model,
+            durationMs: Date.now() - modelStarted,
           };
         }
       }

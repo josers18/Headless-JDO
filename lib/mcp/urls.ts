@@ -11,6 +11,8 @@
 // standard mcp_api + cdp_api + sfap_api scopes without per-user
 // visibility filters.
 export const MCP_URLS = {
+  crm_analytics: "https://api.salesforce.com/platform/mcp/v1/analytics/crma-beta",
+  account_snapshot: "https://api.salesforce.com/platform/mcp/v1/custom/AFD360Demo",
   salesforce_crm:
     "https://api.salesforce.com/platform/mcp/v1/platform/sobject-all",
   data_360:

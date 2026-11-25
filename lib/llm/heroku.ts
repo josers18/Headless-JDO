@@ -17,6 +17,7 @@
  * API routes can re-emit each step as an SSE frame.
  */
 
+import { samplingParams } from "@/lib/inference/bedrock";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import type { McpRegistry } from "@/lib/mcp/client";
 import { toOpenAiTools, parseToolName } from "@/lib/mcp/tools";
@@ -36,6 +37,7 @@ import { extractSqlRefs } from "@/lib/llm/sqlRefs";
 import {
   type InferenceBackend,
   modelIdFor,
+  resolveInferenceBackend,
   openAiClientFor,
 } from "@/lib/llm/inferenceClients";
 import { log } from "@/lib/log";
@@ -77,6 +79,7 @@ export interface AgentEvent {
    * usage chunk). The reasoning trail groups tool rows under these.
    */
   iterationUsage?: {
+    durationMs?: number;
     iteration: number;
     inputTokens: number;
     outputTokens: number;
@@ -165,7 +168,7 @@ export interface AgentRunResult {
 
 /** @deprecated use modelIdFor("heroku") — kept for scripts that grep this name */
 export function herokuModel(): string {
-  return modelIdFor("heroku");
+  return modelIdFor(resolveInferenceBackend({}));
 }
 
 // Trip-worthy error signatures. We trip a circuit breaker on these because
@@ -647,7 +650,7 @@ export async function runAgent(args: AgentRunArgs): Promise<AgentRunResult> {
     maxTokens = 4096,
     onEvent = () => {},
     forceFirstToolCall = false,
-    inferenceBackend = "heroku",
+    inferenceBackend = resolveInferenceBackend({}),
     preloadedDcSnapshot,
     preloadedTableauSdms = false,
     preloadedSdmApiNames,
@@ -781,6 +784,7 @@ export async function runAgent(args: AgentRunArgs): Promise<AgentRunResult> {
   };
 
   for (iteration = 1; iteration <= maxIterations; iteration++) {
+    const modelStarted = Date.now();
     onEvent({ type: "iteration_start", iteration });
 
     // Snapshot cumulative usage before this iteration's completion so we can
@@ -813,8 +817,7 @@ export async function runAgent(args: AgentRunArgs): Promise<AgentRunResult> {
       messages,
       tools: tools.length > 0 ? tools : undefined,
       tool_choice: toolChoice,
-      temperature,
-      max_tokens: maxTokens,
+      ...samplingParams(model, tools.length > 0, maxTokens, temperature),
       stream: true,
       stream_options: { include_usage: true },
     });
@@ -874,6 +877,7 @@ export async function runAgent(args: AgentRunArgs): Promise<AgentRunResult> {
         type: "iteration_usage",
         iteration,
         iterationUsage: {
+          durationMs: Date.now() - modelStarted,
           iteration,
           inputTokens: iterExact ? inDelta : 0,
           outputTokens: iterExact
@@ -1232,8 +1236,7 @@ export async function runAgent(args: AgentRunArgs): Promise<AgentRunResult> {
         ],
         tools: tools.length > 0 ? tools : undefined,
         tool_choice: "none" as const,
-        temperature,
-        max_tokens: maxTokens,
+        ...samplingParams(model, tools.length > 0, maxTokens, temperature),
         stream: true,
         stream_options: { include_usage: true },
       });

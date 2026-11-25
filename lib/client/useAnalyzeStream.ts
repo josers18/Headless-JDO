@@ -1,5 +1,7 @@
 "use client";
 
+import { observeTurn } from "./turnTelemetry";
+
 import { useCallback, useRef, useState } from "react";
 import type { AnalyzeSseEvent } from "@/lib/sse/analyze";
 import type { ChartSpec } from "@/lib/analyze/chartTypes";
@@ -85,6 +87,7 @@ export function useAnalyzeStream(): AnalyzeStream {
 
       const controller = new AbortController();
       abortRef.current = controller;
+      const report = observeTurn("Analyze", controller.signal);
       let hadError = false;
 
       try {
@@ -103,6 +106,7 @@ export function useAnalyzeStream(): AnalyzeStream {
           setError(
             `Analyze request failed (${res.status}) ${text.slice(0, 200)}`
           );
+          report({ type: "error" });
           setState("error");
           return;
         }
@@ -136,6 +140,7 @@ export function useAnalyzeStream(): AnalyzeStream {
           return;
         }
         setError(e instanceof Error ? e.message : "stream failed");
+        report({ type: "error" });
         setState("error");
       }
 
@@ -144,6 +149,7 @@ export function useAnalyzeStream(): AnalyzeStream {
        * was an error (caller uses that to skip the "done" transition).
        */
       function applyEvent(ev: AnalyzeSseEvent): boolean {
+        report(ev);
         switch (ev.type) {
           case "token":
             setNarrative((n) => n + ev.text);
@@ -206,6 +212,7 @@ export function useAnalyzeStream(): AnalyzeStream {
             return false;
           case "error":
             setError(ev.message);
+            report({ type: "error" });
             setState("error");
             return true;
           case "done":

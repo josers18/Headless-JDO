@@ -18,6 +18,7 @@
  * don't have to know the underlying SDK. See {@link HerokuInferenceEvent}.
  */
 
+import { bedrockClient, bedrockModel, samplingParams, usesBedrock } from "./bedrock";
 import OpenAI from "openai";
 import type {
   ChatCompletionMessageParam,
@@ -91,6 +92,7 @@ function clientFor(tier: HerokuInferenceTier): {
   client: OpenAI;
   modelId: string;
 } {
+  if (usesBedrock()) return { client: bedrockClient(), modelId: bedrockModel() };
   const cfg = resolveTierConfig(tier);
   if (!_clients[tier]) {
     const base = cfg.url.replace(/\/$/, "");
@@ -134,6 +136,7 @@ function mustEnv(name: string): string {
 
 /** True when the tier's required env vars are populated. */
 export function isTierConfigured(tier: HerokuInferenceTier): boolean {
+  if (usesBedrock()) return Boolean(process.env.BEDROCK_API_KEY?.trim());
   try {
     resolveTierConfig(tier);
     return true;
@@ -226,12 +229,7 @@ export async function* streamHeroku(
       ...(params.responseFormat
         ? { response_format: params.responseFormat }
         : {}),
-      ...(typeof params.temperature === "number"
-        ? { temperature: params.temperature }
-        : {}),
-      ...(typeof params.maxTokens === "number"
-        ? { max_tokens: params.maxTokens }
-        : {}),
+      ...samplingParams(modelId, Boolean(params.tools?.length), params.maxTokens, params.temperature),
     },
     params.signal ? { signal: params.signal } : undefined
   );

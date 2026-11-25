@@ -25,6 +25,8 @@ export type AnalyzeSseEvent =
     }
   | {
       type: "iteration_usage";
+      model?: string;
+      durationMs?: number;
       iteration: number;
       inputTokens: number;
       outputTokens: number;

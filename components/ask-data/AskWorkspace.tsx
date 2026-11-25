@@ -1,3 +1,4 @@
+import { VisualResearch } from "./VisualResearch";
 import { ThreadList } from "./ThreadList";
 import { ContextRail } from "./ContextRail";
 import { AskMobileSidebar } from "./AskMobileSidebar";
@@ -31,6 +32,7 @@ export function AskWorkspace({
 
       <div className="relative flex min-w-0 flex-col pb-40">
         <AskMobileSidebar />
+        <VisualResearch />
         {children}
       </div>
 

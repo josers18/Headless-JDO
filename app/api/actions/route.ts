@@ -52,7 +52,20 @@ ${JSON.stringify(action, null, 2)}`;
       maxTokens: 1024,
     });
 
-    const text = res.text.trim();
+    // Only acknowledge a record ID present in a successful CRM mutation result.
+    // An agent's summary alone is insufficient evidence that Salesforce wrote it.
+    let reported: { status?: string; id?: string } = {};
+    try { reported = JSON.parse(res.text.trim()) ?? {}; } catch { /* Unconfirmed below. */ }
+    const recordId = typeof reported.id === "string" ? reported.id : "";
+    const confirmed = reported.status === "ok" && /^[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?$/.test(recordId)
+      && res.toolCalls.some(call => call.server === "salesforce_crm" && !call.isError
+        && ["createSobjectRecord", "updateSobjectRecord", "updateRelatedRecord"].includes(call.tool)
+        && new RegExp(`\\b${recordId}\\b`).test(call.preview));
+    if (!confirmed) {
+      log.warn("actions.execute.unconfirmed", { cid, tools: res.toolCalls.length });
+      return NextResponse.json({ error: "Confirmation unavailable. Check the Salesforce record before retrying.", correlationId: cid }, { status: 409 });
+    }
+    const text = JSON.stringify({ status: "ok", id: recordId });
     log.info("actions.execute.ok", {
       cid,
       iters: res.iterations,

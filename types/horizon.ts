@@ -2,6 +2,8 @@ export type McpServerName =
   | "salesforce_crm"
   | "data_360"
   | "tableau_next"
+  | "crm_analytics"
+  | "account_snapshot"
   | "heroku_toolkit";
 
 export interface BriefEntityLink {

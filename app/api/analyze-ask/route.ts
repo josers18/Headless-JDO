@@ -174,6 +174,8 @@ export async function POST(req: NextRequest) {
           usageAcc.exact = usageAcc.exact && ev.exact;
           send({
             type: "iteration_usage",
+            model: ev.model,
+            durationMs: ev.durationMs,
             iteration: ev.iteration,
             inputTokens: ev.inputTokens,
             outputTokens: ev.outputTokens,

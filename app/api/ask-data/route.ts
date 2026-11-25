@@ -220,6 +220,8 @@ export async function POST(req: NextRequest) {
           // Forward per-iteration usage to the trail.
           send({
             type: "iteration_usage",
+            model: ev.model,
+            durationMs: ev.durationMs,
             iteration: ev.iteration,
             inputTokens: ev.inputTokens,
             outputTokens: ev.outputTokens,
