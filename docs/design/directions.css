@@ -1,0 +1,117 @@
+/* Shared framing keeps design selection independent of the banker's runtime. */
+.studio {background:#232532;color:#e9e9f2}
+.studio-inner {width:min(1296px,calc(100% - 80px));margin:auto;min-height:40px;display:flex;align-items:center;gap:18px;font-size:12px}
+.studio-inner>span {color:#cbcbd5}
+.variants {display:flex;align-items:center;gap:4px}
+.variants button {display:flex;align-items:center;gap:7px;font-size:12px;color:#e7e7f0;padding:4px 10px;border:1px solid transparent;border-radius:4px}
+.variants button::before {content:"";width:9px;height:9px;background:#91b9e7;border-radius:50%}
+.variants button:nth-child(2)::before{background:#dfabbc}
+.variants button:nth-child(3)::before{background:#c6a0ff}
+.variants button[aria-pressed=true]{background:#434451;border-color:#6d6e7e;color:white}
+:root {--paper:#f7f8fa;--ink:#192535;--muted:#526070;--rule:#ccd2d9;--green:#164f90;--sage:#e7edf5;--brand:#142d48;--accent:#255e9e;--hero:#122d49;--on-hero:#f8faff;--header:#fff;--accent-pale:#dfebf8}
+body {background:var(--paper)}
+header,main,footer {width:min(1296px,calc(100% - 80px))}
+.top {background:var(--header)}.brand{color:var(--brand)}.control{background:var(--paper);border-color:var(--rule)}.avatar,.initial,.row:nth-child(3) .initial {background:var(--accent-pale);color:var(--brand)}
+.intro {margin:28px 0 22px}.intro h1 {font-size:clamp(38px,3.8vw,60px)}
+#today {display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:24px 28px}
+#today[hidden]{display:none}#today>.grid,#today .stack{display:contents}
+.hero{grid-area:hero;background:var(--hero);color:var(--on-hero);border-radius:4px;padding:32px;display:grid;grid-template-columns:minmax(0,1fr) 39%;grid-template-rows:auto auto 1fr auto;align-content:center;gap:0 20px;min-height:300px}
+.hero .kicker,.hero h2,.hero p,.hero button {grid-column:1;align-self:start;justify-self:start}
+.hero .kicker{font-weight:500}
+.hero h2 {margin:20px 0 10px;font-size:clamp(32px,3.35vw,55px);max-width:100%;line-height:1.02}
+.hero h2 br{display:none}
+.hero p{color:inherit;opacity:.9;max-width:100%;line-height:1.5}
+.hero .pill{background:var(--on-hero);color:var(--hero);border-radius:4px}
+.mill{position:absolute;inset:0 0 0 auto;margin:0;width:39%;z-index:-1;background:#adc4d4;overflow:hidden}
+.mill img {width:100%;height:100%;object-fit:cover}
+.mill figcaption{position:absolute;bottom:10px;left:12px;font-size:11px;color:white;background:#171f2bc2;padding:3px 7px}
+.schedule {grid-area:arc}.lower>.stack:first-child>.panel:first-child{grid-area:queue}.lower>.stack:first-child>.panel:last-child{grid-area:draft}
+.pulse{grid-area:pulse;background:var(--sage);border-radius:4px}
+.lower>.stack:last-child>.panel{grid-area:signal}
+#today {grid-template-areas:"hero hero hero hero hero hero hero hero arc arc arc arc" "queue queue queue queue queue queue queue pulse pulse pulse pulse pulse" "draft draft draft draft draft draft draft signal signal signal signal signal"}
+.row {border-bottom-color:var(--rule)}.initial{border-radius:6px}.exposure{display:none}
+.deposit-chart {max-width:490px;margin:12px 0 16px}.deposit-chart>div{display:grid;grid-template-columns:47px 1fr 46px;gap:10px;align-items:center;margin-top:6px;font-size:12px}
+.deposit-chart i{width:var(--amount);height:6px;background:var(--accent);border-radius:2px}.deposit-chart>div:first-child i{opacity:.55}
+.deposit-chart b{font-weight:550;text-align:right}.bar i{background:var(--accent)}
+.ask button,.solid{background:var(--accent);color:white}form.ask{border-color:var(--rule);background:var(--header)}.answer,.link,summary{color:var(--green)}
+dialog{background:var(--paper);color:var(--ink)}
+/* Dispatch pairs the client's site photograph with the decision, like a profile spread. */
+html[data-design=dispatch] .pulse {display:flex;flex-direction:column;justify-content:center;border-left:4px solid #87aad3;padding:22px 28px}
+html[data-design=dispatch] .metrics{align-items:start}html[data-design=dispatch] .metrics b{font-size:clamp(26px,2.9vw,44px);letter-spacing:-1.4px}
+/* Daybook is a dated appointment sheet with a full-height time column. */
+html[data-design=daybook]{--paper:#fcf8f5;--ink:#392132;--muted:#745f6c;--rule:#ddccd0;--green:#86244d;--sage:#f2e5e9;--brand:#62213f;--accent:#8c3458;--header:#fffaf6;--accent-pale:#eddce2;--hero:#f1e3dc;--on-hero:#43283a}
+html[data-design=daybook] #today{grid-template-areas:"arc arc arc arc hero hero hero hero hero hero hero hero" "arc arc arc arc queue queue queue queue queue queue queue queue" "draft draft draft draft signal signal signal signal pulse pulse pulse pulse";align-items:stretch}
+html[data-design=daybook] .schedule{padding:26px 23px;background:#54213a;color:#fff8f5;border:0;border-radius:100px 100px 4px 4px;padding-top:52px}
+html[data-design=daybook] .schedule .rowhead{flex-direction:column;gap:3px;margin-bottom:30px}
+html[data-design=daybook] .schedule h2{font-size:39px}html[data-design=daybook] .schedule .link{color:#ffdfce}
+html[data-design=daybook] .event{position:relative;grid-template-columns:1fr;gap:3px;margin:0 0 0 9px;padding:7px 0 27px 19px;border:0;border-left:1px solid #a87f90}
+html[data-design=daybook] .event:before{content:"";position:absolute;left:-4px;top:19px;width:7px;height:7px;background:#edbb9c;border-radius:100%}
+html[data-design=daybook] .time{font:25px var(--serif);color:#ffdbcb}
+html[data-design=daybook] .event p{color:#e8ccd5}
+html[data-design=daybook] .hero{grid-template-columns:1fr;min-height:0;border:1px solid var(--rule);padding:22px 30px}
+html[data-design=daybook] .hero h2{margin:10px 0 6px;font-size:40px}
+html[data-design=daybook] .hero .pill{background:#632640;color:#fff}
+html[data-design=daybook] .mill{display:none}
+html[data-design=daybook] .metrics{flex-wrap:wrap;gap:12px}.metrics>div{min-width:0}
+/* Observatory leads with exposure and then the decision behind the largest review. */
+html[data-design=observatory]{color-scheme:dark;--paper:#171926;--header:#202233;--ink:#f5f4fb;--muted:#bac0d4;--rule:#43465b;--green:#d5bdff;--sage:#313149;--brand:#f1e9ff;--accent:#966bd0;--accent-pale:#413752;--hero:#242639;--on-hero:#f5edf9}
+html[data-design=observatory] #today{grid-template-areas:"pulse pulse pulse pulse pulse pulse pulse hero hero hero hero hero" "queue queue queue queue queue queue queue arc arc arc arc arc" "signal signal signal signal signal signal signal draft draft draft draft draft"}
+html[data-design=observatory] .studio{background:#353346}
+html[data-design=observatory] .pulse{background:linear-gradient(115deg,#342b50,#28283e);border:1px solid #635578;padding:25px 30px}
+html[data-design=observatory] .exposure{display:block}.exposure strong{font:clamp(48px,5vw,82px)/1 var(--serif);letter-spacing:-3px}.exposure>div:first-child{display:flex;align-items:baseline;gap:16px;margin:18px 0 0}.exposure p{margin:5px 0 15px}
+.segments{display:flex;gap:4px;height:20px}.segments i{background:#82799c;flex:86}.segments i:nth-child(2){background:#aea4c7;flex:62}.segments i:last-child{background:#e7b897;flex:38}
+.legend{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:#e2dcee;margin:4px 0}
+html[data-design=observatory] .metrics{border-top:1px solid var(--rule);padding-top:10px;margin-top:12px}
+html[data-design=observatory] .hero{grid-template-columns:1fr;min-height:0;border:1px solid var(--rule);padding:25px}
+html[data-design=observatory] .hero h2{margin:22px 0 12px}html[data-design=observatory] .mill{display:none}
+html[data-design=observatory] .hero .pill{background:#d9c4f2;color:#30243f}
+html[data-design=observatory] .event+.event{border-color:var(--rule)}
+@media(max-width:950px){header,main,footer,.studio-inner{width:calc(100% - 38px)}#today{gap:18px}.hero{padding:20px;grid-template-columns:1fr 31%}.mill{width:32%}html[data-design=daybook] .metrics{display:grid;grid-template-columns:1fr 1fr}}
+@media(max-width:720px){header,main,footer,.studio-inner{width:calc(100% - 32px)}.studio-inner{gap:8px}.variants button{padding:4px 6px}.studio-inner>span{font-size:11px}.intro{margin:18px 0}.intro>.meta{display:none}
+#today,html[data-design=daybook] #today,html[data-design=observatory] #today{display:flex;flex-direction:column;gap:20px}.hero{order:0;display:block;padding:22px 20px;min-height:0}.hero h2{font-size:36px}.hero p{max-width:100%}.mill{position:relative;inset:auto;width:calc(100% + 40px);margin:-22px -20px 18px;height:134px;z-index:0}.mill img{object-position:50% 55%}
+.schedule{order:1}.lower>.stack:first-child>.panel:first-child{order:2}.lower>.stack:first-child>.panel:last-child{order:3}.pulse{order:4}.lower>.stack:last-child>.panel{order:5}
+html[data-design=daybook] .schedule{order:-1;border-radius:6px;padding:18px 20px}html[data-design=daybook] .schedule .rowhead{flex-direction:row;margin-bottom:12px}html[data-design=daybook] .schedule h2{font-size:28px}
+html[data-design=daybook] .event{grid-template-columns:75px 1fr;padding:6px 0 10px 14px}html[data-design=daybook] .time{font-size:18px}html[data-design=daybook] .event:before{top:14px}
+html[data-design=daybook] .metrics{display:flex}html[data-design=observatory] .pulse{order:-1;padding:18px}.exposure>div:first-child{flex-wrap:wrap;gap:4px 12px}
+}
+@media(max-width:370px){.studio-inner>span{display:none}.hero h2{font-size:30px}.metrics{gap:8px}.metrics b{font-size:24px}}
+.compare{color:#e6e6f0;text-decoration:none;font-size:12px;margin-left:auto}.compare:hover{text-decoration:underline}
+.research{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(240px,1fr);gap:32px;align-items:start;margin-top:28px}
+.research-answer{background:var(--sage);padding:30px;border-top:3px solid var(--accent)}
+.research-answer h2{margin-top:10px}.research-answer .finding{font:normal clamp(24px,3vw,39px)/1.15 var(--serif);letter-spacing:-1px}
+.research-answer .finding strong{font-weight:500;color:var(--green)}.research-answer .bars{margin:25px 0}
+@media(max-width:720px){.research{grid-template-columns:1fr;gap:18px}.research-answer{padding:20px}.compare{font-size:11px}.studio-inner>span{display:none}}
+@media(max-width:430px){.studio-inner{flex-wrap:wrap;gap:3px 6px;padding:4px 0}.variants{gap:0}.variants button{font-size:11px;padding:4px 5px;gap:4px}.compare{font-size:10px}}
+
+/* The complete Today workspace in Observatory. */
+html:not([data-design=observatory]) .obs-only,html[data-design=observatory] .other-study{display:none}
+html[data-design=observatory] #today{
+ grid-template-areas:
+ "strip strip strip strip strip strip strip strip strip strip strip strip"
+ "pulse pulse pulse pulse pulse pulse pulse hero hero hero hero hero"
+ "queue queue queue queue queue queue queue arc arc arc arc arc"
+ "draft draft draft draft draft draft draft signal signal signal signal signal"
+ "session session session session session session session session session session session session";
+}
+.day-pulse{grid-area:strip;display:flex;align-items:center;gap:clamp(12px,2vw,34px);flex-wrap:wrap;padding:10px 0;border-block:1px solid var(--rule);font-size:13px}
+.day-pulse strong{display:flex;align-items:center;gap:8px;color:#f4cdac}
+.day-pulse i{width:8px;height:8px;border-radius:50%;background:#e7b897}
+.day-pulse button{color:var(--muted);padding:4px 0}.day-pulse b{color:var(--ink);margin-left:5px;font-weight:550}
+.day-pulse label{margin-left:auto;color:var(--muted)}.day-pulse select{color:var(--ink);background:var(--header);padding:4px}
+html[data-design=observatory] .hero{display:flex;align-items:stretch;justify-content:start}
+html[data-design=observatory] .hero .pill{align-self:start}
+.brief-extras{width:100%;margin-top:12px}.brief-extras details{padding-top:7px;border-top:1px solid var(--rule);margin-top:6px}
+.brief-extras summary span{float:right;color:var(--muted)}
+.brief-extras li,.brief-extras p,.extra p,.session-area details{font-size:14px}
+.brief-extras ol{padding-left:1.3rem}.brief-extras li+li{margin-top:5px}
+.signal-meta{color:var(--muted);font-size:12px;margin-top:14px}
+.signal-item{margin-top:15px;padding-top:12px;border-top:1px solid var(--rule)}.signal-item p{margin:4px 0}
+.session-area{grid-area:session;display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;align-items:start;background:var(--header);padding:20px 24px;border-block:1px solid var(--rule)}
+.session-area details{margin:0;padding:7px 0}.session-area summary{font-weight:600}.session-area p,.session-area details div{margin:8px 0 0}
+#today [tabindex="-1"]{scroll-margin-top:18px}#today [tabindex="-1"]:focus-visible{outline:2px solid #c6a0ff;outline-offset:4px}
+@media(max-width:720px){.day-pulse{order:-2;gap:5px 14px}.day-pulse label{margin-left:0}.session-area{order:6;grid-template-columns:1fr;gap:6px;padding:16px}.session-area details{border-top:1px solid var(--rule)}}
+.workspace-tools {display:flex;align-items:center;gap:24px;flex-wrap:wrap;border-block:1px solid var(--rule);padding:10px 0;color:var(--muted);font-size:14px}
+.workspace-tools b,.workspace-tools select {color:var(--ink);margin-left:6px}
+.workspace-tools select {background:var(--header);padding:6px}
+#stage-table{width:100%;border-collapse:collapse;margin:20px 0;font-variant-numeric:tabular-nums}#stage-table td,#stage-table th{text-align:left;padding:8px;border-bottom:1px solid var(--rule)}#stage-table td:last-child,#stage-table th:last-child{text-align:right}
+@media(max-width:720px){.workspace-tools{gap:6px 15px}}
