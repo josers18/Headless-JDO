@@ -30,8 +30,6 @@ import { primaryActionForSignal } from "@/lib/signals/signalRowActions";
 import type { HorizonAction } from "@/lib/client/actions/registry";
 import type { McpServerName } from "@/types/horizon";
 import { useSectionContentReporter } from "./SectionContentPresence";
-import type { InferenceMeta } from "@/lib/client/useAgentStream";
-import type { InferenceBackend } from "@/lib/llm/inferenceClients";
 
 const POLL_INTERVAL_MS = 45_000;
 /** FINAL-4 — default collapsed cap for the Live Signals rail. Keeps
@@ -57,9 +55,6 @@ export function SignalFeed() {
     clientName?: string;
   } | null>(null);
   const [showAll, setShowAll] = useState(false);
-  const [inferenceMeta, setInferenceMeta] = useState<InferenceMeta | null>(
-    null
-  );
   const abortRef = useRef<AbortController | null>(null);
 
   const fetchOnce = useCallback(async () => {
@@ -74,21 +69,10 @@ export function SignalFeed() {
         calls?: {server:string;tool:string;soql:string;status:"ok"|"error";rows:number;durationMs:number}[];
         result?: string;
         error?: string;
-        inference_backend?: string;
-        model?: string;
       } | null;
       if (!res.ok) {
         setError(json?.error ?? `Request failed (${res.status})`);
         return;
-      }
-      const ib = json?.inference_backend;
-      if (ib === "heroku" || ib === "onyx" || ib === "bedrock") {
-        setInferenceMeta({
-          backend: ib as InferenceBackend,
-          model: typeof json?.model === "string" ? json.model : "",
-        });
-      } else {
-        setInferenceMeta(null);
       }
       const calls = json?.calls ?? [];
       setSteps(calls.map(c=>({server:c.server,tool:c.tool,input:{soql:c.soql},status:c.status,preview:c.rows+" rows · "+c.durationMs+" ms"})));
@@ -97,7 +81,7 @@ export function SignalFeed() {
       const incoming = Array.isArray(parsed?.signals)
         ? parsed!.signals!.map(sanitizeSignal).filter((x): x is Signal => x != null)
         : [];
-      setSignals(incoming);
+      setSignals(collapseNoise(incoming));
       setLastUpdated(new Date());
     } catch (e) {
       if (ctrl.signal.aborted) return;
@@ -506,19 +490,6 @@ function KindIcon({
       <Icon size={13} strokeWidth={2.2} />
     </span>
   );
-}
-
-function mergeSignals(prev: Signal[], incoming: Signal[]): Signal[] {
-  if (incoming.length === 0) return prev;
-  const seen = new Map<string, Signal>();
-  for (const s of incoming) seen.set(s.id, s);
-  for (const s of prev) if (!seen.has(s.id)) seen.set(s.id, s);
-  const sorted = Array.from(seen.values()).sort((a, b) => {
-    const ta = Date.parse(a.timestamp ?? "") || 0;
-    const tb = Date.parse(b.timestamp ?? "") || 0;
-    return tb - ta;
-  });
-  return collapseNoise(sorted).slice(0, 12);
 }
 
 /**

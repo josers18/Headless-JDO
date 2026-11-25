@@ -323,7 +323,7 @@ export function TodaysArc() {
       {arc && displayNodes.map(n=>{
         const clientId=arcRowClientId(n);
         const event={event:["calendar","Meeting"],deadline:["alert","Deadline"],recommended:["clock","Focus"],blocked:["task","Reserved"]} as const;
-        const [glyph,label]=event[n.type];
+        const [glyph,label]=event[n.type] ?? ["calendar","Scheduled"];
         return <div key={n.id} className="row arc-entry"><StudyGlyph kind={glyph}/><div><small>{new Date(n.start).toLocaleTimeString([], {hour:"numeric",minute:"2-digit",timeZone:tz})} · {label}</small><p><BriefRichText text={n.title} clientId={clientId} probeCoListedNames/></p>{selectedId===n.id && <p>{n.context || n.title}</p>}</div><div className="arc-actions">{clientId && <button onClick={()=>void dispatchAction({kind:"prep",label:"Prep",clientId,meetingHint:n.title})}>Prep</button>}<button onClick={()=>activateNode(n)}>{clientId?"Profile":"Details"}</button></div></div>;
       })}
       {arc && nowMs && endMs && !isWrappingUp && (
