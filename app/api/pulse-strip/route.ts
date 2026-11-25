@@ -42,7 +42,7 @@ export async function GET(_req: NextRequest) {
       routeHint: "pulse-strip",
       onEvent: (e) => forwardAgentEvent(send, e),
     });
-    sendInferenceMeta(send, result.inferenceBackend);
+    sendInferenceMeta(send, result.inferenceBackend, result.usage.model);
     log.info("pulse-strip.done", {
       cid,
       iterations: result.iterations,

@@ -1,3 +1,4 @@
+import { observeBackend } from "@/lib/serverActivity";
 /**
  * Ask My Data's MCP client: Salesforce-hosted Data 360 (data-cloud-queries).
  *
@@ -128,11 +129,11 @@ export async function openFirstPartyDataCloud(options: {
       const timeout = timeoutForTool(name);
       const timer = setTimeout(() => controller.abort(), timeout);
       try {
-        const raw = await client.callTool(
+        const raw = await observeBackend("Data 360",name,args,()=>client.callTool(
           { name, arguments: args },
           undefined,
           { timeout, signal: controller.signal }
-        );
+        ));
         const isError = Boolean(raw.isError);
         // Unwrap the `{defaultExc: "..."}` envelope Data Cloud returns
         // on successful post_dc_query_sql. Without this, the model sees

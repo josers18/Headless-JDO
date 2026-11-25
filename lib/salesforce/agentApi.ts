@@ -1,3 +1,4 @@
+import {observeBackend} from "@/lib/serverActivity";
 import { randomUUID, createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import { ensureFreshToken, getSessionId } from "./token";
@@ -31,14 +32,14 @@ export async function saveLoginState(value: string) {
 }
 
 export async function agentRequest(token: string, path: string, method: string, body?: unknown) {
-  return fetch(agentApi + path, {
+  return observeBackend("Agent API",method+" "+path.replace(/(sessions|agents)\/[^/]+/g,"$1/:id"),{method},()=>fetch(agentApi + path, {
     method, cache: "no-store", signal: AbortSignal.timeout(50000),
     headers: {
       Authorization: "Bearer " + token, "Content-Type": "application/json",
       Accept: "application/json", ...(method === "DELETE" ? { "x-session-end-reason": "UserRequest" } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  }));
 }
 
 export function startAgentSession(token: string, id: string, instance: string) {

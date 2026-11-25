@@ -1,4 +1,5 @@
 export type McpServerName =
+  | "search_agent"
   | "salesforce_crm"
   | "data_360"
   | "tableau_next"

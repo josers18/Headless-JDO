@@ -1,3 +1,4 @@
+import {workspaceRuntime} from "@/lib/salesforce/workspaceRuntime";
 /**
  * MiniMax follow-up suggestions. Called after each assistant turn
  * completes; produces 2–3 one-line question pills the banker can click
@@ -56,6 +57,7 @@ export async function generateFollowUps(input: {
   priorTurns?: PriorTurn[];
 }): Promise<string[]> {
   try {
+    if((await workspaceRuntime())?.mode==="coworker")return ["Which records support that answer?","How has this changed over the last month?"];
     const historyBlock = buildHistoryBlock(input.priorTurns);
     const userContent = [
       historyBlock,

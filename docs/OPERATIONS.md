@@ -208,3 +208,7 @@ When the UI shows yellow “schema mismatch / handled” or red failures:
 | Scheduled refresh failed silently — cache went cold | Most common cause: nobody has signed in recently AND no `SF_REFRESH_TOKEN` config var is set, so `scheduler_credentials` row is missing or the refresh_token was revoked. Sign in once via `/callback` (or set `SF_REFRESH_TOKEN`), then re-run the job. See `scripts/lib/resolveSfToken.ts`. |
 
 After fixing prompt text, **bump** the relevant `*_PROMPT_VERSION` in `lib/prompts/` and redeploy.
+
+### Observatory production rollback
+
+On the existing `headless-jdo` app, release `v220` restores the initial port with all three Ask runtimes. Release `v216` restores the original Horizon. Use `heroku releases:rollback v220 --app headless-jdo` or substitute `v216`. Verify the release status and request `/api/health` after rollback. Salesforce writes made by bankers persist across a Heroku release rollback.

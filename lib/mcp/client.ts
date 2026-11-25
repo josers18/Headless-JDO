@@ -1,3 +1,4 @@
+import { observeBackend } from "@/lib/serverActivity";
 /**
  * lib/mcp/client.ts — thin wrapper over the official MCP SDK client.
  *
@@ -78,6 +79,7 @@ interface EndpointSpec {
 }
 
 function endpointFor(server: McpServerName): EndpointSpec {
+  if (server === "search_agent") throw Error("Search Agent uses the Agent API.");
   if (server === "heroku_toolkit") {
     const base = (process.env.INFERENCE_URL ?? "").replace(/\/$/, "");
     return { url: `${base}/mcp/sse`, transport: "sse" };
@@ -360,14 +362,14 @@ export async function connectMcpClients(
     const controller = new AbortController();
     const abortTimer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const res = await c.callTool(
+      const res = await observeBackend(server,name,args,()=>c.callTool(
         { name, arguments: args },
         undefined,
         {
           timeout: timeoutMs,
           signal: controller.signal,
         }
-      );
+      ));
       // MCP content is an array of TextContent | ImageContent | etc.
       const content = res.content as unknown;
       const textPreview = extractTextPreview(content, 2_000);

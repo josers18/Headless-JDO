@@ -18,6 +18,8 @@
  * don't have to know the underlying SDK. See {@link HerokuInferenceEvent}.
  */
 
+import { workspaceRuntime,workspaceConnection,searchAnswer } from "@/lib/salesforce/workspaceRuntime";
+import { salesforceModelClient } from "./salesforceClient";
 import { bedrockClient, bedrockModel, samplingParams, usesBedrock } from "./bedrock";
 import OpenAI from "openai";
 import type {
@@ -193,7 +195,8 @@ export async function inferHeroku(
       input: safeParseJson(v.argsJson),
     }));
 
-  const { modelId } = clientFor(params.tier);
+  const selected=await workspaceRuntime();
+  const modelId=selected?.model??clientFor(params.tier).modelId;
   return {
     text,
     toolCalls,
@@ -211,7 +214,18 @@ export async function inferHeroku(
 export async function* streamHeroku(
   params: HerokuInferenceParams
 ): AsyncGenerator<HerokuInferenceEvent, void, unknown> {
-  const { client, modelId } = clientFor(params.tier);
+  const selected=await workspaceRuntime();
+  if(selected?.mode==="coworker"){
+    const {bearer,instance}=await workspaceConnection();
+    const history=params.messages.filter(m=>m.role==="user"||m.role==="assistant").slice(-8);
+    const lastTool=params.messages.filter(m=>m.role==="tool").at(-1);
+    const q=history.map(m=>m.role+": "+(typeof m.content==="string"?m.content:JSON.stringify(m.content))).join("\n")+(lastTool?"\nTableau returned this data for the question: "+String(lastTool.content).slice(0,4500):"");
+    const text=await searchAnswer(bearer,instance,q);
+    yield {type:"token",text};
+    yield {type:"usage",model:selected.model,inputTokens:estimateTokens(q),outputTokens:estimateTokens(text),exact:false};
+    yield {type:"done",stopReason:"stop"};return;
+  }
+  const { client, modelId } = selected?{client:salesforceModelClient(selected.model),modelId:selected.model}:clientFor(params.tier);
 
   const messages: ChatCompletionMessageParam[] = params.system
     ? [{ role: "system", content: params.system }, ...params.messages]

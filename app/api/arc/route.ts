@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
         routeHint: "arc",
         onEvent: (e) => forwardAgentEvent(send, e),
       });
-      sendInferenceMeta(send, result.inferenceBackend);
+      sendInferenceMeta(send, result.inferenceBackend, result.usage.model);
       log.info("arc.done", {
         cid,
         iterations: result.iterations,

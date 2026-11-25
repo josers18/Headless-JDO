@@ -1,3 +1,4 @@
+import { observeBackend } from "@/lib/serverActivity";
 /**
  * Analyze's MCP client: Salesforce-hosted Tableau Next
  * (`/platform/mcp/v1/analytics/tableau-next`).
@@ -119,11 +120,11 @@ export async function openFirstPartyTableauNext(options: {
       const timeout = timeoutForTool(name);
       const timer = setTimeout(() => controller.abort(), timeout);
       try {
-        const raw = await client.callTool(
+        const raw = await observeBackend("Tableau Next",name,args,()=>client.callTool(
           { name, arguments: args },
           undefined,
           { timeout, signal: controller.signal }
-        );
+        ));
         const isError = Boolean(raw.isError);
         // why: analyze_data wraps a small `answer` + structured data in a
         // payload alongside a large `troubleshootingInfo` blob (IR spec,

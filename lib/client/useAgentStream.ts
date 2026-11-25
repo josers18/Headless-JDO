@@ -106,6 +106,7 @@ type IncomingEvent =
     }
   | {
       type: "iteration_usage";
+      durationMs?:number;
       iteration: number;
       inputTokens: number;
       outputTokens: number;
@@ -290,6 +291,7 @@ export function useAgentStream(): AgentStreamState {
             const next = prev.filter((u) => u.iteration !== msg.iteration);
             next.push({
               iteration: msg.iteration,
+              durationMs: msg.durationMs,
               inputTokens: msg.inputTokens,
               outputTokens: msg.outputTokens,
               exact: msg.exact,

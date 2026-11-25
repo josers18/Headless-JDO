@@ -47,6 +47,9 @@ import {
   type RunUsage,
 } from "@/lib/llm/tokenUsageCapture";
 
+import { salesforceModelClient } from "@/lib/inference/salesforceClient";
+import { workspaceRuntime } from "@/lib/salesforce/workspaceRuntime";
+
 export interface AgentEvent {
   type:
     | "text_delta"
@@ -114,6 +117,7 @@ export interface AgentRunArgs {
    * from prior tool output with no new calls.
    */
   forceFirstToolCall?: boolean;
+  approvedAction?:boolean;
   /**
    * Which OpenAI-compatible inference stack to call. Resolved by
    * `runAgentWithMcp` from `routeHint` + env unless set explicitly.
@@ -656,8 +660,9 @@ export async function runAgent(args: AgentRunArgs): Promise<AgentRunResult> {
     preloadedSdmApiNames,
   } = args;
 
-  const client = openAiClientFor(inferenceBackend);
-  const model = modelIdFor(inferenceBackend);
+  const selected=inferenceBackend==="models"?await workspaceRuntime():null;
+  const client = selected?salesforceModelClient(selected.model):openAiClientFor(inferenceBackend);
+  const model = selected?.model??modelIdFor(inferenceBackend);
 
   const toolDefs = await registry.listAllTools();
   // Tool-list filtering based on what the caller pre-loaded:
@@ -670,6 +675,7 @@ export async function runAgent(args: AgentRunArgs): Promise<AgentRunResult> {
   // analyze_data and post_dc_query_sql are ALWAYS visible so the model
   // can actually query.
   const visibleToolDefs = toolDefs.filter((d) => {
+    if (!args.approvedAction && /^(create|update|delete|upsert|send|publish|execute_action)/i.test(d.name)) return false;
     if (
       preloadedDcSnapshot &&
       d.server === "data_360" &&

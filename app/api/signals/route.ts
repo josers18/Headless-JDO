@@ -51,7 +51,7 @@ export async function GET(_req: NextRequest) {
         result: res.text,
         toolCalls: res.toolCalls.length,
         inference_backend: res.inferenceBackend,
-        model: modelIdFor(res.inferenceBackend),
+        model: res.usage.model,
       },
       { headers: { "Cache-Control": "no-store" } }
     );

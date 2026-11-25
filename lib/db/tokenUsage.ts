@@ -1,3 +1,4 @@
+import { observedQuery } from "./observedQuery";
 import { Pool } from "pg";
 import { estimateCostUsd } from "@/lib/llm/modelPricing";
 
@@ -29,7 +30,7 @@ export async function recordTokenUsage(row: {
   /** Wall-clock duration of the run in milliseconds (optional; defaults 0). */
   durationMs?: number;
 }): Promise<void> {
-  await pool().query(
+  await observedQuery(pool(),
     `insert into token_usage
        (user_id, session_id, route, model, input_tokens, output_tokens, exact,
         tool_calls, duration_ms)
@@ -86,14 +87,14 @@ export async function summarizeSessionUsage(
   sessionId: string
 ): Promise<SessionUsageSummary> {
   // Per-model aggregate + session-wide turn/tool-call counts in one query.
-  const { rows } = await pool().query<{
+  const { rows } = await observedQuery<{
     model: string;
     input_tokens: string;
     output_tokens: string;
     tool_calls: string;
     exact: boolean;
     turns: string;
-  }>(
+  }>(pool(),
     `select model,
             sum(input_tokens)::bigint  as input_tokens,
             sum(output_tokens)::bigint as output_tokens,
@@ -134,13 +135,13 @@ export async function summarizeSessionUsage(
   const toolCalls = models.reduce((n, m) => n + m.toolCalls, 0);
 
   // Most-recent run for the "last turn" readout.
-  const { rows: lastRows } = await pool().query<{
+  const { rows: lastRows } = await observedQuery<{
     model: string;
     input_tokens: number;
     output_tokens: number;
     tool_calls: number;
     duration_ms: number;
-  }>(
+  }>(pool(),
     `select model, input_tokens, output_tokens, tool_calls, duration_ms
        from token_usage
       where session_id = $1

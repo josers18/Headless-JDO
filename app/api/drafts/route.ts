@@ -60,7 +60,7 @@ export async function GET(req: NextRequest) {
         routeHint: "drafts",
         onEvent: (e) => forwardAgentEvent(send, e),
       });
-      sendInferenceMeta(send, result.inferenceBackend);
+      sendInferenceMeta(send, result.inferenceBackend, result.usage.model);
       log.info("drafts.done", {
         cid,
         iterations: result.iterations,

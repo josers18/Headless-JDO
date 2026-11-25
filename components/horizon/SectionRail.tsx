@@ -25,9 +25,10 @@ type Section = {
 // a permanently-unreached dot.
 const SECTIONS: Section[] = [
   { id: "brief", label: "Morning brief" },
-  { id: "arc", label: "Today's arc" },
-  { id: "priority", label: "Priority queue" },
   { id: "pulse", label: "Portfolio pulse" },
+  { id: "life", label: "Recent life events" },
+  { id: "priority", label: "Priority queue" },
+  { id: "arc", label: "Today's arc" },
   { id: "drafts", label: "Pre-drafted actions" },
 ];
 

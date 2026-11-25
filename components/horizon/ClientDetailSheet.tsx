@@ -1,4 +1,5 @@
 "use client";
+import {createPortal} from "react-dom";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { dispatchHorizonFocusClient } from "@/lib/client/horizonEvents";
@@ -405,9 +406,9 @@ export function ClientDetailSheet({
       .toUpperCase();
   }, [detail?.name, clientName]);
 
-  return (
+  return createPortal(
     <div
-      data-horizon-overlay="client-detail"
+      data-horizon-overlay="client-detail" data-customer={sheetAccountId} data-name={plainText(detail?.name ?? clientName)}
       className="fixed inset-0 z-50 flex items-stretch justify-end bg-black/60 backdrop-blur-[4px] animate-fade-in"
       onClick={onClose}
     >
@@ -450,7 +451,7 @@ export function ClientDetailSheet({
                 className="rounded-md p-1.5 text-text-muted transition hover:bg-surface2 hover:text-text"
                 aria-label="Close"
               >
-                <X size={14} />
+                <X size={24} />
               </button>
             </div>
           </div>
@@ -469,7 +470,7 @@ export function ClientDetailSheet({
                       rel="noopener noreferrer"
                       className="text-inherit decoration-accent/40 underline-offset-4 hover:underline"
                     >
-                      {detail?.name ?? clientName}
+                      {plainText(detail?.name ?? clientName)}
                     </a>
                   ) : (
                     (detail?.name ?? clientName)
@@ -742,7 +743,7 @@ export function ClientDetailSheet({
           )}
         </div>
       </aside>
-    </div>
+    </div>, document.body
   );
 }
 

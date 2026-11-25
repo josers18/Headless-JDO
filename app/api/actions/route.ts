@@ -4,7 +4,8 @@ import { runAgentWithMcp } from "@/lib/llm/provider";
 import { SYSTEM_PROMPT } from "@/lib/prompts/system";
 import type { DraftAction } from "@/types/horizon";
 import { log, correlationId } from "@/lib/log";
-import { modelIdFor } from "@/lib/llm/inferenceClients";
+import {workspaceRuntime} from "@/lib/salesforce/workspaceRuntime";
+import {createApprovedTask} from "@/lib/salesforce/approvedTask";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,7 +45,9 @@ Approved draft:
 ${JSON.stringify(action, null, 2)}`;
 
   try {
+    if((await workspaceRuntime())?.mode==="coworker" && action.kind==="task" && action.target_object==="Account")return await createApprovedTask(action);
     const res = await runAgentWithMcp({
+      route:"approved-action",
       system: SYSTEM_PROMPT,
       messages: [{ role: "user", content: instruction }],
       salesforceToken: token.access_token,
@@ -74,7 +77,7 @@ ${JSON.stringify(action, null, 2)}`;
     return NextResponse.json({
       result: text,
       inference_backend: res.inferenceBackend,
-      model: modelIdFor(res.inferenceBackend),
+      model: res.usage.model,
       toolCalls: res.toolCalls.map((c) => ({
         server: c.server,
         tool: c.tool,

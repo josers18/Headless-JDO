@@ -1,3 +1,4 @@
+import {workspaceRuntime} from "@/lib/salesforce/workspaceRuntime";
 /**
  * MiniMax-powered thread title generation. Fire-and-forget after the
  * first user message on a thread — the first response's latency is not
@@ -21,6 +22,7 @@ export async function generateThreadTitle(
   firstUserMessage: string
 ): Promise<string | null> {
   try {
+    if((await workspaceRuntime())?.mode==="coworker")return firstUserMessage.trim().split(/\s+/).slice(0,9).join(" ").slice(0,100);
     const res = await inferHeroku({
       tier: "short",
       system: TITLE_SYSTEM_PROMPT,

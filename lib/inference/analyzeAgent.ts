@@ -1,3 +1,4 @@
+import { workspaceRuntime } from "@/lib/salesforce/workspaceRuntime";
 /**
  * Analyze agent loop — orchestrates Kimi K2 Thinking against the
  * first-party Tableau Next MCP. Deliberately isolated from
@@ -110,6 +111,7 @@ export interface AnalyzeAgentOptions {
    * grounded in what the banker actually asked.
    */
   bankerQuestion: string;
+  semanticModel?:string;
   /**
    * When true, iteration 1 will force `tool_choice` to
    * `{type: "function", function: {name: "analyze_data"}}` instead of
@@ -140,6 +142,7 @@ export async function* runAnalyzeAgent(
   const toolDefs: ChatCompletionTool[] = visibleTools.map(toOpenAiTool);
   const visibleNames = new Set(visibleTools.map((t) => t.name));
 
+  const coworker=(await workspaceRuntime())?.mode==="coworker";
   const messages: ChatCompletionMessageParam[] = [...options.messages];
   const contentBlocks: AnalyzeContentBlock[] = [];
   let accumulatedText = "";
@@ -227,7 +230,10 @@ export async function* runAnalyzeAgent(
         });
       }
 
-      for await (const ev of streamHeroku({
+      if(coworker && iteration===1 && options.semanticModel && visibleNames.has("analyze_data")){
+        inflightCalls.set(0,{id:crypto.randomUUID(),name:"analyze_data",argsJson:JSON.stringify({targetEntityType:"sdm",targetEntityIdOrApiName:options.semanticModel,utterance:bankerQuestion})});
+        stopReason="tool_calls";
+      } else for await (const ev of streamHeroku({
         tier: "reasoning",
         system,
         messages,
@@ -562,7 +568,7 @@ export async function* runAnalyzeAgent(
       // Prose → structured data extraction. Runs only on the dominant
       // (longest) answer since it's most likely to contain tabular
       // breakdowns.
-      if (!dominant.tableFallback && text.length >= 30) {
+      if (!coworker && !dominant.tableFallback && text.length >= 30) {
         try {
           const extracted = await extractStructuredFromProse({
             question: bankerQuestion,

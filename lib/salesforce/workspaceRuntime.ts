@@ -1,0 +1,60 @@
+import { cookies } from "next/headers";
+import { RuntimeAccessError, runtimeGrant } from "./runtimeGrant";
+import { ensureFreshToken } from "./token";
+import { agentRequest, startAgentSession } from "./agentApi";
+
+export async function workspaceRuntime() {
+  // Maintenance jobs also call the inference library without an HTTP request.
+  let jar;
+  try {
+    jar = await cookies();
+  } catch {
+    return null;
+  }
+  const mode = jar.get("hz-runtime")?.value;
+  if (mode !== "coworker" && mode !== "models") return null;
+  const model =
+    mode === "coworker" ? "Search Agent" : jar.get("hz-model")?.value;
+  if (!model || (mode === "models" && !/^[\w]{1,200}$/.test(model)))
+    throw Error("Choose a Salesforce model in workspace settings.");
+  return { mode, model } as const;
+}
+
+export async function workspaceConnection() {
+  const banker = await ensureFreshToken();
+  if (!banker) throw new RuntimeAccessError(401,"Sign in to Horizon to use this runtime.");
+  const grant = await runtimeGrant(banker);
+  return { ...grant, user: banker.user_id! };
+}
+
+export async function searchAnswer(
+  bearer: string,
+  instance: string,
+  question: string,
+) {
+  const agentId = process.env.SF_COWORKER_AGENT_ID;
+  if (!agentId) throw Error("Search Agent is unavailable.");
+  const start = await startAgentSession(bearer, agentId, instance);
+  if (!start.ok)
+    throw Error("Search Agent session returned HTTP " + start.status);
+  const { sessionId } = await start.json();
+  if (typeof sessionId !== "string" || !sessionId)
+    throw Error("Search Agent returned no session.");
+  const path = "/sessions/" + encodeURIComponent(sessionId);
+  try {
+    const response = await agentRequest(bearer, path + "/messages", "POST", {
+      message: { type: "Text", sequenceId: 1, text: question },
+    });
+    if (!response.ok)
+      throw Error("Search Agent returned HTTP " + response.status);
+    const body = await response.json();
+    const answer = body.messages
+      ?.map((m: { message?: string }) => m.message)
+      .filter((v: unknown) => typeof v === "string")
+      .join("\n\n");
+    if (!answer) throw Error("Search Agent returned no answer.");
+    return answer as string;
+  } finally {
+    await agentRequest(bearer, path, "DELETE").catch(() => {});
+  }
+}

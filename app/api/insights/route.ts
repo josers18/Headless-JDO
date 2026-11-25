@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
         routeHint: "insights",
         onEvent: (e) => forwardAgentEvent(send, e),
       });
-      sendInferenceMeta(send, result.inferenceBackend);
+      sendInferenceMeta(send, result.inferenceBackend, result.usage.model);
       log.info("insight.batch.done", {
         cid,
         iterations: result.iterations,
@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
       routeHint: "insights",
       onEvent: (e) => forwardAgentEvent(send, e),
     });
-    sendInferenceMeta(send, result.inferenceBackend);
+    sendInferenceMeta(send, result.inferenceBackend, result.usage.model);
     log.info("insight.done", {
       cid,
       section,

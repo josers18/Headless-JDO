@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
         routeHint: "priority",
         onEvent: (e) => forwardAgentEvent(send, e),
       });
-      sendInferenceMeta(send, result.inferenceBackend);
+      sendInferenceMeta(send, result.inferenceBackend, result.usage.model);
       log.info("priority.done", {
         cid,
         iterations: result.iterations,

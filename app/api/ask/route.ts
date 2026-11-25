@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
       routeHint: fromGhostClick ? "ghost-ask" : undefined,
       onEvent: (e) => forwardAgentEvent(send, e),
     });
-    sendInferenceMeta(send, result.inferenceBackend);
+    sendInferenceMeta(send, result.inferenceBackend, result.usage.model);
     send({ type: "thread_snapshot", messages: result.transcript });
     log.info("ask.done", {
       cid,

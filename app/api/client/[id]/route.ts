@@ -47,6 +47,7 @@ export async function GET(
       salesforceToken: token.access_token,
       userId: bankerUserId,
       sessionId,
+      accountId:clientId,
       route: "client",
       // 6 tool calls (4 SOQL + 1 DC SQL + 1 Tableau analyze) fan out in
       // parallel on iteration 1; iteration 2 is the JSON synthesis. The
@@ -58,7 +59,7 @@ export async function GET(
       routeHint: "client-detail",
       onEvent: (e) => forwardAgentEvent(send, e),
     });
-    sendInferenceMeta(send, result.inferenceBackend);
+    sendInferenceMeta(send, result.inferenceBackend, result.usage.model);
     log.info("client.done", {
       cid,
       clientId,

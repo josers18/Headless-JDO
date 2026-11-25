@@ -7,6 +7,8 @@
  */
 
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
+import { coworkerDashboard } from "@/lib/salesforce/coworkerDashboard";
+import { workspaceRuntime } from "@/lib/salesforce/workspaceRuntime";
 import { connectMcpClients } from "@/lib/mcp/client";
 import { runAgent, type AgentEvent, type AgentRunResult } from "./heroku";
 import type { McpServerName } from "@/types/horizon";
@@ -46,6 +48,7 @@ export interface RunAgentInput {
   inferenceBackend?: InferenceBackend;
   /** Banker user id for token-spend attribution. */
   userId?: string;
+  accountId?: string;
   /** Login-session id (hz_sid) for token-spend scoping. */
   sessionId?: string;
   /** Route label for token-spend rows (e.g. "ask", "brief"). */
@@ -97,6 +100,12 @@ function withInferenceBackend(
 export async function runAgentWithMcp(
   input: RunAgentInput
 ): Promise<RunAgentOutput> {
+  const selected=await workspaceRuntime();
+  if(selected?.mode==="coworker" && input.route!=="approved-action"){
+    const started=Date.now(),out=await coworkerDashboard(input);
+    if(out.iterations){input.onEvent?.({type:"usage_meta",usage:out.usage});void recordTokenUsage({userId:input.userId??"unknown",sessionId:input.sessionId??"unknown",route:input.route??input.routeHint??"coworker",model:out.usage.model,inputTokens:out.usage.inputTokens,outputTokens:out.usage.outputTokens,exact:false,toolCalls:out.toolCalls.length,durationMs:Date.now()-started}).catch(()=>{});}
+    return out;
+  }
   const requested = resolveInferenceBackend({
     inferenceBackend: input.inferenceBackend,
     routeHint: input.routeHint,
@@ -104,8 +113,9 @@ export async function runAgentWithMcp(
 
   const registry = await connectMcpClients({
     salesforceToken: input.salesforceToken,
-    includeCrmAnalytics: input.route === "ask" && process.env.SF_CRM_ANALYTICS_ENABLED === "true",
-    includeAccountSnapshot: input.route === "client" && process.env.SF_ACCOUNT_SNAPSHOT_ENABLED === "true",
+    includeHerokuToolkit: !selected,
+    includeCrmAnalytics: input.route === "ask" && process.env.SF_CRM_ANALYTICS_ENABLED !== "false",
+    includeAccountSnapshot: input.route === "client" && process.env.SF_ACCOUNT_SNAPSHOT_ENABLED !== "false",
   });
 
   // Preload both catalogs from Redis in parallel (each refreshed every
@@ -161,7 +171,8 @@ export async function runAgentWithMcp(
       maxIterations: input.maxIterations,
       temperature: input.temperature,
       maxTokens: input.maxTokens,
-      forceFirstToolCall: input.forceFirstToolCall,
+      forceFirstToolCall: input.forceFirstToolCall ?? selected?.mode==="models",
+      approvedAction: input.route==="approved-action",
       inferenceBackend: backend,
       preloadedDcSnapshot,
       preloadedTableauSdms: Boolean(cachedSdms),
@@ -197,6 +208,11 @@ export async function runAgentWithMcp(
   };
 
   try {
+    if (selected?.mode==="models") {
+      const result=withInferenceBackend(await runOnce("models"),"models");
+      result.usage.model=selected.model;
+      return afterRun(result);
+    }
     if (requested === "bedrock") return afterRun(withInferenceBackend(await runOnce(requested), requested));
     if (requested === "onyx") {
       log.info("agent.inference.kimi_only", {

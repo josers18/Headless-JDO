@@ -56,7 +56,7 @@ export async function GET(req: NextRequest) {
         routeHint: "portfolio-pulse",
         onEvent: (e) => forwardAgentEvent(send, e),
       });
-      sendInferenceMeta(send, result.inferenceBackend);
+      sendInferenceMeta(send, result.inferenceBackend, result.usage.model);
       log.info("pulse.done", {
         cid,
         iterations: result.iterations,

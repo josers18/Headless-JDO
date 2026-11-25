@@ -56,12 +56,13 @@ export async function POST(req: NextRequest) {
       salesforceToken: token.access_token,
       userId: bankerUserId,
       sessionId,
+      accountId:clientId,
       route: "prep",
       maxIterations: 14,
       routeHint: "prep",
       onEvent: (e) => forwardAgentEvent(send, e),
     });
-    sendInferenceMeta(send, result.inferenceBackend);
+    sendInferenceMeta(send, result.inferenceBackend, result.usage.model);
     log.info("prep.done", {
       cid,
       clientId,

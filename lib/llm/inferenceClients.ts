@@ -10,7 +10,7 @@ import { bedrockClient, bedrockModel, usesBedrock } from "@/lib/inference/bedroc
 import OpenAI from "openai";
 import { optionalEnv, requireEnv } from "@/lib/utils";
 
-export type InferenceBackend = "heroku" | "onyx" | "bedrock";
+export type InferenceBackend = "heroku" | "onyx" | "bedrock" | "models" | "coworker";
 
 let _herokuClient: OpenAI | null = null;
 let _onyxClient: OpenAI | null = null;
@@ -45,6 +45,8 @@ export function openAiClientFor(backend: InferenceBackend): OpenAI {
 }
 
 export function modelIdFor(backend: InferenceBackend): string {
+  if (backend === "coworker") return "Search Agent";
+  if (backend === "models") return "Salesforce Models API";
   if (backend === "bedrock") return bedrockModel();
   if (backend === "heroku") {
     return process.env.INFERENCE_MODEL_ID ?? "claude-4-5-sonnet";

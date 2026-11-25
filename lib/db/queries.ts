@@ -1,3 +1,4 @@
+import { observedQuery } from "./observedQuery";
 import { Pool } from "pg";
 import type { MorningBrief, ReasoningStep } from "@/types/horizon";
 
@@ -22,7 +23,7 @@ export async function saveBriefing(
   brief: MorningBrief,
   reasoning: ReasoningStep[]
 ): Promise<string> {
-  const { rows } = await pool().query<{ id: string }>(
+  const { rows } = await observedQuery<{ id: string }>(pool(),
     `insert into briefings (user_id, payload, reasoning_trail)
      values ($1, $2::jsonb, $3::jsonb)
      returning id`,
@@ -36,7 +37,7 @@ export async function saveBriefing(
 export async function latestBriefing(
   userId: string
 ): Promise<MorningBrief | null> {
-  const { rows } = await pool().query<{ payload: MorningBrief }>(
+  const { rows } = await observedQuery<{ payload: MorningBrief }>(pool(),
     `select payload from briefings
      where user_id = $1
      order by generated_at desc
@@ -47,7 +48,7 @@ export async function latestBriefing(
 }
 
 export async function getPreferences(userId: string) {
-  const { rows } = await pool().query(
+  const { rows } = await observedQuery(pool(),
     `select * from preferences where user_id = $1`,
     [userId]
   );

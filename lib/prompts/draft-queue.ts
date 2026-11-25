@@ -31,7 +31,7 @@ Efficient plan — ONE pass, read-only tools only, do NOT write:
 
    The cutoff is anchored to the most recent month of transaction data available in this org — do NOT use CURRENT_DATE; the demo-org transaction stream ends 2024-06-30 and a relative window returns zero rows. Do NOT add an \`accountid__c IN (...)\` clause — the DC \`accountid__c\` namespace does not match Salesforce \`Account.Id\`, so a CRM-id IN clause returns zero rows.
 
-   Use rows from this result to seed drafts: a large recent transaction is a strong hook ("noticed a $2,799 charge in <description> on <date> — want to review?"). \`accountid__c\` from the result is the Data Cloud account id (NOT a Salesforce record id) — use it as the draft \`rationale\` evidence, and pick \`target_object\` / \`target_id\` from a real CRM record returned by step 1 or 3.
+   Include Data Cloud transaction details only when a verified relationship key links the transaction to the exact CRM target. If there is no verified mapping, use only CRM activity belonging to the target record.
 
    SKIP data_360 ONLY IF: the DATA CLOUD CATALOG block is absent from the system prompt (cache miss), OR steps 1–3 already gave you ${n} strong CRM-grounded hooks. If the call errors, do NOT retry — draft from CRM-only hooks.
 

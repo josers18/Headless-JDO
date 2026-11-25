@@ -1,5 +1,7 @@
 "use client";
 
+import { createPortal } from "react-dom";
+import { House, GraduationCap, BriefcaseBusiness } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { HORIZON_REFRESH_BRIEF } from "@/lib/client/horizonEvents";
 import { dispatchHorizonFocusClient } from "@/lib/client/horizonEvents";
@@ -278,7 +280,7 @@ export function MorningBrief() {
               state === "streaming" && "animate-glow-pulse"
             )}
           />
-          Today
+          Morning brief
           <InferenceModelBadge meta={inferenceMeta} />
         </div>
         {voiceSupported && isComplete && spokenText && (
@@ -299,7 +301,7 @@ export function MorningBrief() {
         )}
       </div>
 
-      <div className="relative mt-6 font-display text-[42px] leading-[1.04] tracking-tight text-text text-balance md:text-[56px]">
+      <div hidden={Boolean(greeting)} className="relative mt-6 font-display text-[42px] leading-[1.04] tracking-tight text-text text-balance md:text-[56px]">
         {greeting ? (
           <>
             <span className="text-sheen">{lead}</span>
@@ -512,7 +514,7 @@ export function MorningBrief() {
         </section>
       )}
 
-      {isComplete && brief && (
+      {isComplete && brief && document.getElementById("obs-life") && createPortal(
         <section
           className="relative mt-10 animate-fade-rise rounded-2xl border border-border-soft bg-surface px-5 py-5 md:px-6 md:py-6"
           aria-labelledby="recent-life-events-heading"
@@ -531,6 +533,7 @@ export function MorningBrief() {
                   key={`${ev.client_id}-${ev.event_date}-${ev.event_type}`}
                   className="border-b border-border-soft/40 pb-4 last:border-b-0 last:pb-0"
                 >
+                  {(/home|house|mortgage/i.test(ev.event_type)?<House/>:/school|graduat|educat/i.test(ev.event_type)?<GraduationCap/>:/job|employ|career/i.test(ev.event_type)?<BriefcaseBusiness/>:<CalendarHeart/>)}
                   <div className="flex flex-wrap items-baseline justify-between gap-2 gap-y-1">
                     <button
                       type="button"
@@ -577,7 +580,7 @@ export function MorningBrief() {
               after data changes.
             </p>
           )}
-        </section>
+        </section>, document.getElementById("obs-life")!
       )}
 
       {/* B-1 — "Also today" items are collapsed into the Priority Queue

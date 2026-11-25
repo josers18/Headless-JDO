@@ -37,7 +37,7 @@ type Cache = Record<string, CachedClientDetail>;
 function safeRead(): Cache {
   if (typeof window === "undefined") return {};
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
+    const raw = sessionStorage.getItem(runtimeKey());
     if (!raw) return {};
     const parsed = JSON.parse(raw) as Cache;
     if (!parsed || typeof parsed !== "object") return {};
@@ -50,7 +50,7 @@ function safeRead(): Cache {
 function safeWrite(c: Cache): void {
   if (typeof window === "undefined") return;
   try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(c));
+    sessionStorage.setItem(runtimeKey(), JSON.stringify(c));
   } catch {
     /* quota / private mode — ignore */
   }
@@ -72,8 +72,10 @@ export function writeCachedClientDetail(entry: CachedClientDetail): void {
 export function clearClientDetailCache(): void {
   if (typeof window === "undefined") return;
   try {
-    sessionStorage.removeItem(STORAGE_KEY);
+    for(const k of Object.keys(sessionStorage))if(k.startsWith(STORAGE_KEY))sessionStorage.removeItem(k);
   } catch {
     /* ignore */
   }
 }
+
+function runtimeKey(){return STORAGE_KEY+":"+(document.cookie.match(/(?:^|; )hz-runtime=([^;]+)/)?.[1]??"horizon")+":"+(document.cookie.match(/(?:^|; )hz-model=([^;]+)/)?.[1]??"");}

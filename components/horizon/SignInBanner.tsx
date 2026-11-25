@@ -22,12 +22,10 @@ export function SignInBanner() {
             Activation required
           </div>
           <h3 className="mt-3 font-display text-[24px] leading-tight tracking-tight text-text md:text-[28px]">
-            Wake up Horizon.
+            Your relationship workspace
           </h3>
           <p className="mt-2 text-[14px] leading-relaxed text-text-muted">
-            One PKCE handshake unlocks the morning brief, priority queue,
-            portfolio pulse, live signals, and one-click drafts — all powered
-            by three hosted MCP servers.
+            Connect your Salesforce account to review your book, prepare for meetings, and act on recent client events.
           </p>
         </div>
         <Link

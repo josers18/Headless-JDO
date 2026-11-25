@@ -1,3 +1,4 @@
+import { VisualResearch } from "@/components/ask-data/VisualResearch";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { SectionTopBar } from "@/components/nav/SectionTopBar";
@@ -56,7 +57,7 @@ async function ModelSection({ modelId }: { modelId: string }) {
   return (
     <>
       <ModelHeader profile={profile} />
-      <ModelMetricsPills modelId={profile.id} />
+      <ModelMetricsPills modelId={profile.id} /><VisualResearch/>
       <Suspense fallback={<WorkbenchSkeleton />}>
         <WorkbenchSection
           modelId={profile.id}

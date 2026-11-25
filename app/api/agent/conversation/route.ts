@@ -1,3 +1,4 @@
+import {workspaceConnection} from "@/lib/salesforce/workspaceRuntime";
 import { runtimeGrant, RuntimeAccessError } from "@/lib/salesforce/runtimeGrant";
 import { bankerBriefContext } from "@/lib/salesforce/bankerBriefContext";
 import { randomUUID } from "node:crypto";
@@ -27,6 +28,14 @@ async function connection() {
 }
 
 export async function GET(req: NextRequest) {
+  if (process.env.SF_AGENT_GRANT_TYPE==="client_credentials" && !req.nextUrl.searchParams.has("thread")) {
+    try {
+      const {bearer,instance}=await workspaceConnection();
+      return NextResponse.json({models:await loadModelCatalog(instance,bearer)});
+    } catch(e) {
+      return error(e instanceof Error?e.message:"Salesforce model discovery failed.",e instanceof RuntimeAccessError || e instanceof ModelCatalogError?e.status:502);
+    }
+  }
   const ctx = await connection();
   if (ctx instanceof Response) return ctx;
   if (!ctx) return error("Connect Salesforce to open this workspace.", 401);

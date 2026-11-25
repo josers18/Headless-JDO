@@ -18,6 +18,7 @@ export interface Step {
 
 /** Per-iteration exact model usage, keyed by iteration number. */
 export interface IterationUsage {
+  durationMs?:number;
   iteration: number;
   inputTokens: number;
   outputTokens: number;
@@ -228,7 +229,7 @@ function TurnSection({
         <span className="h-px flex-1 bg-border-soft/40" />
         <span className="font-mono text-[9px] tabular-nums text-text-muted/70">
           {usage.exact ? "" : "≈"}
-          {fmtTok(usage.inputTokens)} in / {fmtTok(usage.outputTokens)} out
+          {fmtTok(usage.inputTokens)} in / {fmtTok(usage.outputTokens)} out{usage.durationMs!=null && " · "+(usage.durationMs/1000).toFixed(2)+" s"}
         </span>
       </div>
       {groups.map((g, i) => (
@@ -345,7 +346,8 @@ function AggregateRow({
       </button>
       {expanded && (
         <pre className="mt-2 max-h-[240px] overflow-auto rounded-md border border-amber-400/30 bg-black/40 px-3 py-2 font-mono text-[11px] leading-snug text-amber-200/90">
-          {formatted}
+
+          {formatted && "Response preview\n"+formatted}
         </pre>
       )}
     </div>
@@ -432,7 +434,7 @@ function errorSignature(step: Step): string | null {
 // legible.
 function TrailRow({ step }: { step: Step }) {
   const [expanded, setExpanded] = useState(false);
-  const canExpand = Boolean(step.preview);
+  const canExpand = Boolean(step.preview || step.input);
   const formatted = useMemo(
     () => (step.preview ? prettyPreview(step.preview) : ""),
     [step.preview]
@@ -495,7 +497,8 @@ function TrailRow({ step }: { step: Step }) {
             handled && "border-amber-400/30 text-amber-200/90"
           )}
         >
-          {formatted}
+          {step.input != null && "Request arguments\n"+JSON.stringify(step.input,(k,v)=>/authorization|credential|password|secret|access.token|refresh.token|api.key/i.test(k)?"[redacted]":v,2)+"\n\n"}
+          {formatted && "Response preview\n"+formatted}
         </pre>
       )}
     </div>

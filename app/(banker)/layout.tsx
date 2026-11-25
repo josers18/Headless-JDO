@@ -1,3 +1,5 @@
+import { ObservatoryShell } from "@/components/horizon/ObservatoryShell";
+import { getBankerMenuProfile } from "@/lib/salesforce/token";
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { LeftRail } from "@/components/nav/LeftRail";
@@ -32,6 +34,11 @@ export default async function BankerLayout({
   // from a single hz_sid session in Postgres regardless of which tab spent the
   // tokens. Each surface mounts the panel in-flow in its own right rail /
   // sidebar (Today aside, Ask ContextRail, Analyze model sidebar).
+  if (signedIn) {
+    const jar=await cookies();
+    const runtime=jar.get("hz-runtime")?.value;
+    return <SessionUsageProvider><ObservatoryShell mode={runtime==="models"||runtime==="coworker"?runtime:"horizon"} model={jar.get("hz-model")?.value||""} banker={await getBankerMenuProfile()}><Suspense fallback={null}>{children}</Suspense></ObservatoryShell></SessionUsageProvider>;
+  }
   return (
     <SessionUsageProvider>
       <div className="flex min-h-dvh">

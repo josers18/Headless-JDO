@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
         routeHint: "morning-brief",
         onEvent: (e) => forwardAgentEvent(send, e),
       });
-      sendInferenceMeta(send, result.inferenceBackend);
+      sendInferenceMeta(send, result.inferenceBackend, result.usage.model);
       log.info("brief.done", {
         cid,
         iterations: result.iterations,

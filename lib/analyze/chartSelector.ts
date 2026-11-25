@@ -1,3 +1,4 @@
+import {workspaceRuntime} from "@/lib/salesforce/workspaceRuntime";
 /**
  * MiniMax chart selector. Given a banker question + structured data
  * returned by `analyze_data`, picks one of the 18 chart types plus
@@ -116,6 +117,13 @@ export async function selectChartSpec(input: {
   /** Optional caption from the agent (e.g. `analyze_data`'s "answer" field). */
   caption?: string;
 }): Promise<{ spec: ChartSpec; wasFallback: boolean; fallbackReason?: string }> {
+  if((await workspaceRuntime())?.mode==="coworker"){
+    const row=input.data[0]??{};
+    const xKey=Object.keys(row).find(k=>typeof row[k]==="string");
+    const yKey=Object.keys(row).find(k=>typeof row[k]==="number");
+    const validated=validateChartSpec({type:xKey&&yKey&&input.data.length<=30?"bar":"table",props:{xKey,yKey,data:input.data}},input.data);
+    return {spec:validated.ok?validated.spec:validated.fallback,wasFallback:!validated.ok};
+  }
   const preview = input.data.slice(0, 40);
   const userMsg = [
     `BANKER QUESTION:\n${input.bankerQuestion.slice(0, 800)}`,

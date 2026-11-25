@@ -125,6 +125,7 @@ export async function POST(req: NextRequest) {
         mcp,
         signal: req.signal,
         bankerQuestion: question,
+        semanticModel: profile.apiName,
         forceAnalyzeDataFirstIteration: forceAnalyzeData,
       })) {
         if (ev.type === "token") {

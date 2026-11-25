@@ -1,0 +1,274 @@
+"use client";
+
+import { ClientDetailSheet } from "./ClientDetailSheet";
+import Script from "next/script";
+import Link from "next/link";
+import {
+  Activity,
+  ChartNoAxesCombined,
+  MessageSquare,
+  Palette,
+  Settings,
+  Sunrise,
+  X,
+  Radio,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { WorkspaceAsk } from "./WorkspaceAsk";
+import { UserMenu } from "./UserMenu";
+
+export type WorkspaceMode = "horizon" | "coworker" | "models";
+const labels = {
+  horizon: "Bedrock · OpenAI",
+  coworker: "Coworker · Search Agent",
+  models: "Agentforce Models API",
+};
+const pages = [
+  { href: "/", name: "Today", Icon: Sunrise },
+  { href: "/ask", name: "Ask My Data", Icon: MessageSquare },
+  { href: "/analyze", name: "Analyze", Icon: ChartNoAxesCombined },
+];
+export function ObservatoryShell({
+  mode,
+  model,
+  banker,
+  children,
+}: {
+  mode: WorkspaceMode;
+  model: string;
+  banker: { name: string; email: string };
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  const [profile, setProfile] = useState<{ id: string; name: string } | null>(
+    null,
+  );
+  useEffect(() => {
+    function openRecord(e: MouseEvent) {
+      if (
+        e.defaultPrevented ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey ||
+        !(e.target instanceof Element)
+      )
+        return;
+      const link = e.target.closest<HTMLAnchorElement>("a[href]");
+      if (
+        !link ||
+        link.closest("[data-horizon-overlay]") ||
+        /open in salesforce|view in salesforce/i.test(link.textContent || "")
+      )
+        return;
+      const id = link.pathname.match(
+        /^\/lightning\/r\/(?:Account|Contact)\/((?:001|003)[a-zA-Z0-9]{12}(?:[a-zA-Z0-9]{3})?)\/view$/,
+      )?.[1];
+      if (id) {
+        e.preventDefault();
+        setProfile({ id, name: link.textContent?.trim() || "" });
+      }
+    }
+    document.addEventListener("click", openRecord);
+    return () => document.removeEventListener("click", openRecord);
+  }, []);
+  const settings = useRef<HTMLDialogElement>(null);
+  const [models, setModels] = useState<{ id: string; label: string }[]>([]);
+  const [chosen, setChosen] = useState(mode);
+  const [choice, setChoice] = useState(model);
+  const [error, setError] = useState("");
+  function openSettings() {
+    setChosen(mode);
+    setChoice(model);
+    setError("");
+    settings.current?.show();
+  }
+  useEffect(() => {
+    document.documentElement.dataset.detailLayout =
+      localStorage.getItem("hz-detail-layout") || "side";
+  }, []);
+  useEffect(() => {
+    if (chosen !== "models") return;
+    const controller = new AbortController();
+    fetch("/api/agent/conversation", { signal: controller.signal })
+      .then(async (r) => {
+        const body = await r.json();
+        if (!r.ok) throw Error(body.error);
+        setModels(body.models);
+        setChoice((v) =>
+          body.models.some((m: { id: string }) => m.id === v)
+            ? v
+            : body.models[0]?.id || "",
+        );
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setError(e.message);
+      });
+    return () => controller.abort();
+  }, [chosen]);
+  function apply() {
+    if (chosen === "models" && !choice) return;
+    for (const [key, val] of [
+      ["hz-runtime", chosen],
+      ["hz-model", choice || model],
+    ] as const)
+      document.cookie =
+        key +
+        "=" +
+        encodeURIComponent(val) +
+        "; Path=/; SameSite=Lax; Max-Age=2592000" +
+        (location.protocol === "https:" ? "; Secure" : "");
+    const url = new URL(location.href);
+    url.searchParams.delete("runtime");
+    location.assign(url.href);
+  }
+  return (
+    <div className="obs-shell">
+      {profile && (
+        <ClientDetailSheet
+          clientId={profile.id}
+          clientName={profile.name}
+          onClose={() => setProfile(null)}
+        />
+      )}
+      <nav className="obs-nav" aria-label="Workspace">
+        {pages.map(({ href, name, Icon }) => (
+          <Link
+            href={href as "/" | "/ask" | "/analyze"}
+            key={href}
+            aria-current={
+              (href === "/" ? pathname === "/" : pathname.startsWith(href))
+                ? "page"
+                : undefined
+            }
+          >
+            <Icon size={19} />
+            <span>{name}</span>
+          </Link>
+        ))}
+        <div className="obs-spacer" />
+        <button data-feed-open>
+          <Radio size={19} />
+          <span>Live feed</span>
+        </button>
+        <button data-open-telemetry>
+          <Activity size={19} />
+          <span>Telemetry</span>
+        </button>
+        <button onClick={openSettings}>
+          <Settings size={19} />
+          <span>Settings</span>
+        </button>
+      </nav>
+      <div className="obs-body">
+        <header className="obs-header">
+          <div className="obs-identity">
+            <span className="bank">Horizon</span>
+            <small>Horizon</small>
+          </div>
+          <div className="obs-controls">
+            <WorkspaceAsk runtime={mode} label={labels[mode]} />
+            <button data-theme-open aria-label="Theme and branding">
+              <Palette size={18} />
+            </button>
+            <UserMenu bankerName={banker.name} bankerEmail={banker.email} />
+          </div>
+        </header>
+        {children}
+      </div>
+      <dialog
+        ref={settings}
+        className="obs-dialog"
+        aria-label="Workspace settings"
+      >
+        <form method="dialog">
+          <button aria-label="Close settings">
+            <X />
+          </button>
+        </form>
+        <h2>Workspace settings</h2>
+        <fieldset>
+          <legend>Runtime</legend>
+          {Object.entries(labels).map(([value, label]) => (
+            <label key={value}>
+              <input
+                type="radio"
+                checked={chosen === value}
+                onChange={() => setChosen(value as WorkspaceMode)}
+              />{" "}
+              {label}
+            </label>
+          ))}
+        </fieldset>
+        {chosen === "models" && (
+          <label>
+            Model
+            <select value={choice} onChange={(e) => setChoice(e.target.value)}>
+              {models.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {error && (
+          <p role="alert">
+            {error} <a href="/api/agent/connect">Reconnect</a>
+          </p>
+        )}
+        <button
+          className="obs-primary"
+          disabled={chosen === "models" && !models.some((m) => m.id === choice)}
+          onClick={apply}
+        >
+          Apply runtime
+        </button>
+        <fieldset>
+          <legend>Profile details</legend>
+          <select
+            aria-label="Profile presentation"
+            onChange={(e) => {
+              localStorage.setItem("hz-detail-layout", e.target.value);
+              document.documentElement.dataset.detailLayout = e.target.value;
+            }}
+            onFocus={(e) => {
+              e.target.value =
+                document.documentElement.dataset.detailLayout || "side";
+            }}
+            ref={(el) => {
+              if (el)
+                el.value = localStorage.getItem("hz-detail-layout") || "side";
+            }}
+          >
+            <option value="side">Side panel</option>
+            <option value="center">Centered modal</option>
+          </select>
+        </fieldset>
+      </dialog>
+      <dialog
+        id="brand-dialog"
+        className="obs-dialog"
+        aria-label="Theme and branding"
+      >
+        <form method="dialog">
+          <button aria-label="Close theme panel">
+            <X />
+          </button>
+        </form>
+        <h2>Theme and branding</h2>
+        <div id="brand-content" />
+        <p id="brand-message" role="status" />
+      </dialog>
+      <aside id="backend-feed" hidden aria-label="Live feed">
+        <button type="button" data-feed-close aria-label="Close live feed">
+          <X />
+        </button>
+        <h2>Live feed</h2>
+        <div id="feed-list" />
+      </aside>
+      <Script src="/observatory/brand.js" strategy="afterInteractive" />
+    </div>
+  );
+}

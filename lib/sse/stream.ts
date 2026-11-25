@@ -52,12 +52,13 @@ export type SseEvent =
 /** Emit once after `runAgentWithMcp` so clients can show which stack ran. */
 export function sendInferenceMeta(
   send: (e: SseEvent) => void,
-  backend: InferenceBackend
+  backend: InferenceBackend,
+  model = modelIdFor(backend)
 ): void {
   send({
     type: "inference_meta",
     backend,
-    model: modelIdFor(backend),
+    model,
   });
 }
 
@@ -320,6 +321,7 @@ export function makeCacheableSseStream(
 function bankerFacingErrorMessage(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
 
+  if (/^(?:Choose a Salesforce model|Use the Salesforce login configured|Sign in to Horizon again|Salesforce query returned HTTP|Models API returned HTTP|The selected model did not request)/.test(raw)) return raw;
   // Heroku Managed Inference rate-limit shape — covers both
   // tokens-per-minute (TPM) and requests-per-minute (RPM) caps.
   // The model is temporarily over quota; a retry in ~60s succeeds.

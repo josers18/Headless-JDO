@@ -1,3 +1,4 @@
+import { observedQuery } from "./observedQuery";
 /**
  * Analyze per-user, per-model latest-analysis persistence.
  *
@@ -54,7 +55,7 @@ export async function upsertLatestAnalysis(input: {
   question: string;
   content: AnalyzeContentBlock[];
 }): Promise<void> {
-  await pool().query(
+  await observedQuery(pool(),
     `insert into analyze_latest (user_id, model_id, question, content)
      values ($1, $2, $3, $4::jsonb)
      on conflict (user_id, model_id) do update set
@@ -78,7 +79,7 @@ export async function getLatestAnalysis(input: {
   userId: string;
   modelId: string;
 }): Promise<AnalyzeLatestRow | null> {
-  const { rows } = await pool().query<AnalyzeLatestRow>(
+  const { rows } = await observedQuery<AnalyzeLatestRow>(pool(),
     `select user_id, model_id, question, content, updated_at
        from analyze_latest
       where user_id = $1 and model_id = $2`,
@@ -95,7 +96,7 @@ export async function clearLatestAnalysis(input: {
   userId: string;
   modelId: string;
 }): Promise<void> {
-  await pool().query(
+  await observedQuery(pool(),
     `delete from analyze_latest where user_id = $1 and model_id = $2`,
     [input.userId, input.modelId]
   );

@@ -13,6 +13,7 @@ export function WorkspaceAsk({ runtime, label }: { runtime: "horizon" | "models"
   const [prep, setPrep] = useState(false);
   useEffect(() => {
     setMounted(true);
+    setOpen(sessionStorage.getItem("hz-ask-open")==="true");
     const show = () => { setPrep(true); setOpen(true); };
     const shortcut = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setOpen(true); }
@@ -26,6 +27,7 @@ export function WorkspaceAsk({ runtime, label }: { runtime: "horizon" | "models"
       window.removeEventListener("keydown", shortcut);
     };
   }, []);
+  useEffect(() => {if(mounted)sessionStorage.setItem("hz-ask-open",String(open));},[mounted,open]);
   useEffect(() => {
     if (open) document.querySelector<HTMLElement>("#workspace-ask input, #workspace-ask textarea")?.focus({ preventScroll: true });
   }, [open]);

@@ -1,0 +1,436 @@
+import { observeBackend } from "@/lib/serverActivity";
+import { searchAnswer, workspaceConnection } from "./workspaceRuntime";
+import type { RunAgentInput, RunAgentOutput } from "../llm/provider";
+import { estimateTokens } from "../llm/tokenUsageCapture";
+
+type Row = {
+  Id: string;
+  Name: string;
+  Subject: string;
+  AccountId?: string;
+  Account?: { Name: string };
+  ActivityDate: string;
+  Priority: string;
+  Status: string;
+  StageName: string;
+  Amount: number;
+  CloseDate: string;
+  CreatedDate: string;
+  StartDateTime: string;
+  EndDateTime: string;
+  WhatId: string;
+  Industry: string;
+  EventType: string;
+  EventDate: string;
+  EventDescription: string;
+  PrimaryPerson?: { AccountId: string; Account?: { Name: string } };
+  total: number;
+  amount: number;
+};
+
+export async function coworkerDashboard(
+  input: RunAgentInput,
+): Promise<RunAgentOutput> {
+  const { instance, bearer, user } = await workspaceConnection();
+  const route = input.route ?? input.routeHint;
+  let account = input.accountId;
+  if (!/^005\w{12}(?:\w{3})?$/.test(user))
+    throw Error("Invalid Salesforce identity.");
+  const toolCalls: RunAgentOutput["toolCalls"] = [];
+  const sources = ["salesforce_crm"];
+  async function query(soql: string): Promise<Row[]> {
+    const tool = "REST SOQL",
+      args = { soql };
+    input.onEvent?.({
+      type: "tool_use",
+      server: "salesforce_crm",
+      tool,
+      input: args,
+    });
+    const url = new URL("/services/data/v68.0/query", instance);
+    url.searchParams.set("q", soql);
+    const r = await observeBackend("Salesforce REST","SOQL",{soql},()=>fetch(url, {
+      headers: { Authorization: "Bearer " + bearer },
+      cache: "no-store",
+      signal: AbortSignal.timeout(14000),
+    }));
+    const preview = r.ok ? await r.text() : "Salesforce HTTP " + r.status;
+    toolCalls.push({
+      server: "salesforce_crm",
+      tool,
+      input: args,
+      isError: !r.ok,
+      preview: preview.slice(0, 1400),
+    });
+    input.onEvent?.({
+      type: "tool_result",
+      server: "salesforce_crm",
+      tool,
+      is_error: !r.ok,
+      preview: preview.slice(0, 1400),
+    });
+    if (!r.ok) throw Error("Salesforce query returned HTTP " + r.status);
+    return JSON.parse(preview).records;
+  }
+  if (route === "client" || route === "prep") {
+    if (!account || !/^([a-zA-Z0-9]{15}|[a-zA-Z0-9]{18})$/.test(account))
+      throw Error("A Salesforce record is required.");
+    if (!account.startsWith("001")) {
+      const object = (
+        {
+          "003": "Contact",
+          "006": "Opportunity",
+          "500": "Case",
+          "00T": "Task",
+        } as Record<string, string>
+      )[account.slice(0, 3)];
+      if (!object) throw Error("This record does not have an account profile.");
+      account = (
+        await query(
+          "SELECT AccountId FROM " +
+            object +
+            " WHERE Id='" +
+            account +
+            "' LIMIT 1",
+        )
+      )[0]?.AccountId;
+      if (!account) throw Error("The record has no accessible account.");
+    }
+  }
+  const scope = account
+    ? "AccountId = '" + account + "'"
+    : "OwnerId = '" + user + "'";
+  const tasks = () =>
+    query(
+      "SELECT Id, Subject, AccountId, Account.Name, ActivityDate, Priority, Status, CreatedDate FROM Task WHERE " +
+        scope +
+        " AND IsClosed=false ORDER BY ActivityDate ASC NULLS LAST LIMIT 20",
+    );
+  const opportunities = () =>
+    query(
+      "SELECT Id, Name, AccountId, Account.Name, StageName, Amount, CloseDate FROM Opportunity WHERE " +
+        scope +
+        " AND IsClosed=false ORDER BY CloseDate LIMIT 10",
+    );
+  const started = Date.now();
+  let question = "",
+    answer = "";
+  async function ask(q: string) {
+    question = q;
+    input.onEvent?.({
+      type: "tool_use",
+      server: "search_agent",
+      tool: "Search Agent conversation",
+      input: { question },
+    });
+    answer = await searchAnswer(bearer, instance, q);
+    toolCalls.push({server:"search_agent",tool:"Search Agent conversation",input:{question},isError:false,preview:answer.slice(0,1400)});
+    input.onEvent?.({
+      type: "tool_result",
+      server: "search_agent",
+      tool: "Search Agent conversation",
+      preview: answer.slice(0, 1400),
+    });
+    return answer;
+  }
+  let result: unknown;
+  switch (route) {
+    case "brief": {
+      const [rows, life, summary] = await Promise.all([
+        tasks(),
+        query(
+          "SELECT Id, Name, EventType, EventDate, EventDescription, PrimaryPerson.AccountId, PrimaryPerson.Account.Name FROM PersonLifeEvent WHERE (OwnerId='" +
+            user +
+            "' OR PrimaryPerson.Account.OwnerId='" +
+            user +
+            "') AND EventDate=LAST_N_DAYS:30 ORDER BY EventDate DESC LIMIT 12",
+        ),
+        ask("What is the most important relationship follow-up for me today?"),
+      ]);
+      const milestones = life
+        .filter((r) => r.PrimaryPerson?.AccountId)
+        .map((r) => ({
+          client_id: r.PrimaryPerson!.AccountId,
+          client_name: r.PrimaryPerson!.Account?.Name,
+          event_type: r.EventType,
+          event_date: r.EventDate,
+          summary: r.EventDescription || r.Name,
+        }));
+      const items = [
+        ...milestones.map((r) => ({
+          headline: r.summary,
+          why: r.event_type,
+          suggested_action: "Review relationship",
+          ...r,
+          sources,
+        })),
+        ...rows.map((r) => ({
+          headline: r.Subject,
+          why: r.ActivityDate ? "Due " + r.ActivityDate : r.Status,
+          suggested_action: "Review task",
+          client_id: r.AccountId,
+          client_name: r.Account?.Name,
+          sources,
+        })),
+      ].slice(0, 4);
+      result = {
+        greeting: "Today’s briefing",
+        items,
+        signoff: summary,
+        recent_life_events: milestones,
+        right_now_index: 0,
+      };
+      break;
+    }
+    case "pulse": {
+      const [row] = await query(
+        "SELECT COUNT(Id) total, SUM(Amount) amount FROM Opportunity WHERE " +
+          scope +
+          " AND IsClosed=false",
+      );
+      result = {
+        narrative: await ask(
+          "What should I know about my open opportunity pipeline?",
+        ),
+        kpis: [
+          {
+            label: "Open pipeline",
+            value: new Intl.NumberFormat("en-US", {
+              maximumFractionDigits: 0,
+            }).format(row?.amount ?? 0),
+            delta: "",
+            direction: "flat",
+          },
+          {
+            label: "Open opportunities",
+            value: String(row?.total ?? 0),
+            delta: "",
+            direction: "flat",
+          },
+        ],
+      };
+      break;
+    }
+    case "priority": {
+      const rows = await tasks();
+      const seen = new Set<string>();
+      result = {
+        clients: rows
+          .filter(
+            (r) =>
+              r.AccountId &&
+              r.Account?.Name &&
+              !seen.has(r.AccountId) &&
+              seen.add(r.AccountId),
+          )
+          .map((r) => ({
+            client_id: r.AccountId,
+            name: r.Account!.Name,
+            reason: r.Subject + (r.ActivityDate ? " · " + r.ActivityDate : ""),
+            score:
+              r.Priority === "High" ? 90 : r.Priority === "Normal" ? 60 : 40,
+            sources,
+          })),
+      };
+      break;
+    }
+    case "drafts":
+      result = {
+        drafts: (await opportunities())
+          .filter((r) => r.AccountId)
+          .slice(0, 5)
+          .map((r) => ({
+            id: "draft_" + r.Id,
+            kind: "task",
+            title: "Review " + r.Name,
+            body:
+              "Follow up with " +
+              (r.Account?.Name || "the relationship owner") +
+              " on " +
+              r.Name +
+              " before " +
+              r.CloseDate +
+              ".",
+            target_object: "Account",
+            target_id: r.AccountId,
+            rationale: r.StageName + " · " + r.CloseDate,
+          })),
+      };
+      break;
+    case "signals":
+      result = {
+        signals: (
+          await query(
+            "SELECT Id,Subject,AccountId,Account.Name,Priority,CreatedDate FROM Task WHERE " +
+              scope +
+              " AND CreatedDate=LAST_N_DAYS:1 ORDER BY CreatedDate DESC LIMIT 6",
+          )
+        ).map((r) => ({
+          id: r.Id,
+          client_id: r.AccountId,
+          client_name: r.Account?.Name,
+          kind: "engagement",
+          summary: r.Subject,
+          severity: r.Priority === "High" ? "high" : "low",
+          timestamp: r.CreatedDate,
+          source: "salesforce_crm",
+        })),
+      };
+      break;
+    case "arc": {
+      const rows = await query(
+        "SELECT Id, Subject, WhatId, StartDateTime, EndDateTime FROM Event WHERE OwnerId='" +
+          user +
+          "' AND (StartDateTime=TODAY OR StartDateTime=NEXT_N_DAYS:30) ORDER BY StartDateTime LIMIT 100",
+      );
+      const today = new Date(),
+        tz = process.env.DEMO_BANKER_TZ || "America/New_York";
+      const date = (v: Date) =>
+        new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(v);
+      const nodes = rows.map((r) => ({
+        id: r.Id,
+        start: r.StartDateTime,
+        type: "event",
+        duration_minutes:
+          (Date.parse(r.EndDateTime) - Date.parse(r.StartDateTime)) / 60000,
+        title: r.Subject,
+        label: r.Subject,
+        client_id: r.WhatId,
+        context: r.Subject,
+      }));
+      const future = nodes.filter(
+        (n) =>
+          date(new Date(n.start)) !== date(today) &&
+          Date.parse(n.start) > today.getTime(),
+      );
+      const week = today.getTime() + 7 * 86400000;
+      result = {
+        now: today.toISOString(),
+        end_of_day:
+          rows
+            .filter((r) => date(new Date(r.EndDateTime)) === date(today))
+            .at(-1)?.EndDateTime ?? today.toISOString(),
+        nodes: nodes.filter((n) => date(new Date(n.start)) === date(today)),
+        lookahead_week: future.filter((n) => Date.parse(n.start) <= week),
+        lookahead_month: future.filter((n) => Date.parse(n.start) > week),
+        recommended_windows: [],
+      };
+      break;
+    }
+    case "pulse-strip": {
+      const [r] = await query(
+        "SELECT COUNT(Id) total FROM Task WHERE " +
+          scope +
+          " AND IsClosed=false AND ActivityDate<=TODAY",
+      );
+      const count = r?.total ?? 0,
+        temp = count ? "ATTENTION" : "QUIET";
+      result = {
+        temperature: temp,
+        temperature_label: temp,
+        review_count: count,
+        next_event: null,
+        flag_count: count,
+        flag_deadline: count ? "today" : null,
+        strip_line: temp + " · " + count + " tasks due or overdue",
+      };
+      break;
+    }
+    case "client":
+    case "prep": {
+      const [a] = await query(
+        "SELECT Id,Name,Industry FROM Account WHERE Id='" +
+          account +
+          "' LIMIT 1",
+      );
+      if (!a) throw Error("Account unavailable.");
+      const summary = await ask(
+        "What are the recent relationship developments for " + a.Name + "?",
+      );
+      if (route === "prep") {
+        result = {
+          situation: summary,
+          why_it_matters: "",
+          next_steps: [],
+          sources_used: ["Search Agent"],
+        };
+        break;
+      }
+      const [opps, todos, cases] = await Promise.all([
+        opportunities(),
+        tasks(),
+        query(
+          "SELECT Id, Subject, Status, Priority FROM Case WHERE AccountId='" +
+            account +
+            "' AND IsClosed=false ORDER BY CreatedDate DESC LIMIT 5",
+        ),
+      ]);
+      result = {
+        client_id: a.Id,
+        name: a.Name,
+        summary,
+        profile: { segment: a.Industry },
+        opportunities: opps.map((r) => ({
+          id: r.Id,
+          name: r.Name,
+          stage: r.StageName,
+          amount: r.Amount == null ? "" : String(r.Amount),
+          close_date: r.CloseDate,
+        })),
+        tasks: todos.map((r) => ({
+          id: r.Id,
+          subject: r.Subject,
+          status: r.Status,
+          due_date: r.ActivityDate,
+        })),
+        cases: cases.map((r) => ({
+          id: r.Id,
+          subject: r.Subject,
+          status: r.Status,
+          priority: r.Priority,
+        })),
+        signals: [],
+        kpis: [],
+        recommended_actions: [],
+      };
+      break;
+    }
+    case "insights": {
+      const headline = await ask(
+        "Which upcoming activity on my Salesforce book deserves my attention today? Give me a short overview.",
+      );
+      const insight = { tone: "calm", headline, action_hint: null };
+      result = { priority: insight };
+      break;
+    }
+    default:
+      result = await ask(String(input.messages.at(-1)?.content ?? ""));
+      break;
+  }
+  const text = typeof result === "string" ? result : JSON.stringify(result);
+  const model = question ? "Search Agent" : "Salesforce CRM";
+  const usage = {
+    model,
+    inputTokens: estimateTokens(question),
+    outputTokens: estimateTokens(answer),
+    exact: false,
+  };
+  input.onEvent?.({ type: "text_delta", text });
+  if (question)
+    input.onEvent?.({
+      type: "iteration_usage",
+      iterationUsage: {
+        ...usage,
+        iteration: 1,
+        durationMs: Date.now() - started,
+      },
+    });
+  return {
+    text,
+    toolCalls,
+    iterations: question ? 1 : 0,
+    transcript: [...input.messages, { role: "assistant", content: text }],
+    inferenceBackend: "coworker",
+    usage,
+  };
+}

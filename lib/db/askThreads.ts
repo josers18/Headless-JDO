@@ -1,3 +1,4 @@
+import { observedQuery } from "./observedQuery";
 /**
  * Ask My Data — thread + message persistence.
  *
@@ -77,7 +78,7 @@ export async function createThread(input: {
   userId: string;
   title: string;
 }): Promise<AskThreadRow> {
-  const { rows } = await pool().query<AskThreadRow>(
+  const { rows } = await observedQuery<AskThreadRow>(pool(),
     `insert into ask_my_data_threads (user_id, title)
      values ($1, $2)
      returning id, user_id, title, created_at, updated_at, pinned`,
@@ -93,7 +94,7 @@ export async function listThreads(input: {
   limit?: number;
 }): Promise<AskThreadRow[]> {
   const limit = Math.min(Math.max(input.limit ?? 100, 1), 500);
-  const { rows } = await pool().query<AskThreadRow>(
+  const { rows } = await observedQuery<AskThreadRow>(pool(),
     `select id, user_id, title, created_at, updated_at, pinned
        from ask_my_data_threads
       where user_id = $1
@@ -108,7 +109,7 @@ export async function getThread(input: {
   id: string;
   userId: string;
 }): Promise<AskThreadRow | null> {
-  const { rows } = await pool().query<AskThreadRow>(
+  const { rows } = await observedQuery<AskThreadRow>(pool(),
     `select id, user_id, title, created_at, updated_at, pinned
        from ask_my_data_threads
       where id = $1 and user_id = $2`,
@@ -122,7 +123,7 @@ export async function renameThread(input: {
   userId: string;
   title: string;
 }): Promise<void> {
-  await pool().query(
+  await observedQuery(pool(),
     `update ask_my_data_threads
         set title = $3, updated_at = now()
       where id = $1 and user_id = $2`,
@@ -134,7 +135,7 @@ export async function touchThread(input: {
   id: string;
   userId: string;
 }): Promise<void> {
-  await pool().query(
+  await observedQuery(pool(),
     `update ask_my_data_threads
         set updated_at = now()
       where id = $1 and user_id = $2`,
@@ -147,7 +148,7 @@ export async function deleteThread(input: {
   userId: string;
 }): Promise<boolean> {
   // on delete cascade handles child messages.
-  const { rowCount } = await pool().query(
+  const { rowCount } = await observedQuery(pool(),
     `delete from ask_my_data_threads where id = $1 and user_id = $2`,
     [input.id, input.userId]
   );
@@ -161,7 +162,7 @@ export async function appendMessage(input: {
   role: AskMessageRole;
   content: AskMessageContentBlock[];
 }): Promise<AskMessageRow> {
-  const { rows } = await pool().query<AskMessageRow>(
+  const { rows } = await observedQuery<AskMessageRow>(pool(),
     `insert into ask_my_data_messages (thread_id, role, content)
      values ($1, $2, $3::jsonb)
      returning id, thread_id, role, content, created_at`,
@@ -175,7 +176,7 @@ export async function appendMessage(input: {
 export async function listMessages(input: {
   threadId: string;
 }): Promise<AskMessageRow[]> {
-  const { rows } = await pool().query<AskMessageRow>(
+  const { rows } = await observedQuery<AskMessageRow>(pool(),
     `select id, thread_id, role, content, created_at
        from ask_my_data_messages
       where thread_id = $1

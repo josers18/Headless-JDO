@@ -1,5 +1,6 @@
 "use client";
 
+import {BriefRichText} from "./BriefRichText";
 import { observeTurn } from "@/lib/client/turnTelemetry";
 import { useEffect, useState } from "react";
 import type { ModelChoice } from "@/lib/salesforce/modelCatalog";
@@ -29,7 +30,8 @@ export function SalesforceConversation({ mode }: { mode: Mode }) {
         if (res.status === 401) setConnect(true);
         if (!res.ok) throw new Error(data.error);
         setModels(data.models);
-        setModel(data.models[0]?.id ?? "");
+        const saved = decodeURIComponent(document.cookie.match(/(?:^|; )hz-model=([^;]*)/)?.[1] || "");
+        setModel(data.models.some((m:ModelChoice)=>m.id===saved)?saved:data.models[0]?.id ?? "");
         if (!data.models.length) setError("No enabled chat models are visible to this user.");
       } catch (e) {
         if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Model discovery failed.");
@@ -99,14 +101,14 @@ export function SalesforceConversation({ mode }: { mode: Mode }) {
     <h1 className="font-display text-4xl text-text">{title}</h1>
     {mode === "models" && models.length > 0 && <label className="block text-sm">Model
       <select className="ml-3 rounded border border-border-soft bg-bg p-2" value={model} disabled={busy}
-        onChange={e => { setModel(e.target.value); setDraft(""); }}>{models.map(m => <option value={m.id} key={m.id}>{m.label}</option>)}</select>
+        onChange={e => { document.cookie="hz-model="+encodeURIComponent(e.target.value)+"; Path=/; SameSite=Lax; Max-Age=2592000";setModel(e.target.value); setDraft("");location.reload(); }}>{models.map(m => <option value={m.id} key={m.id}>{m.label}</option>)}</select>
     </label>}
     {mode === "coworker" && <p className="text-sm text-muted">Search Agent</p>}
     {!connect && thread && <button type="button" className="rounded-lg border border-border-soft px-4 py-2" disabled={busy || loading}
       onClick={() => void submit(false, true)}>Prepare my morning brief</button>}
     {messages.map((m, i) => <article key={i} className="border-t border-border-soft py-3">
       <h2 className="mb-2 text-sm font-semibold">{m.role === "user" ? "You" : title}</h2>
-      <p className="whitespace-pre-wrap">{m.content}</p>
+      <p className="whitespace-pre-wrap">{m.role==="assistant"?<BriefRichText text={m.content} probeCoListedNames/>:m.content}</p>
     </article>)}
     <div role="status">{loading ? "Loading…" : busy ? "Waiting for Salesforce…" : error}</div>
     {connect ? <a className="underline" href={"/api/agent/connect?runtime=" + mode}>Connect Salesforce</a> :

@@ -22,6 +22,7 @@
  * blocks the request.
  */
 
+import { workspaceRuntime, workspaceConnection } from "@/lib/salesforce/workspaceRuntime";
 import { getRedis } from "@/lib/redis";
 import type { SseEvent } from "@/lib/sse/stream";
 import { log } from "@/lib/log";
@@ -57,11 +58,13 @@ export type LocalDayProvider = () => string;
  * day from the caller's TZ provider so the cache rolls over at the
  * banker's midnight, not UTC midnight.
  */
-function buildKey(
+async function buildKey(
   route: string,
   bankerUserId: string,
   localDay: string
-): string {
+): Promise<string> {
+  const r=await workspaceRuntime();
+  if(r){const grant=await workspaceConnection();return [KEY_PREFIX,r.mode,r.model,grant.user,route,localDay].join(":");}
   return `${KEY_PREFIX}:${route}:${bankerUserId}:${localDay}`;
 }
 
@@ -73,7 +76,7 @@ export async function readCachedSection(
   const redis = getRedis();
   if (!redis) return null;
   try {
-    const key = buildKey(route, bankerUserId, localDay);
+    const key = await buildKey(route, bankerUserId, localDay);
     const raw = await redis.get(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as CachedSection;
@@ -130,7 +133,7 @@ export async function writeCachedSection(
     events: coalesced,
   };
   try {
-    const key = buildKey(route, bankerUserId, localDay);
+    const key = await buildKey(route, bankerUserId, localDay);
     await redis.set(key, JSON.stringify(payload), "EX", DEFAULT_TTL_SECONDS);
     log.info("section_cache.write", {
       route,
