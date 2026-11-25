@@ -51,19 +51,9 @@ export function AskDataEntry() {
 
   return (
     <>
-      <section className="mt-16 animate-fade-rise">
-        <h1 className="font-display text-3xl tracking-tight text-text md:text-4xl">
-          What would you like to know about your book?
-        </h1>
-        <p className="mt-3 max-w-xl text-[14px] text-text-muted">
-          Ask anything about your clients — behaviors, life events, segments,
-          pipeline, held-aways. Pick a starter below or type your own.
-        </p>
-        <div className="mt-8 animate-fade-rise stagger-1">
-          <StarterPrompts onPick={handlePickPrompt} />
-        </div>
+      <section><h2>New conversation</h2>
+        <StarterPrompts onPick={handlePickPrompt}/>
       </section>
-
       <AskDataBar
         innerRef={barRef}
         onSubmit={handleSubmit}

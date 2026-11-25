@@ -23,7 +23,6 @@ export function ThreadList({ onSelect }: { onSelect?: () => void } = {}) {
     typeof params?.threadId === "string" ? params.threadId : null;
 
   const [state, setState] = useState<FetchState>({ kind: "loading" });
-  const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -94,34 +93,9 @@ export function ThreadList({ onSelect }: { onSelect?: () => void } = {}) {
     }
   }
 
-  async function removeThread(id: string) {
-    if (busyId) return;
-    setBusyId(id);
-    try {
-      const res = await fetch(`/api/ask-threads/${id}`, { method: "DELETE" });
-      if (res.ok) {
-        // If deleting the active thread, bounce back to /ask entry state.
-        if (id === activeThreadId) router.push("/ask");
-        await load();
-      }
-    } finally {
-      setBusyId(null);
-    }
-  }
-
   return (
-    <div className="flex h-full flex-col gap-4 overflow-y-auto pb-8">
-      <div className="head"><h3><StudyGlyph kind="ask"/>Saved threads</h3><button
-        type="button"
-        onClick={createThread}
-        className="mx-2 mt-1 flex items-center justify-between gap-2 rounded-lg border border-border-soft bg-surface/60 px-3 py-2.5 text-[13px] text-text-muted transition hover:border-accent/50 hover:text-text"
-      >
-        <span className="flex items-center gap-2">
-          <Plus size={14} />
-          New thread
-        </span>
-      </button></div>
-
+    <div>
+      <div className="head"><h3><StudyGlyph kind="ask"/>Saved threads</h3><button type="button" onClick={createThread}>New thread</button></div>
       {state.kind === "loading" && (
         <div className="px-4 text-[12px] text-text-muted">Loading…</div>
       )}
@@ -156,54 +130,11 @@ export function ThreadList({ onSelect }: { onSelect?: () => void } = {}) {
       )}
 
       {state.kind === "ready" &&
-        groups.map((group) => (
-          <section key={group.label}>
-            <div className="px-4 pb-1 text-[10px] font-medium uppercase tracking-[0.18em] text-text-muted">
-              {group.label}
-            </div>
-            <ul>
-              {group.threads.map((t) => {
-                const active = t.id === activeThreadId;
-                return (
-                  <li
-                    key={t.id}
-                    className={cn(
-                      "thread-item group/tl",
-                      active && "selected"
-                    )}
-                  >
-                    <Link
-                      href={`/ask/${t.id}`}
-                      onClick={() => onSelect?.()}
-                      className={cn(
-                        "min-w-0 flex-1 truncate rounded-md px-2 py-2 text-[13px] transition",
-                        active
-                          ? "text-text"
-                          : "text-text-muted hover:text-text"
-                      )}
-                      title={t.title}
-                    >
-                      {t.title}
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        void removeThread(t.id);
-                      }}
-                      disabled={busyId === t.id}
-                      className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-text-muted opacity-0 transition hover:bg-surface2 hover:text-danger group-hover/tl:opacity-100 focus:opacity-100 disabled:opacity-50"
-                      aria-label={`Delete ${t.title}`}
-                      title="Delete"
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))}
+        <div className="items">{groups.flatMap(group=>group.threads).map(t=>
+          <div className={t.id===activeThreadId ? "thread-item selected" : "thread-item"} key={t.id}>
+            <span>{t.title}</span><Link href={`/ask/${t.id}`} aria-label={`Open ${t.title}`} onClick={()=>onSelect?.()}>Open</Link>
+          </div>
+        )}</div>}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 import {
   useCallback,
   useEffect,
@@ -39,7 +40,6 @@ export function AnalyzeBar({
   streaming = false,
   innerRef,
 }: AnalyzeBarProps) {
-  const [focus, setFocus] = useState(false);
   const [value, setValue] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const speech = useSpeechInput();
@@ -114,25 +114,9 @@ export function AnalyzeBar({
           e.preventDefault();
           submit();
         }}
-        className={cn(
-          "group relative flex items-center gap-3 overflow-hidden rounded-2xl border border-text/15 px-4 py-3 shadow-ask-lift backdrop-blur-md transition-all duration-med ease-out",
-          focus
-            ? "border-accent/50 shadow-glow"
-            : "hover:border-text/25",
-          speech.listening && "border-accent/60 shadow-glow"
-        )}
-        style={{
-          backgroundColor:
-            "color-mix(in oklab, var(--hz-surface-raised) 92%, white 6%)",
-        }}
+        className="study-composer"
       >
-        <div
-          className={cn(
-            "pointer-events-none absolute inset-x-0 -top-px h-px bg-accent-sheen opacity-0 transition-opacity duration-med",
-            (focus || speech.listening) && "opacity-80"
-          )}
-          aria-hidden
-        />
+
 
         {speech.supported && (
           <button
@@ -149,7 +133,7 @@ export function AnalyzeBar({
             aria-label={speech.listening ? "Stop dictating" : "Dictate"}
             title={speech.listening ? "Stop dictating" : "Dictate"}
           >
-            <Mic size={15} />
+            <StudyGlyph kind="mic"/>
             {speech.listening && (
               <span
                 className="pointer-events-none absolute inset-0 rounded-xl bg-accent/50 blur-md animate-glow-pulse"
@@ -163,8 +147,6 @@ export function AnalyzeBar({
           ref={inputRef}
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          onFocus={() => setFocus(true)}
-          onBlur={() => setFocus(false)}
           placeholder={
             speech.listening
               ? "Listening…"
@@ -190,15 +172,10 @@ export function AnalyzeBar({
           <button
             type="submit"
             disabled={!value.trim() || disabled}
-            className={cn(
-              "relative flex min-h-[44px] min-w-[44px] items-center justify-center overflow-hidden rounded-xl transition duration-med md:h-9 md:w-9 md:min-h-0 md:min-w-0",
-              value.trim() && !disabled
-                ? "bg-accent-sheen text-bg shadow-glow"
-                : "bg-surface2 text-text-muted"
-            )}
+            className="send"
             aria-label="Send"
           >
-            <ArrowUp size={16} strokeWidth={2.4} />
+            ↑
           </button>
         )}
       </form>

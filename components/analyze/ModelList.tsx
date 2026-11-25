@@ -61,21 +61,8 @@ export function ModelList({ onSelect }: { onSelect?: () => void } = {}) {
   }, [state, query]);
 
   return (
-    <div className="items"><h3><StudyGlyph kind="database"/>Semantic models</h3>
-      <div className="px-2 pt-1">
-        <label className="flex items-center gap-2 rounded-lg border border-border-soft bg-surface/60 px-3 py-2 text-[13px] text-text-muted focus-within:border-accent/60 focus-within:text-text">
-          <Search size={13} />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search models"
-            className="w-full bg-transparent text-[13px] text-text placeholder:text-text-muted focus:outline-none"
-            aria-label="Search semantic models"
-          />
-        </label>
-      </div>
-
+    <div><h3><StudyGlyph kind="database"/>Semantic models</h3>
+      <input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search semantic models" aria-label="Search semantic models"/>
       {state.kind === "loading" && (
         <div className="px-4 text-[12px] text-text-muted">Loading models…</div>
       )}
@@ -108,12 +95,12 @@ export function ModelList({ onSelect }: { onSelect?: () => void } = {}) {
 
       {state.kind === "ready" && state.models.length > 0 && (
         <>
-          <div className="px-4 pb-0.5 text-[10px] font-medium uppercase tracking-[0.18em] text-text-muted">
+          <small>
             {filtered.length === state.models.length
               ? `${state.models.length} models`
               : `${filtered.length} of ${state.models.length}`}
-          </div>
-          <ul className="flex flex-col">
+          </small>
+          <ul className="items">
             {filtered.map((m) => {
               const active = m.id === activeId;
               return (
@@ -124,28 +111,11 @@ export function ModelList({ onSelect }: { onSelect?: () => void } = {}) {
                   <a
                     data-study-model href={`/analyze/${m.id}`}
                     onClick={() => onSelect?.()}
-                    className={cn(
-                      "flex flex-col gap-0.5 px-4 py-2.5 text-left transition",
-                      active
-                        ? "border-l-2 border-accent bg-surface-raised"
-                        : "border-l-2 border-transparent hover:bg-surface-raised/60"
-                    )}
+                    className={active ? "item selected" : "item"}
+                    title={m.description || m.label}
                     aria-current={active ? "page" : undefined}
                   >
-                    <span
-                      className={cn(
-                        "truncate text-[13px]",
-                        active ? "text-text" : "text-text-muted"
-                      )}
-                      title={m.label}
-                    >
-                      {m.label}
-                    </span>
-                    {m.description && (
-                      <span className="truncate text-[11px] text-text-muted/80">
-                        {m.description}
-                      </span>
-                    )}
+                    <StudyGlyph kind={/deposit|balance|account/i.test(m.label)?"deposit":/service|case/i.test(m.label)?"case":"pipeline"}/>{m.label}
                   </a>
                 </li>
               );

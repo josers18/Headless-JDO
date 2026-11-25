@@ -12,43 +12,15 @@ import { BusinessPreferencesPanel } from "./BusinessPreferencesPanel";
  */
 export function ModelHeader({ profile }: { profile: SemanticModelProfile }) {
   return (
-    <section className="mt-8 animate-fade-rise">
-      <div className="text-[11px] font-medium uppercase tracking-[0.2em] text-text-muted">
-        Model
-      </div>
-      <h1 className="mt-2 font-display text-2xl tracking-tight text-text md:text-3xl">
-        {profile.label}
-      </h1>
-      {profile.description && (
-        <p className="mt-3 max-w-2xl text-[14px] text-text-muted">
-          {profile.description}
-        </p>
-      )}
-
-      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-text-muted">
-        <span>
-          <code className="rounded bg-surface2 px-1.5 py-0.5 text-[11px] text-text">
-            {profile.apiName}
-          </code>
-        </span>
-        {profile.dataspace && (
-          <span>
-            dataspace ·{" "}
-            <code className="rounded bg-surface2 px-1.5 py-0.5 text-[11px] text-text">
-              {profile.dataspace}
-            </code>
-          </span>
-        )}
-        {profile.categories.length > 0 && (
-          <span>categories · {profile.categories.join(", ")}</span>
-        )}
-        {profile.lastModifiedDate && (
-          <span>
-            updated · {new Date(profile.lastModifiedDate).toLocaleDateString()}
-          </span>
-        )}
-      </div>
-
+    <section>
+      <span className="label">Semantic model</span><h2>{profile.label}</h2>
+      {profile.description && <p>{profile.description}</p>}
+      <details><summary>Model definition</summary><dl className="facts">
+        <div><dt>API name</dt><dd>{profile.apiName}</dd></div>
+        {profile.dataspace && <div><dt>Dataspace</dt><dd>{profile.dataspace}</dd></div>}
+        {!!profile.categories.length && <div><dt>Categories</dt><dd>{profile.categories.join(", ")}</dd></div>}
+        {profile.lastModifiedDate && <div><dt>Updated</dt><dd>{new Date(profile.lastModifiedDate).toLocaleDateString()}</dd></div>}
+      </dl></details>
       {profile.businessPreferences && (
         <BusinessPreferencesPanel value={profile.businessPreferences} />
       )}

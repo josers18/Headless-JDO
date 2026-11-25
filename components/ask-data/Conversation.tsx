@@ -188,7 +188,7 @@ export function Conversation({
         <div className="actions"><button className="primary" disabled={saving || !newName.trim()} onClick={()=>void changeThread()}>Save name</button><button disabled={saving} onClick={()=>void changeThread(true)}>Delete thread</button></div>
         {manageError && <p role="alert">{manageError}</p>}
       </dialog>
-      <section className="mt-8 flex flex-col gap-6">
+      <section>
         {loaded.kind === "loading" && (
           <div className="text-[13px] text-text-muted">Loading…</div>
         )}
@@ -235,9 +235,7 @@ function MessageRow({ message }: { message: PersistedMessage }) {
 
   if (message.role === "user") {
     return (
-      <div className="ml-auto max-w-[80%] rounded-2xl rounded-br-sm bg-surface-raised px-4 py-2.5 text-[14px] text-text">
-        {text}
-      </div>
+      <h3>{text}</h3>
     );
   }
 
@@ -251,7 +249,7 @@ function MessageRow({ message }: { message: PersistedMessage }) {
   const cleanText = stripThinkTagsSync(text);
 
   return (
-    <div className="max-w-full">
+    <article className="turn">
       {cleanText && (
         <div className="max-w-full text-[14px] leading-relaxed text-text">
           <MarkdownView source={cleanText} />
@@ -265,7 +263,7 @@ function MessageRow({ message }: { message: PersistedMessage }) {
           />
         </div>
       )}
-    </div>
+    </article>
   );
 }
 

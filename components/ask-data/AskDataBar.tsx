@@ -1,5 +1,6 @@
 "use client";
 
+import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { ArrowUp, Mic } from "lucide-react";
 import { useSpeechInput } from "@/lib/client/useSpeechInput";
@@ -67,7 +68,6 @@ export function AskDataBar(props: AskDataBarProps) {
     position = "column",
   } = props;
 
-  const [focus, setFocus] = useState(false);
   const [value, setValue] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const speech = useSpeechInput();
@@ -156,19 +156,9 @@ export function AskDataBar(props: AskDataBarProps) {
             e.preventDefault();
             submit();
           }}
-          className={cn(
-            "group relative flex items-center gap-3 overflow-hidden rounded-2xl border border-border bg-surface-raised/95 px-4 py-3 shadow-ask-lift backdrop-blur-md transition-all duration-med ease-out",
-            focus ? "border-accent/50 shadow-glow" : "hover:border-border",
-            speech.listening && "border-accent/60 shadow-glow"
-          )}
-        >
-          <div
-            className={cn(
-              "pointer-events-none absolute inset-x-0 -top-px h-px bg-accent-sheen opacity-0 transition-opacity duration-med",
-              (focus || speech.listening) && "opacity-80"
-            )}
-            aria-hidden
-          />
+          className="study-composer"
+      >
+
 
           {speech.supported && (
             <>
@@ -184,7 +174,7 @@ export function AskDataBar(props: AskDataBarProps) {
                 aria-label={speech.listening ? "Stop dictating" : "Dictate"}
                 title={speech.listening ? "Stop dictating" : "Dictate"}
               >
-                <Mic size={15} />
+                <StudyGlyph kind="mic"/>
                 {speech.listening && (
                   <span
                     className="pointer-events-none absolute inset-0 rounded-xl bg-accent/50 blur-md animate-glow-pulse"
@@ -204,8 +194,6 @@ export function AskDataBar(props: AskDataBarProps) {
             ref={inputRef}
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            onFocus={() => setFocus(true)}
-            onBlur={() => setFocus(false)}
             placeholder={speech.listening ? "Listening…" : placeholder}
             className="relative min-h-[44px] flex-1 bg-transparent py-2 text-[15px] text-text placeholder:text-text-muted focus:outline-none md:min-h-0 md:py-0"
             aria-label="Ask My Data"
@@ -214,15 +202,10 @@ export function AskDataBar(props: AskDataBarProps) {
           <button
             type="submit"
             disabled={!value.trim() || disabled}
-            className={cn(
-              "relative flex min-h-[44px] min-w-[44px] items-center justify-center overflow-hidden rounded-xl transition duration-med md:h-9 md:w-9 md:min-h-0 md:min-w-0",
-              value.trim() && !disabled
-                ? "bg-accent-sheen text-bg shadow-glow"
-                : "bg-surface2 text-text-muted"
-            )}
+            className="send"
             aria-label="Send"
           >
-            <ArrowUp size={16} strokeWidth={2.4} />
+            ↑
             {value.trim() && !disabled && (
               <span className="sheen-overlay" aria-hidden />
             )}
