@@ -251,6 +251,7 @@ export function MorningBrief() {
 
   const greeting = plainText(brief?.greeting);
   const { lead, rest } = splitGreeting(greeting);
+  const [moreLife,setMoreLife]=useState(false);
   const [contactsId,setContactsId] = useState<string|null>(null);
 
   const extraBrief = brief && <details className="obs-context"><summary>More from the brief</summary>
@@ -441,11 +442,11 @@ export function MorningBrief() {
           aria-labelledby="recent-life-events-heading">
           <div className="head"><h2 id="recent-life-events-heading"><StudyGlyph kind="life"/>Recent life events</h2></div>
           {brief.recent_life_events?.length ? (
-            <div className="event-grid">{brief.recent_life_events.map(ev => {
+            <div className="event-grid">{brief.recent_life_events.slice(0,moreLife?undefined:3).map(ev => {
               const mark = /home|house|mortgage/i.test(ev.event_type) ? "home" : /school|graduat|educat/i.test(ev.event_type) ? "education" : /job|employ|career/i.test(ev.event_type) ? "career" : "life";
               return <article key={ev.client_id+ev.event_date+ev.event_type} className={`milestone ${mark==="career"?"gold":mark==="education"?"lilac":"jade"}`}>
                 <div className="milestone-mark"><StudyGlyph kind={mark}/></div>
-                <div className="milestone-info"><time>{ev.event_date}</time><h3>{ev.event_type}</h3><p>                    <button
+                <div className="milestone-info"><time dateTime={ev.event_date}>{Number.isNaN(Date.parse(ev.event_date))?ev.event_date:new Date(ev.event_date).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"})}</time><h3>{ev.event_type}</h3><p>                    <button
                       type="button"
                       onClick={() => {
                         dispatchHorizonFocusClient({
@@ -481,6 +482,8 @@ export function MorningBrief() {
               after data changes.
             </p>
           )}
+          {(brief.recent_life_events?.length ?? 0)>3 && <button onClick={()=>setMoreLife(!moreLife)}>{moreLife?"Show fewer":"View all life events"}</button>}
+          {steps.length>0 && <ReasoningTrail steps={steps} iterationUsage={iterationUsage} inferenceMeta={inferenceMeta}/>}
         </section>, document.getElementById("life")!
       )}
 

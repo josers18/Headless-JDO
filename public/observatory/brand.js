@@ -203,6 +203,10 @@ async function fetchWebsiteColors(host){
   }catch{}
   return [];
 }
+// Citi's corporate masthead supplies a vector. Its retail homepage advertises a small raster thumbnail.
+function websiteMark(host){
+  return /^(?:[a-z0-9-]+\.)*(?:citi|citigroup)\.com$/i.test(host)?'/observatory/citi-wordmark.svg':'/api/brand/logo?v=2&site='+encodeURIComponent(host);
+}
 function brandIdentity(current){
   return prefs.labels?.[current.id]||{name:current.brandName||'Cumulus Bank',show:!current.site};
 }
@@ -250,7 +254,7 @@ function applyPalette(preview){
     mark.classList.add('website-logo');label.hidden=!identity.show;
     img.onload=()=>{mark.hidden=false};
     img.onerror=()=>{mark.hidden=true;label.hidden=false};
-    img.src='/api/brand/logo?site='+encodeURIComponent(host);mark.append(img);
+    img.src=websiteMark(host);mark.append(img);
   }else{
     if(current.logo){const img=new Image(42,42);img.src=current.logo;img.alt=identity.name;mark.append(img)}
     else mark.textContent=identity.name.split(/\s+/).filter(Boolean).slice(0,2).map(s=>s[0]).join('').toUpperCase();
@@ -344,7 +348,7 @@ async function extractBrand(){
   if(!editor.isConnected)return;
   submit.disabled=false;extraction={logo,colors,iconColors,websiteColors,site:site.hostname,accent,mode:'dark',roles:{}};
   status.textContent=websiteColors.length?websiteColors.length+' distinct website colors found.': 'No website colors available. Use the brand colors and Horizon defaults below.';
-  editor.innerHTML=(location.protocol!=='file:'?'<img class="brand-logo-preview" alt="Website logo" src="/api/brand/logo?site='+encodeURIComponent(site.hostname)+'">':logo?'<img width="40" height="40" alt="Extracted favicon" src="'+logo+'">':'')+'<label class="field">Customer name<input id="brand-name" value="'+esc(site.hostname)+'"></label><label class="field">Base appearance<select id="brand-mode"><option>Dark</option><option>Light</option></select></label><label class="field">Accent<input type="color" id="brand-accent" value="'+accent+'"></label>'+'<div class="color-choices">'+colorChoices(colors,accent,'data-color')+'</div>'+roleEditor(extraction,'draft')+'<label class="field">Apply when this profile opens<select id="brand-customer"><option value="">Use workspace palette</option>'+Object.entries(profiles).map(([id,c])=>'<option value="'+esc(id)+'">'+esc(c.name)+'</option>').join('')+'</select></label><div class="actions">'+button('Save customer theme','savebrand','','primary')+'</div>';
+  editor.innerHTML=(location.protocol!=='file:'?'<img class="brand-logo-preview" alt="Website logo" src="'+websiteMark(site.hostname)+'">':logo?'<img width="40" height="40" alt="Extracted favicon" src="'+logo+'">':'')+'<label class="field">Customer name<input id="brand-name" value="'+esc(site.hostname)+'"></label><label class="field">Base appearance<select id="brand-mode"><option>Dark</option><option>Light</option></select></label><label class="field">Accent<input type="color" id="brand-accent" value="'+accent+'"></label>'+'<div class="color-choices">'+colorChoices(colors,accent,'data-color')+'</div>'+roleEditor(extraction,'draft')+'<label class="field">Apply when this profile opens<select id="brand-customer"><option value="">Use workspace palette</option>'+Object.entries(profiles).map(([id,c])=>'<option value="'+esc(id)+'">'+esc(c.name)+'</option>').join('')+'</select></label><div class="actions">'+button('Save customer theme','savebrand','','primary')+'</div>';
   const preview=editor.querySelector('.brand-logo-preview');
   if(preview)preview.onerror=()=>{preview.replaceWith(document.createTextNode('Display name will be used for this website.'))};
 

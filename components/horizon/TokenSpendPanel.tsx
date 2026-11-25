@@ -85,7 +85,7 @@ export function TokenSpendPanel() {
   const { data } = useSessionUsage();
   const [open, setOpen] = useState(false);
 
-  if (!data || data.models.length === 0) return null;
+  if (!data || data.models.length === 0) return <section><button onClick={()=>setOpen(!open)} aria-expanded={open}>Session spend</button>{open && <p>No usage reported for this session.</p>}</section>;
 
   const grandTokens = data.totals.inputTokens + data.totals.outputTokens;
   const approx = !data.totals.exact;
@@ -102,23 +102,7 @@ export function TokenSpendPanel() {
         aria-expanded={open}
         className="flex w-full items-center justify-between gap-3 text-left"
       >
-        <span
-          id="token-spend-h"
-          className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-text-muted"
-        >
-          <Coins size={12} className="opacity-70" />
-          Session spend
-          <span className="rounded-full border border-border-soft px-2 py-0.5 font-mono text-[9px] text-text-muted/80">
-            {approx ? "≈" : ""}
-            {fmt(grandTokens)}
-            {hasCost ? ` · ${fmtUsd(data.totals.costUsd)}` : ""}
-          </span>
-        </span>
-        {open ? (
-          <ChevronUp size={12} className="text-text-muted" />
-        ) : (
-          <ChevronDown size={12} className="text-text-muted" />
-        )}
+        <span id="token-spend-h">Session spend</span>
       </button>
 
       {open && (

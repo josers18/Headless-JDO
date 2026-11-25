@@ -228,12 +228,14 @@ function KindIcon({ kind }: { kind: DraftAction["kind"] }) {
 
 export function DraftActionCard({
   draft: original,
+  targetLabel,
   index,
   status,
   onApprove,
   onDismiss,
   compact,
 }: {
+  targetLabel?:string;
   draft: StreamedDraft;
   index: number;
   status: DraftCardStatus;
@@ -340,6 +342,7 @@ export function DraftActionCard({
             probeCoListedNames
           />
         </h3>
+        {targetHref && <p><a className="profile-link" href={targetHref}>{targetLabel || "View related "+draft.target_object.toLowerCase()}</a></p>}
         <blockquote>
           <BriefRichText
             text={stripDraftDisplayNoise(draft.body)}

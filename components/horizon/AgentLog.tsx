@@ -28,43 +28,9 @@ export function AgentLog() {
   const entries = useAgentLog();
   const [open, setOpen] = useState(false);
 
-  if (entries.length === 0) return null;
-
-  const recent = open ? entries : entries.slice(0, 3);
-
-  return (
-    <section
-      aria-labelledby="agent-log-h"
-      className="mt-10 rounded-xl border border-border-soft bg-surface px-4 py-3"
-    >
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-3 text-left"
-      >
-        <span
-          id="agent-log-h"
-          className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-text-muted"
-        >
-          <Activity size={12} className="opacity-70" />
-          Agent log
-          <span className="rounded-full border border-border-soft px-2 py-0.5 font-mono text-[9px] text-text-muted/80">
-            {entries.length}
-          </span>
-        </span>
-        {open ? (
-          <ChevronUp size={12} className="text-text-muted" />
-        ) : (
-          <ChevronDown size={12} className="text-text-muted" />
-        )}
-      </button>
-      <ul className="mt-2 divide-y divide-border-soft/30">
-        {recent.map((e) => (
-          <AgentLogRow key={e.id} entry={e} />
-        ))}
-      </ul>
-    </section>
-  );
+  return <section><button aria-expanded={open} onClick={()=>setOpen(!open)}>Agent log ({entries.length})</button>
+    {open && (entries.length ? <ul>{entries.map(e=><AgentLogRow key={e.id} entry={e}/>)}</ul> : <p>No actions recorded this session.</p>)}
+  </section>;
 }
 
 function AgentLogRow({ entry }: { entry: AgentLogEntry }) {

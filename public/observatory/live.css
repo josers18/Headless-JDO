@@ -108,3 +108,48 @@ body:has(.study-header) {
 .bank .customer-mark.website-logo {width:auto;height:38px;max-width:145px;background:none;border:0}
 .bank .website-logo img,.brand-logo-preview {display:block;width:auto;height:auto;max-height:38px;max-width:145px;object-fit:contain;border-radius:4px;padding:0}
 .bank [hidden] {display:none}
+
+/* Today uses the study's editorial rows at every breakpoint. */
+#workspace .layout {align-items:start}
+#workspace .strip {position:static}
+#brief,#portfolio {align-self:stretch}
+#workspace .layout .profile-link,#life .milestone-info button {color:var(--brand-link,var(--violet));font:inherit;text-decoration:underline;text-underline-offset:3px}
+#signals .signals-list,#queue .priority-list {list-style:none;padding:0;margin:0}
+#signals .signal {display:block}
+#signals .signal p {font:550 15px/1.45 var(--ui);margin:4px 0;color:var(--ink)}
+#signals .signal p span,#signals .signal small span {display:inline;font:inherit;color:inherit}
+#signals [data-study-signal] time {color:var(--amber);margin:0}
+#signals .signal-source {display:block;font:13px/1.45 var(--ui);color:var(--muted)}
+#signals .signal-source button {font:inherit;padding:0;color:var(--brand-link,var(--violet));text-decoration:underline}
+#signals [data-actionrow-noclick] {display:none}
+#signals .signal:focus-within [data-actionrow-noclick],#signals .signal:hover [data-actionrow-noclick]{display:flex;align-items:end}
+#signals button[aria-expanded]{width:auto;padding:5px 0;background:none;border:0;text-transform:none;font:inherit;color:var(--violet)}
+#signals button[aria-expanded] svg {display:none}
+#queue .priority-list>li {position:relative;border-bottom:1px solid var(--rule)}
+#queue .priority {border:0;align-items:start}
+#queue .priority p {font:400 14px/1.5 var(--ui)}
+#queue .priority-options {margin:0 0 8px 32px;border:0;padding:0}
+#queue .priority-options:not([open]) {position:absolute;right:0;bottom:5px}
+#queue .priority-options summary{font-size:11px;color:var(--muted)}
+#arc .arc-entry {align-items:center}
+#arc .arc-entry strong {font:600 15px/1.4 var(--ui);color:var(--ink)}
+#arc .arc-entry p {margin:2px 0 0}
+#arc-schedule>summary,#pulse-relationships>summary {display:none}
+#arc-schedule:not([open]),#pulse-relationships:not([open]) {display:none}
+#portfolio .pulse-summary {display:flex;justify-content:flex-start;gap:20px;margin:16px 0 8px}
+#portfolio .pulse-summary strong,#portfolio .pulse-summary button {display:block}
+#portfolio .pulse-summary button {font-size:13px}
+#portfolio .legend {flex-wrap:wrap}
+#session>section {padding:0;margin:4px 0;background:none;border:0}
+#session>section>button {font:inherit;color:var(--violet);padding:4px 0}
+#drafts .draft-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0;list-style:none}
+#drafts .draft-card .draft-kind {text-transform:capitalize}
+#drafts .draft-card blockquote {display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#drafts .draft-card dialog blockquote {display:block}
+#life .milestone-info small {line-height:1.45}
+.bank .customer-mark.website-logo:has(img),.bank .customer-mark.website-logo img,.brand-logo-preview {background:transparent;border:0;border-radius:0;padding:0;box-shadow:none}
+.bank .customer-mark.website-logo img {height:38px;width:auto}
+@media(max-width:740px){#drafts .draft-grid {grid-template-columns:1fr}.bank .customer-mark.website-logo img {height:30px}}
+#workspace .feature .brief-story>h2 {text-wrap:pretty}
+#signals .signal>div:first-of-type {min-width:0}
+#workspace .layout .draft-card .review {margin-top:14px}

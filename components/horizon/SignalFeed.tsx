@@ -35,7 +35,7 @@ const POLL_INTERVAL_MS = 45_000;
 /** FINAL-4 — default collapsed cap for the Live Signals rail. Keeps
  *  the column proportional on camera even if signals accumulate
  *  through the day. The user can expand inline to see up to 12. */
-const DEFAULT_VISIBLE_SIGNALS = 6;
+const DEFAULT_VISIBLE_SIGNALS = 5;
 /** FINAL-4 — summary pre-truncate so mid-word CSS line-clamp cutoffs
  *  ("engagement decay, d…") never ship to the card. */
 const SIGNAL_SUMMARY_MAX_CHARS = 140;
@@ -140,7 +140,7 @@ export function SignalFeed() {
 
       {signals.length > 0 && (
         <>
-          <ul className="mt-6 space-y-2">
+          <ul className="signals-list">
             {(showAll
               ? signals
               : signals.slice(0, DEFAULT_VISIBLE_SIGNALS)
@@ -172,9 +172,7 @@ export function SignalFeed() {
             >
               {showAll
                 ? "Show fewer"
-                : `+ ${signals.length - DEFAULT_VISIBLE_SIGNALS} more signal${
-                    signals.length - DEFAULT_VISIBLE_SIGNALS === 1 ? "" : "s"
-                  }`}
+                : "View full feed"}
               <ChevronRight
                 size={12}
                 className={cn(
@@ -257,7 +255,7 @@ function SignalRow({
         if (interactive) onOpenDetail();
       }}
       onKeyDown={(e) => {
-        if (!interactive) return;
+        if (!interactive || e.target!==e.currentTarget) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           onOpenDetail();
@@ -276,35 +274,9 @@ function SignalRow({
             clientName={signal.client_name}
           />
         </p>
-        <div className="mt-1 flex min-w-0 items-center justify-between gap-2 text-[10px] text-text-muted">
-          <div className="min-w-0 truncate normal-case tracking-normal">
-            {displayName && (
-              <>
-                {clientHref ? (
-                  <a
-                    href={clientHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-text/90 underline decoration-border underline-offset-2 hover:decoration-accent hover:text-accent"
-                    title={signal.client_name}
-                    onClick={(e) => {e.preventDefault();e.stopPropagation();onOpenDetail()}}
-                  >
-                    {displayName}
-                  </a>
-                ) : (
-                  <span title={signal.client_name}>{displayName}</span>
-                )}
-                <span className="text-text-muted/50"> · </span>
-              </>
-            )}
-            <span className="font-mono text-[10px] text-text-muted/80">
-              {sourceHover}
-            </span>
-          </div>
-          <span className="hidden max-w-[100px] shrink-0 truncate font-mono text-[9px] uppercase tracking-[0.1em] text-text-muted/70 xl:group-hover:inline">
-            {sourceHover}
-          </span>
-        </div>
+        <small className="signal-source">{sourceHover} {signal.id.startsWith("006")?"opportunity":signal.id.startsWith("500")?"case":signal.id.startsWith("00T")?"task":"activity"}
+          {displayName && <> · <button onClick={e=>{e.stopPropagation();onOpenDetail()}}>{displayName}</button></>}
+        </small>
       </div>
 
       <div

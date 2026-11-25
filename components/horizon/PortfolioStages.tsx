@@ -4,9 +4,11 @@ import type { Step } from "./ReasoningTrail";
 import { HORIZON_REFRESH_PULSE } from "@/lib/client/horizonEvents";
 import { useSfInstanceUrl } from "./SfInstanceProvider";
 import { lightningRecordViewUrl } from "@/lib/salesforce/recordLink";
+import { dispatchAction } from "@/lib/client/actions/registry";
 import { BriefRichText } from "./BriefRichText";
 
 type Stages = {
+  relationshipCount?:number;reviewsDue?:number;
   relationships: {Id:string;Name:string}[];
   calls: {server:string;tool:string;status:"ok"|"error";soql:string;durationMs:number;rows:number}[];
   stages: {StageName:string;total:number}[];
@@ -41,7 +43,7 @@ export function PortfolioStages({onCalls}:{onCalls:(steps:Step[])=>void}) {
   const deal=data?.opportunity;
   const retry = <button onClick={()=>window.dispatchEvent(new Event(HORIZON_REFRESH_PULSE))}>Retry portfolio</button>;
   if (!data) return <p role="status">{error ? <>Portfolio unavailable. {retry}</> : "Loading portfolio…"}</p>;
-  const links = data.relationships.length > 0 && instance && <details><summary>Relationships</summary><ul>{data.relationships.map(a=><li key={a.Id}><a href={lightningRecordViewUrl(instance,a.Id) ?? undefined}>{a.Name}</a></li>)}</ul></details>;
+  const links = data.relationships.length > 0 && instance && <details id="pulse-relationships"><summary>Relationships</summary><ul>{data.relationships.map(a=><li key={a.Id}><a href={lightningRecordViewUrl(instance,a.Id) ?? undefined}>{a.Name}</a></li>)}</ul></details>;
   const warning = (error || data.calls.some(c=>c.status==="error")) && <p role="status">Some portfolio data is unavailable. {retry}</p>;
   if (!deal) return <>{warning}{data.calls[1]?.status==="ok" && <p>No open deals with a recorded amount.</p>}{links}</>;
 
@@ -60,8 +62,13 @@ export function PortfolioStages({onCalls}:{onCalls:(steps:Step[])=>void}) {
     {deal.Account && accountUrl && <a className="profile-link" href={accountUrl}>{deal.Account.Name}</a>}
     <p>{deal.StageName} · Due {deal.CloseDate}</p>
     <div className="segments" aria-hidden>{groups.map(s=><i key={s.StageName} style={{flex:s.total}}/>)}</div>
-    <div className="legend">{groups.map(s=><span key={s.StageName}>{s.StageName} {Math.round(100*s.total/total)}%</span>)}</div>
-    <details><summary>Inspect stage breakdown</summary><table><thead><tr><th>Stage</th><th>Open amount</th></tr></thead><tbody>{data.stages.map(s=><tr key={s.StageName}><td>{s.StageName}</td><td>{amount.format(s.total)}</td></tr>)}</tbody></table></details>
+    <div className="legend">{groups.map(s=><span key={s.StageName}>{s.StageName} {amount.format(s.total)}</span>)}</div>
+    <details id="pulse-breakdown"><summary>Inspect stage breakdown</summary><table><thead><tr><th>Stage</th><th>Open amount</th></tr></thead><tbody>{data.stages.map(s=><tr key={s.StageName}><td>{s.StageName}</td><td>{amount.format(s.total)}</td></tr>)}</tbody></table></details>
+    <div className="bookmetrics pulse-summary">
+      <div><strong>{currencyMark}{amount.format(total)}</strong><button onClick={()=>{const d=document.querySelector<HTMLDetailsElement>("#pulse-breakdown");if(d)d.open=!d.open}}>Open pipeline</button></div>
+      <div><strong>{data.relationshipCount ?? "—"}</strong><button onClick={()=>{const d=document.querySelector<HTMLDetailsElement>("#pulse-relationships");if(d)d.open=!d.open}}>Relationships</button></div>
+      <div><strong>{data.reviewsDue ?? "—"}</strong><button onClick={()=>void dispatchAction({kind:"investigate",label:"Reviews due",question:"List my open CRM review tasks due today or earlier."})}>Reviews due</button></div>
+    </div>
     {links}{warning}
   </>;
 }

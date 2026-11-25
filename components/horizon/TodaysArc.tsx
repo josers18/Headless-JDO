@@ -1,5 +1,6 @@
 "use client";
 import { dispatchAction } from "@/lib/client/actions/registry";
+import { useBookLabels } from "@/lib/client/useBookLabels";
 import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -199,6 +200,7 @@ export function TodaysArc() {
     return sortArcNodesByStart(base).slice(0, 8);
   }, [arc]);
 
+  const labels=useBookLabels(displayNodes.map(arcRowClientId));
   const selected = useMemo(
     () => displayNodes.find((x) => x.id === selectedId) ?? null,
     [displayNodes, selectedId]
@@ -227,20 +229,6 @@ export function TodaysArc() {
     const u = Math.min(endMs, Math.max(nowMs, t));
     return ((u - nowMs) / span) * 100;
   }, [nowMs, endMs]);
-
-  // ISSUE 2 (A) — "Wrapping up today" state. When ≤ 30 minutes
-  // remain until end_of_day the timeline compresses so hard every
-  // node collapses onto the same x-coordinate. Instead of drawing
-  // a broken axis, show a concierge line + a compact list. The
-  // threshold is measured against `endMs`, not `Date.now()`, so it
-  // stays correct whether the agent used business hours (6pm) or a
-  // later wall-clock end.
-  const remainingMinutes = useMemo(() => {
-    if (!arc || !endMs) return Number.POSITIVE_INFINITY;
-    const ms = endMs - Date.now();
-    return ms / 60_000;
-  }, [arc, endMs]);
-  const isWrappingUp = remainingMinutes <= 30 && remainingMinutes > -60;
 
   // ISSUE 2 (C) — Collision clustering. Any two nodes whose leftPct
   // differ by less than this threshold get folded into an ArcCluster
@@ -277,20 +265,15 @@ export function TodaysArc() {
     return groups;
   }, [displayNodes, nowMs, endMs, arc]);
 
-  const hasArcContent =
-    !!arc &&
-    (arc.nodes.length > 0 ||
-      weekNodes.length > 0 ||
-      monthNodes.length > 0 ||
-      (arc.recommended_windows?.length ?? 0) > 0);
-
+  const [full,setFull]=useState(false);
   return (
     <div data-horizon-section="arc">
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="head">
         <h2><StudyGlyph kind="calendar"/>
           Today&apos;s arc
           <InferenceModelBadge meta={inferenceMeta} />
         </h2>
+        {arc && <button aria-controls="arc-schedule" aria-expanded={full} onClick={()=>setFull(!full)}>{full?"Close schedule":"Full schedule"}</button>}
         {isLoading && steps.length > 0 && (
           <span className="font-mono text-[10px] text-text-muted/70">
             {steps.length} MCP call{steps.length === 1 ? "" : "s"}
@@ -304,15 +287,6 @@ export function TodaysArc() {
         </div>
       )}
 
-      {hasArcContent && (
-        <div className="mt-4">
-          <GhostPrompt
-            text="What should I move on the arc to protect focus time?"
-            context="The banker is viewing Today's arc timeline."
-          />
-        </div>
-      )}
-
       {isLoading && !error && (
         <div className="mt-6 space-y-3">
           <div className="h-4 w-full max-w-md rounded shimmer" />
@@ -320,15 +294,15 @@ export function TodaysArc() {
         </div>
       )}
 
-      {arc && displayNodes.map(n=>{
+      {arc && displayNodes.slice(0,full?undefined:3).map(n=>{
         const clientId=arcRowClientId(n);
         const event={event:["calendar","Meeting"],deadline:["alert","Deadline"],recommended:["clock","Focus"],blocked:["task","Reserved"]} as const;
         const [glyph,label]=event[n.type] ?? ["calendar","Scheduled"];
-        return <div key={n.id} className="row arc-entry"><StudyGlyph kind={glyph}/><div><small>{new Date(n.start).toLocaleTimeString([], {hour:"numeric",minute:"2-digit",timeZone:tz})} · {label}</small><p><BriefRichText text={n.title} clientId={clientId} probeCoListedNames/></p>{selectedId===n.id && <p>{n.context || n.title}</p>}</div><div className="arc-actions">{clientId && <button onClick={()=>void dispatchAction({kind:"prep",label:"Prep",clientId,meetingHint:n.title})}>Prep</button>}<button onClick={()=>activateNode(n)}>{clientId?"Profile":"Details"}</button></div></div>;
+        return <div key={n.id} className="row arc-entry"><StudyGlyph kind={glyph}/><div><strong>{new Date(n.start).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:tz})} · {n.title}</strong><p>{clientId ? <button className="profile-link" onClick={()=>activateNode(n)}>{labels[clientId] || "View relationship"}</button> : label+" · "+n.duration_minutes+" minutes"}</p>{selectedId===n.id && <p>{n.context}</p>}</div><div className="arc-actions"><button onClick={()=>clientId?void dispatchAction({kind:"prep",label:"Prep",clientId,meetingHint:n.title}):activateNode(n)}>{clientId?"Prep":"Open"}</button></div></div>;
       })}
-      {arc && nowMs && endMs && !isWrappingUp && (
+      {arc && nowMs && endMs && (
         <div>
-          <details><summary>Full schedule and timeline</summary>
+          <details id="arc-schedule" open={full}><summary>Full schedule and timeline</summary>
         <div className="mt-6 animate-fade-rise rounded-xl border border-border-soft bg-surface px-5 py-5">
           <div className="overflow-x-auto overscroll-x-contain pb-2 [-webkit-overflow-scrolling:touch] snap-x snap-mandatory md:snap-none md:overflow-visible">
             <div className="relative min-w-[min(100%,520px)] snap-center md:min-w-0">
@@ -447,37 +421,6 @@ export function TodaysArc() {
           </div>
         </div>
         </details></div>
-      )}
-
-      {/* ISSUE 2 (A) — Wrapping-up state. Replaces the timeline
-          entirely when less than ~30 minutes remain until end_of_day,
-          since a 5-minute window cannot meaningfully render a
-          chronological axis. Shows a concierge line + a compact
-          stacked list of the day's remaining items. Suggested-focus
-          windows (if any) render below, matching the normal layout. */}
-      {arc && nowMs && endMs && isWrappingUp && (
-        <div className="mt-6 animate-fade-rise">
-          <div className="rounded-xl border border-border-soft bg-surface px-5 py-4 shadow-inner">
-            <div className="flex items-baseline justify-between gap-3">
-              <p className="font-display text-[18px] leading-tight tracking-tight text-text">
-                Wrapping up today.
-              </p>
-              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-text-muted">
-                {remainingMinutes > 0
-                  ? `${Math.max(1, Math.round(remainingMinutes))} min left`
-                  : "Day closed"}
-              </span>
-            </div>
-            <p className="mt-1 text-[13px] leading-relaxed text-text-muted">
-              {displayNodes.length === 0
-                ? "Nothing left on the calendar. Tomorrow starts fresh."
-                : displayNodes.length === 1
-                  ? "One item still open before the day closes."
-                  : `${displayNodes.length} items still open before the day closes.`}
-            </p>
-
-          </div>
-        </div>
       )}
 
       {!isLoading &&

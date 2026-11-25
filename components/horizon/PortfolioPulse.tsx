@@ -116,6 +116,7 @@ export function PortfolioPulse() {
         </div>
       )}
 
+      {pulse && <details className="obs-context"><summary>Portfolio commentary</summary>
       {pulse?.kpis && pulse.kpis.length > 0 && (
         <div className="bookmetrics">
           {pulse.kpis.map((k, i) => (
@@ -124,7 +125,6 @@ export function PortfolioPulse() {
         </div>
       )}
 
-      {pulse && <details className="obs-context"><summary>Portfolio commentary</summary>
       {voiceSupported && pulse && spokenText && <button onClick={toggleVoice}>{speaking?"Stop narration":"Listen to portfolio"}</button>}
       {pulse?.narrative && (
         <p className="mt-6 max-w-[640px] text-[16px] leading-relaxed text-text text-balance">

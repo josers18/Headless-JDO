@@ -22,38 +22,12 @@ import { dispatchAction, isSnoozed } from "@/lib/client/actions/registry";
 import { AGENT_STAGGER_MS } from "@/lib/client/agentStartStagger";
 import { useSectionContentReporter } from "./SectionContentPresence";
 
-const PQ_GROUPS_KEY = "hz:pq-groups:v1";
-
 type Tier = "critical" | "important" | "watch";
 
 function tierForScore(score: number): Tier {
   if (score >= 90) return "critical";
   if (score >= 70) return "important";
   return "watch";
-}
-
-function readGroupOpen(): Record<string, boolean> {
-  if (typeof window === "undefined") return {};
-  try {
-    const raw = sessionStorage.getItem(PQ_GROUPS_KEY);
-    if (!raw) return { today: true, week: true, watch: false };
-    const o = JSON.parse(raw) as Record<string, unknown>;
-    return {
-      today: o.today !== false,
-      week: o.week !== false,
-      watch: Boolean(o.watch),
-    };
-  } catch {
-    return { today: true, week: true, watch: false };
-  }
-}
-
-function writeGroupOpen(next: Record<string, boolean>) {
-  try {
-    sessionStorage.setItem(PQ_GROUPS_KEY, JSON.stringify(next));
-  } catch {
-    /* quota */
-  }
 }
 
 export function PriorityQueue() {
@@ -74,12 +48,7 @@ export function PriorityQueue() {
   const [selectedClient, setSelectedClient] = useState<PriorityClient | null>(
     null
   );
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
-    typeof window === "undefined"
-      ? { today: true, week: true, watch: false }
-      : readGroupOpen()
-  );
-
+  const [allRows,setAllRows]=useState(false);
   const {
     drafts,
     statuses,
@@ -127,19 +96,9 @@ export function PriorityQueue() {
     reportPresence(clients.length > 0);
   }, [clients.length, reportPresence]);
 
-  const grouped = useMemo(() => {
-    const today: PriorityClient[] = [];
-    const week: PriorityClient[] = [];
-    const watch: PriorityClient[] = [];
-    for (const c of clients) {
-      const t = tierForScore(c.score);
-      if (t === "critical") today.push(c);
-      else if (t === "important") week.push(c);
-      else watch.push(c);
-    }
-    return { today, week, watch };
-  }, [clients]);
-
+  const available=clients.filter(c=>!isSnoozed("priority:"+c.client_id));
+  const overdue=(c:PriorityClient)=>/\boverdue\b|past due/i.test(c.reason);
+  const filtered=available.filter(c=>filter==="all" || (filter==="overdue"?overdue(c):tierForScore(c.score)==="critical"));
   const isLoading =
     state === "streaming" || (state === "idle" && awaitingKickoff);
   const emptyMessage =
@@ -147,41 +106,14 @@ export function PriorityQueue() {
       ? error ?? "Priority queue unavailable."
       : note ?? null;
 
-  const toggleGroup = useCallback((key: "today" | "week" | "watch") => {
-    setOpenGroups((prev) => {
-      const next = { ...prev, [key]: !prev[key] };
-      writeGroupOpen(next);
-      return next;
-    });
-  }, []);
-
-  const ghostPrompt = useMemo((): { text: string; title: string } | null => {
-    if (clients.length === 0) return null;
-    if (clients.length >= 4) {
-      return {
-        text: "Four names are on deck — want similar follow-ups drafted in one batch?",
-        title: "Batch drafting for similar follow-ups",
-      };
-    }
-    if (clients.length >= 2) {
-      return {
-        text: "Want a tight read on what ties the top two rows together?",
-        title: "Pattern read across top priority rows",
-      };
-    }
-    return {
-      text: "What moved for this client in the last week that pushed them to the top?",
-      title: "Recent movement on the #1 priority client",
-    };
-  }, [clients.length]);
-
   return (
     <div data-horizon-section="priority">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-baseline sm:justify-between">
+      <div className="head">
         <h2><StudyGlyph kind="queue"/>
           Priority queue
           <InferenceModelBadge meta={inferenceMeta} />
         </h2>
+        {available.length>0 && <button onClick={()=>void dispatchAction({kind:"investigate",label:"Prep all",question:"Prepare a short briefing for each relationship in this queue: "+available.map(c=>c.name).join(", ")})}>Prep all</button>}
         {isLoading && (
           <span className="font-mono text-[10px] text-text-muted/70">
             {steps.length > 0
@@ -191,17 +123,7 @@ export function PriorityQueue() {
         )}
       </div>
 
-      {ghostPrompt && (
-        <div className="mt-4">
-          <GhostPrompt
-            text={ghostPrompt.text}
-            title={ghostPrompt.title}
-            context="The banker is viewing the priority queue."
-          />
-        </div>
-      )}
-
-      <div className="mt-6 space-y-4">
+      <div>
         {isLoading && clients.length === 0 && (
           <ul className="space-y-1">
             <li className="h-[72px] rounded-lg shimmer" aria-hidden />
@@ -217,65 +139,10 @@ export function PriorityQueue() {
 
         {!isLoading && clients.length > 0 && (
           <>
-            <div className="queue-filters" aria-label="Priority filters">{[["all","All",clients.length],["today","Today",grouped.today.length],["week","This week",grouped.week.length],["watch","Watch",grouped.watch.length]].map(([id,label,count]) =>
-              <button key={id} aria-pressed={filter===id} onClick={()=>setFilter(String(id))}>{label} <b>{count}</b></button>)}</div>
-            <PriorityGroup
-              id="today"
-              label="Today"
-              hint="Critical"
-              open={filter==="today" || (openGroups.today ?? true)}
-              onToggle={() => toggleGroup("today")}
-              clients={filter==="all" || filter==="today" ? grouped.today : []}
-              drafts={drafts}
-              statuses={statuses}
-              onApprove={approve}
-              onDismiss={dismiss}
-              onOpenClient={(c) => {
-                dispatchHorizonFocusClient({
-                  name: c.name,
-                  clientId: c.client_id,
-                });
-                setSelectedClient(c);
-              }}
-            />
-            <PriorityGroup
-              id="week"
-              label="This week"
-              hint="Important"
-              open={filter==="week" || (openGroups.week ?? true)}
-              onToggle={() => toggleGroup("week")}
-              clients={filter==="all" || filter==="week" ? grouped.week : []}
-              drafts={drafts}
-              statuses={statuses}
-              onApprove={approve}
-              onDismiss={dismiss}
-              onOpenClient={(c) => {
-                dispatchHorizonFocusClient({
-                  name: c.name,
-                  clientId: c.client_id,
-                });
-                setSelectedClient(c);
-              }}
-            />
-            <PriorityGroup
-              id="watch"
-              label="Watch"
-              hint="Lower urgency"
-              open={filter==="watch" || (openGroups.watch ?? false)}
-              onToggle={() => toggleGroup("watch")}
-              clients={filter==="all" || filter==="watch" ? grouped.watch : []}
-              drafts={drafts}
-              statuses={statuses}
-              onApprove={approve}
-              onDismiss={dismiss}
-              onOpenClient={(c) => {
-                dispatchHorizonFocusClient({
-                  name: c.name,
-                  clientId: c.client_id,
-                });
-                setSelectedClient(c);
-              }}
-            />
+            <div className="queue-filters" aria-label="Priority filters">{[["all","All",available.length],["overdue","Overdue",available.filter(overdue).length],["today","Today",available.filter(c=>tierForScore(c.score)==="critical").length]].map(([id,label,count])=><button key={id} aria-pressed={filter===id} onClick={()=>{setFilter(String(id));setAllRows(false)}}>{label} <b>{count}</b></button>)}</div>
+            <PriorityGroup clients={allRows?filtered:filtered.slice(0,3)} drafts={drafts} statuses={statuses} onApprove={approve} onDismiss={dismiss} onOpenClient={c=>{dispatchHorizonFocusClient({name:c.name,clientId:c.client_id});setSelectedClient(c)}}/>
+            {!filtered.length && <p>No priorities in this view.</p>}
+            {filtered.length>3 && <button onClick={()=>setAllRows(!allRows)}>{allRows?"Show fewer":"View all "+filtered.length+" priorities"}</button>}
           </>
         )}
       </div>
@@ -302,11 +169,6 @@ export function PriorityQueue() {
 }
 
 function PriorityGroup({
-  id,
-  label,
-  hint,
-  open,
-  onToggle,
   clients,
   drafts,
   statuses,
@@ -314,11 +176,6 @@ function PriorityGroup({
   onDismiss,
   onOpenClient,
 }: {
-  id: string;
-  label: string;
-  hint: string;
-  open: boolean;
-  onToggle: () => void;
   clients: PriorityClient[];
   drafts: StreamedDraft[];
   statuses: Record<string, DraftCardStatus>;
@@ -327,63 +184,11 @@ function PriorityGroup({
   onOpenClient: (c: PriorityClient) => void;
 }) {
   if (clients.length === 0) return null;
-  const visibleIds = clients
-    .filter((c) => !isSnoozed(`priority:${c.client_id}`))
-    .map((c) => c.client_id);
-  const batchNames = clients
-    .filter((c) => visibleIds.includes(c.client_id))
-    .map((c) => c.name)
-    .slice(0, 6);
   return (
-    <section aria-labelledby={`pq-${id}-h`} className="rounded-xl border border-border-soft bg-surface">
-      <div className="flex items-stretch justify-between gap-2">
-        <button
-          type="button"
-          id={`pq-${id}-h`}
-          onClick={onToggle}
-          className="flex flex-1 min-h-[44px] items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-surface2"
-        >
-          <span className="flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-text-muted">
-            {open ? (
-              <ChevronDown size={14} className="opacity-70" />
-            ) : (
-              <ChevronRight size={14} className="opacity-70" />
-            )}
-            {label}
-            <span className="rounded-full border border-border-soft px-2 py-0.5 font-mono text-[9px] text-text-muted/80">
-              {clients.length}
-            </span>
-          </span>
-          <span className="text-[10px] uppercase tracking-[0.12em] text-text-muted/60">
-            {hint}
-          </span>
-        </button>
-        {/* B-4 — batch actions on the group header. "Prep all" routes one
-            AskBar call that briefs every visible client in this tier, so
-            the banker can get a group-level picture with one tap instead
-            of clicking Prep on each row. */}
-        {visibleIds.length > 1 && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              void dispatchAction({
-                kind: "investigate",
-                label: `Prep all ${visibleIds.length}`,
-                question: `Prep me for the ${visibleIds.length} clients in my ${label.toLowerCase()} tier: ${batchNames.join(", ")}. For each, give me the 1-sentence situation + 1-sentence next step.`,
-              });
-            }}
-            className="mr-2 my-2 rounded-md border border-border-soft px-3 text-[11px] text-text-muted transition hover:border-accent/40 hover:text-text"
-          >
-            Prep all {visibleIds.length}
-          </button>
-        )}
-      </div>
-      {open && (
-        <ul className="space-y-1 border-t border-border-soft/30 px-2 pb-2 pt-1">
-          {clients
-            .filter((c) => !isSnoozed(`priority:${c.client_id}`))
-            .map((c, idx) => {
+        <ul className="priority-list">
+          {clients.map((c, idx) => {
+              const overdue=c.reason.match(/(?:\d+ days? )?overdue|past due/i)?.[0];
+              const label=overdue || ({critical:"Today",important:"This week",watch:"Watch"})[tierForScore(c.score)];
               const primary: ActionSpec = {
                 label: "Prep me",
                 action: {
@@ -458,15 +263,15 @@ function PriorityGroup({
                   <article className="priority">
                     <span className="rank">{idx + 1}</span>
                     <div>
-                      <small><StudyGlyph kind={id==="today"?"alert":id==="week"?"calendar":"clock"}/>{label}</small>
+                      <small><StudyGlyph kind={overdue?"alert":"calendar"}/>{label}</small>
                       <h3><PriorityClientNameLink name={c.name} clientId={c.client_id} onOpen={()=>onOpenClient(c)}/></h3>
                       <p><BriefRichText text={c.reason} clientId={c.client_id} clientName={c.name}/></p>
-                      <small>{c.sources?.join(" · ")}</small>
+                      <small>{c.sources?.map(source=>({salesforce_crm:"CRM",data_360:"Data 360",tableau_next:"Tableau Next"}[source as string] ?? source)).join(" · ")}</small>
                     </div>
                     <button onClick={()=>void dispatchAction(primary.action)}>Prep</button>
                   </article>
                   <details className="priority-options"><summary>More actions</summary>
-                    <small>{hint} · Score {c.score}</small>
+                    <small>Priority score {c.score}</small>
                     <div className="actions">{[secondary,...overflow].map(spec=><button key={spec.label} onClick={()=>void dispatchAction(spec.action)}>{spec.label}</button>)}</div>
                   {drafts
                     .filter((d) => d.target_id === c.client_id)
@@ -490,8 +295,6 @@ function PriorityGroup({
               );
             })}
         </ul>
-      )}
-    </section>
   );
 }
 

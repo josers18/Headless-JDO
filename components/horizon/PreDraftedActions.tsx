@@ -1,7 +1,8 @@
 "use client";
 import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 
-import { useEffect } from "react";
+import { useBookLabels } from "@/lib/client/useBookLabels";
+import { useEffect,useState } from "react";
 import { InferenceModelBadge } from "./InferenceModelBadge";
 import { ReasoningTrail } from "./ReasoningTrail";
 import { DraftActionCard } from "./DraftActionCard";
@@ -26,6 +27,9 @@ export function PreDraftedActions() {
     dismiss,
   } = useDrafts();
 
+  const [showAll,setShowAll]=useState(false);
+  const active=drafts.filter(d=>statuses[d.id]?.kind!=="dismissed");
+  const labels=useBookLabels(drafts.map(d=>d.target_id));
   const isLoading =
     (state === "streaming" || (state === "idle" && draftsKickoffPending)) &&
     drafts.length === 0;
@@ -73,12 +77,13 @@ export function PreDraftedActions() {
 
       {drafts.length > 0 && (
         <ul className="draft-grid">
-          {drafts.map((d, idx) => {
+          {active.slice(0,showAll?undefined:2).map((d, idx) => {
             const st = statuses[d.id] ?? { kind: "idle" as const };
             if (st.kind === "dismissed") return null;
             return (
               <DraftActionCard
                 key={d.id}
+                targetLabel={labels[d.target_id]}
                 draft={d}
                 index={idx}
                 status={st}
@@ -90,6 +95,7 @@ export function PreDraftedActions() {
         </ul>
       )}
 
+      {active.length>2 && <button onClick={()=>setShowAll(!showAll)}>{showAll?"Show fewer":"View all "+active.length+" drafts"}</button>}
       {steps.length > 0 && (
         <div className="mt-6">
           <ReasoningTrail inferenceMeta={inferenceMeta}
