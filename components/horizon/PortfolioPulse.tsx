@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { HORIZON_REFRESH_PULSE } from "@/lib/client/horizonEvents";
-import { Play, Square, Volume2 } from "lucide-react";
+import { Play, Square, Volume2, ChartColumn } from "lucide-react";
 import { useAgentStream } from "@/lib/client/useAgentStream";
 import { useSpokenNarration } from "@/lib/client/useSpokenNarration";
 import { applyPulseHygieneToKpis } from "@/lib/client/pulseMetricHygiene";
@@ -98,12 +98,7 @@ export function PortfolioPulse() {
     <div data-horizon-section="pulse">
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="flex flex-wrap items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.22em] text-text">
-          <span
-            className={cn(
-              "inline-block h-[6px] w-[6px] rounded-full bg-accent-warm/80",
-              isLoading && "animate-glow-pulse"
-            )}
-          />
+          <ChartColumn size={17}/>
           Portfolio pulse
           <InferenceModelBadge meta={inferenceMeta} />
         </h2>
@@ -131,15 +126,6 @@ export function PortfolioPulse() {
         </div>
       )}
 
-      {pulse?.kpis && pulse.kpis.length > 0 && (
-        <div className="mt-4">
-          <GhostPrompt
-            text="Treasury moved overnight — want talk tracks that fit today's client calls?"
-            context="The banker is viewing portfolio pulse KPIs."
-          />
-        </div>
-      )}
-
       {isLoading && (
         <div className="mt-6 space-y-4">
           <div className="h-5 w-[85%] rounded shimmer" />
@@ -152,6 +138,14 @@ export function PortfolioPulse() {
         </div>
       )}
 
+      {pulse?.kpis && pulse.kpis.length > 0 && (
+        <div className="obs-metrics">
+          {pulse.kpis.map((k, i) => (
+            <PulseTile key={i} kpi={k} index={i} />
+          ))}
+        </div>
+      )}
+
       {pulse?.narrative && (
         <p className="mt-6 max-w-[640px] text-[16px] leading-relaxed text-text text-balance">
           {sanitizeBankerFacingPulseCopy(pulse.narrative)}
@@ -159,10 +153,11 @@ export function PortfolioPulse() {
       )}
 
       {pulse?.kpis && pulse.kpis.length > 0 && (
-        <div className="mt-7 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 [-webkit-overflow-scrolling:touch] sm:grid sm:snap-none sm:grid-cols-3 sm:overflow-visible">
-          {pulse.kpis.map((k, i) => (
-            <PulseTile key={i} kpi={k} index={i} />
-          ))}
+        <div className="mt-4">
+          <GhostPrompt
+            text="Treasury moved overnight — want talk tracks that fit today's client calls?"
+            context="The banker is viewing portfolio pulse KPIs."
+          />
         </div>
       )}
 

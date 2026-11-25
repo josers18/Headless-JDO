@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Loader2, Check, X, Activity, ShieldOff } from "lucide-react";
 import { cn, formatToolLeafForDisplay } from "@/lib/utils";
 
@@ -58,6 +58,11 @@ export function ReasoningTrail({
   defaultOpen?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [source, setSource] = useState("Workspace");
+  useEffect(() => {
+    if (open && dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, [open]);
 
   // Do we have any per-iteration usage to show? If not (e.g. an old cached
   // section without iteration_usage events), fall back to the flat layout.
@@ -99,94 +104,29 @@ export function ReasoningTrail({
     return { inTok, outTok, total: inTok + outTok, exact };
   }, [iterationUsage]);
 
-  if (steps.length === 0) return null;
+  if (!steps.length && !iterationUsage.length) return null;
 
   return (
-    <div className="relative overflow-hidden rounded-xl border border-border-soft bg-surface">
-      <button
-        onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-2 px-4 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-text-muted transition hover:text-text"
-      >
-        <ChevronRight
-          size={12}
-          className={cn(
-            "transition-transform duration-med ease-out",
-            open && "rotate-90"
-          )}
-        />
-        <Activity size={12} className="text-accent/80" />
-        <span className="tracking-[0.22em]">Reasoning trail</span>
-        <span className="ml-2 font-mono text-[10px] normal-case tracking-normal text-text-muted/80">
-          {steps.length} {steps.length === 1 ? "call" : "calls"}
-        </span>
-        {showIterationGroups && totalTokens.total > 0 && (
-          <span
-            className="ml-2 rounded-full border border-border-soft px-2 py-0.5 font-mono text-[9px] normal-case tracking-normal text-text-muted/80"
-            title={`${totalTokens.inTok.toLocaleString()} in / ${totalTokens.outTok.toLocaleString()} out${totalTokens.exact ? "" : " (includes estimates)"}`}
-          >
-            {totalTokens.exact ? "" : "≈"}
-            {fmtTok(totalTokens.total)} tok
-          </span>
-        )}
-        <span className="ml-3 flex items-center gap-2 normal-case tracking-normal">
-          {counts.ok > 0 && (
-            <span className="flex items-center gap-1 text-[10px] text-emerald-300/90">
-              <Check size={11} strokeWidth={2.4} />
-              {counts.ok}
-            </span>
-          )}
-          {counts.running > 0 && (
-            <span className="flex items-center gap-1 text-[10px] text-accent">
-              <Loader2 size={11} className="animate-spin" />
-              {counts.running}
-            </span>
-          )}
-          {counts.handled > 0 && (
-            <span
-              className="flex items-center gap-1 text-[10px] text-amber-300/90"
-              title="Schema mismatches caught by the breaker — handled gracefully"
-            >
-              <ShieldOff size={11} strokeWidth={2.4} />
-              {counts.handled}
-            </span>
-          )}
-          {counts.errors > 0 && (
-            <span className="flex items-center gap-1 text-[10px] text-red-300/90">
-              <X size={11} strokeWidth={2.4} />
-              {counts.errors}
-            </span>
-          )}
-        </span>
-      </button>
-
-      {open && (
-        <div className="animate-fade-in space-y-1.5 border-t border-border-soft bg-black/20 p-3">
-          {showIterationGroups ? (
-            // Iteration-grouped layout. The sorted iterationUsage list is the
-            // SPINE — we walk turns in numeric order and render each turn's
-            // groups under it. This is deliberate:
-            //   - Gap fix: a turn that emitted zero tool calls (e.g. the final
-            //     synthesis turn) still gets a header, instead of silently
-            //     vanishing because no step carried its iteration to anchor on.
-            //   - Order fix: headers render strictly 1,2,3… by walking the
-            //     sorted spine, never in step-arrival order.
-            // Any groups whose iteration isn't in the usage map (old cached
-            // trails predating iteration tagging, or untagged rows) fall into
-            // an "untagged" bucket rendered last with no header.
-            <IterationGroupedTrail
-              groups={groups}
-              iterationUsage={iterationUsage}
-            />
-          ) : (
-            // Flat fallback: no per-iteration usage (e.g. a v1 cached section
-            // captured before iteration_usage events existed). Render groups
-            // in order with no turn headers.
-            groups.map((g, i) => (
-              <GroupBody key={`grp-${g.originalIndex}-${i}`} group={g} />
-            ))
-          )}
-        </div>
-      )}
+    <div className="obs-trace-entry">
+      <button type="button" className="obs-trace-link" aria-haspopup="dialog" onClick={e => {
+        const section = e.currentTarget.closest("[data-horizon-section]");
+        const label = section?.querySelector("h2")?.textContent || section?.getAttribute("data-horizon-section");
+        setSource(label || document.querySelector("main h1")?.textContent || "Workspace");
+        setOpen(true);
+      }}><Activity size={15} />Reasoning trail</button>
+      {open && <dialog ref={dialog} className="obs-trace" aria-label="Reasoning trail" onClose={() => setOpen(false)}>
+        <header><div><small>{source}</small><h2>Reasoning trail</h2></div>
+          <button type="button" aria-label="Close reasoning trail" onClick={() => dialog.current?.close()}><X size={24}/></button></header>
+        <dl className="obs-trace-stats">
+          <div><dt>Tool calls</dt><dd>{steps.length}</dd></div>
+          {showIterationGroups && <><div><dt>Model turns</dt><dd>{iterationUsage.length}</dd></div>
+          <div><dt>Tokens {totalTokens.exact ? "used" : "(estimated)"}</dt><dd>{totalTokens.total.toLocaleString()}</dd></div></>}
+        </dl>
+        <p className="obs-trace-status">{[counts.ok && counts.ok+" completed", counts.running && counts.running+" running", counts.handled && counts.handled+" handled", counts.errors && counts.errors+" failed"].filter(Boolean).join(" · ")}</p>
+        <div className="obs-trace-events">{showIterationGroups
+          ? <IterationGroupedTrail groups={groups} iterationUsage={iterationUsage}/>
+          : groups.map(g => <GroupBody key={g.originalIndex} group={g}/>)}</div>
+      </dialog>}
     </div>
   );
 }

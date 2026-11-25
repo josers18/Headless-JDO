@@ -1,7 +1,7 @@
 "use client";
 
 import { createPortal } from "react-dom";
-import { House, GraduationCap, BriefcaseBusiness } from "lucide-react";
+import { House, GraduationCap, BriefcaseBusiness, Sunrise } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { HORIZON_REFRESH_BRIEF } from "@/lib/client/horizonEvents";
 import { dispatchHorizonFocusClient } from "@/lib/client/horizonEvents";
@@ -274,13 +274,7 @@ export function MorningBrief() {
 
       <div className="relative flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.22em] text-text">
-          <span
-            className={cn(
-              "inline-block h-[6px] w-[6px] rounded-full bg-accent",
-              state === "streaming" && "animate-glow-pulse"
-            )}
-          />
-          Morning brief
+          <Sunrise size={17}/> Morning brief / Right now
           <InferenceModelBadge meta={inferenceMeta} />
         </div>
         {voiceSupported && isComplete && spokenText && (
@@ -340,37 +334,12 @@ export function MorningBrief() {
         )}
       </div>
 
-      {isComplete && heroItem && (
-        <div className="relative mt-4">
-          <GhostPrompt
-            key={briefItemKey(heroItem)}
-            text="Why is this Right Now item the right first move?"
-            context={`The banker is viewing the morning brief.\n${rightNowGhostAskContext(heroItem)}`}
-          />
-        </div>
-      )}
-
       {heroItem && cta && (
         <section
-          className="relative mt-10 animate-fade-rise rounded-2xl border border-border-soft bg-surface p-6 shadow-[0_24px_60px_-40px_rgba(0,0,0,0.55)] md:p-8"
+          className="obs-lead"
           aria-labelledby="right-now-heading"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {/* FINAL-5 (Option A) — dropped the "· 12:33 PM" suffix.
-                 The top-right sticky header already shows wall-clock
-                 time ("TUESDAY, APRIL 21 · 12:33 PM EDT"); duplicating
-                 it inside the hero wasted prime real estate for no
-                 new information. Keeping the label minimal lets the
-                 headline dominate the card hierarchy. */}
-            <h2
-              id="right-now-heading"
-              className="text-[10px] font-medium uppercase tracking-[0.22em] text-text-muted"
-            >
-              Right now
-            </h2>
-          </div>
-
-          <h3 className="mt-4 max-w-[720px] text-[22px] font-semibold leading-snug tracking-tight text-text text-balance md:text-[30px]">
+          <h3 id="right-now-heading">
             <BriefRichText
               text={heroItem.headline}
               clientId={heroItem.client_id}
@@ -512,6 +481,16 @@ export function MorningBrief() {
             )}
           </div>
         </section>
+      )}
+
+      {isComplete && heroItem && (
+        <div className="relative mt-4">
+          <GhostPrompt
+            key={briefItemKey(heroItem)}
+            text="Why is this Right Now item the right first move?"
+            context={`The banker is viewing the morning brief.\n${rightNowGhostAskContext(heroItem)}`}
+          />
+        </div>
       )}
 
       {isComplete && brief && document.getElementById("obs-life") && createPortal(

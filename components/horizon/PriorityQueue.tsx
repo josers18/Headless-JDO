@@ -473,7 +473,7 @@ function PriorityGroup({
                     secondary={secondary}
                     overflow={overflow}
                   >
-                    <div className="grid grid-cols-[56px_1fr_auto] items-center gap-5">
+                    <div className="obs-priority-client">
                       <div className="flex h-10 w-10 items-center justify-center rounded-full border border-border-soft bg-surface2 text-[12px] font-mono tabular-nums text-text-muted group-hover:border-accent/40 group-hover:text-accent">
                         {String(idx + 1).padStart(2, "0")}
                       </div>
@@ -490,7 +490,7 @@ function PriorityGroup({
                             className="shrink-0 text-text-muted/40 transition-transform duration-fast group-hover:translate-x-0.5 group-hover:text-accent/80"
                           />
                         </div>
-                        <div className="mt-1 truncate text-[13px] leading-relaxed text-text-muted">
+                        <div className="mt-1 text-[13px] leading-relaxed text-text-muted">
                           <BriefRichText
                             text={c.reason}
                             clientId={c.client_id}

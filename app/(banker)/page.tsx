@@ -74,13 +74,13 @@ export default async function HorizonHome() {
             <InsightsBatchProvider>
               <div className="obs-grid">
                 <div className="obs-card obs-brief"><MorningBrief/></div>
-                <div className="obs-card obs-pulse"><SectionInsight section="pulse" label="Portfolio pulse"/><PortfolioPulse/></div>
-                <aside className="obs-signals"><SectionInsight section="signals" label="Live signals"/><SignalFeed/></aside>
+                <div className="obs-card obs-pulse"><PortfolioPulse/><SectionInsight section="pulse" label="Portfolio pulse"/></div>
+                <aside className="obs-signals"><SignalFeed/><SectionInsight section="signals" label="Live signals"/></aside>
                 <section id="obs-life" data-horizon-section="life" className="obs-life"/>
-                <div className="obs-card obs-queue"><SectionInsight section="priority" label="Priority queue"/><PriorityQueue/></div>
+                <div className="obs-card obs-queue"><PriorityQueue/><SectionInsight section="priority" label="Priority queue"/></div>
                 <div className="obs-card obs-arc"><TodaysArc/></div>
-                <div className="obs-card obs-drafts"><SectionInsight section="drafts" label="Pre-drafted actions"/><PreDraftedActions/></div>
-                <div className="obs-activity"><AgentLog/><TokenSpendPanel/></div>
+                <div className="obs-card obs-drafts"><PreDraftedActions/><SectionInsight section="drafts" label="Pre-drafted actions"/></div>
+                <div className="obs-activity" data-horizon-section="activity"><h2>Session activity</h2><AgentLog/><TokenSpendPanel/></div>
               </div>
             </InsightsBatchProvider>
             </SectionContentPresenceProvider>

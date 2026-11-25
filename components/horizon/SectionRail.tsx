@@ -1,35 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { cn } from "@/lib/utils";
-
-/**
- * SectionRail — fixed-position progress indicator on the left edge.
- *
- * Watches every <div data-horizon-section="..."> element on the page
- * via IntersectionObserver, highlights the one currently in view, and
- * lets the banker click any dot to jump there. Connected dots + line
- * give a "you've traveled" visual without taking real estate.
- *
- * Visible only at >=1280px so it doesn't fight the right-rail Signal
- * Feed at lg widths or compete with the sticky header on narrow.
- */
+import { Sunrise, ChartColumn, Activity, Leaf, ListChecks, CalendarDays, PencilLine, History } from "lucide-react";
 
 type Section = {
+  icon: typeof Sunrise;
   id: string;
   label: string;
 };
 
-// Live Signals lives in the xl right rail, not the main scroll column,
-// so the scroll-spy never lands on it. Excluded from the rail to avoid
-// a permanently-unreached dot.
 const SECTIONS: Section[] = [
-  { id: "brief", label: "Morning brief" },
-  { id: "pulse", label: "Portfolio pulse" },
-  { id: "life", label: "Recent life events" },
-  { id: "priority", label: "Priority queue" },
-  { id: "arc", label: "Today's arc" },
-  { id: "drafts", label: "Pre-drafted actions" },
+  { icon: Sunrise, id: "brief", label: "Morning brief" },
+  { icon: ChartColumn, id: "pulse", label: "Portfolio pulse" },
+  { icon: Activity, id: "signals", label: "Live signals" },
+  { icon: Leaf, id: "life", label: "Recent life events" },
+  { icon: ListChecks, id: "priority", label: "Priority queue" },
+  { icon: CalendarDays, id: "arc", label: "Today's arc" },
+  { icon: PencilLine, id: "drafts", label: "Draft actions" },
+  { icon: History, id: "activity", label: "Activity" },
 ];
 
 export function SectionRail() {
@@ -108,92 +96,11 @@ export function SectionRail() {
     el.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  const activeIndex = SECTIONS.findIndex((s) => s.id === active);
-
-  return (
-    <nav
-      aria-label="Section navigation"
-      // The rail is hidden while a modal sheet is open (overlayOpen)
-      // so its labels don't get truncated by the sheet's left edge —
-      // the sheet is the focused interaction at that moment, the rail
-      // would just be visual noise.
-      // The app's primary LeftRail (components/nav/LeftRail.tsx) is 64px
-      // wide and fixed to the viewport's left edge at z-50, so we sit
-      // just to the right of it (left-20 = 80px) and at z-[60] so we
-      // render *above* its backdrop-blur background instead of behind
-      // it. Hidden while a modal sheet is open (overlayOpen) so labels
-      // can't get truncated by the sheet's left edge.
-      className={cn(
-        "pointer-events-none fixed left-20 top-1/2 z-[60] hidden -translate-y-1/2 transition-opacity duration-med xl:block",
-        overlayOpen && "pointer-events-none opacity-0"
-      )}
-    >
-      <ol className="pointer-events-auto relative flex flex-col gap-5">
-        {/* Connecting line — drawn as a single absolute element behind
-            the dots so it doesn't have to be threaded between list
-            items. Total height matches the gap × (count - 1). */}
-        <span
-          aria-hidden
-          className="absolute left-[5px] top-2 bottom-2 w-px bg-border-soft/60"
-        />
-        {/* Active progress segment that fills as we scroll deeper.
-            Height is computed from active index. */}
-        <span
-          aria-hidden
-          className="absolute left-[5px] top-2 w-px bg-accent/70 transition-[height] duration-med"
-          style={{
-            height:
-              activeIndex <= 0
-                ? "0px"
-                : `calc((100% - 1rem) * ${activeIndex} / ${SECTIONS.length - 1})`,
-          }}
-        />
-        {SECTIONS.map((s, i) => {
-          const isActive = s.id === active;
-          const isPassed = i < activeIndex;
-          return (
-            <li key={s.id} className="group relative flex items-center">
-              <button
-                type="button"
-                onClick={() => jumpTo(s.id)}
-                aria-label={`Jump to ${s.label}`}
-                aria-current={isActive ? "true" : undefined}
-                className="relative flex h-3 w-3 items-center justify-center"
-              >
-                <span
-                  className={cn(
-                    "block h-[11px] w-[11px] rounded-full border transition-all duration-med",
-                    isActive &&
-                      "border-accent bg-accent shadow-[0_0_0_4px_rgba(255,255,255,0.04),0_0_18px_rgba(255,255,255,0.18)]",
-                    !isActive &&
-                      isPassed &&
-                      "border-accent/50 bg-accent/40",
-                    !isActive &&
-                      !isPassed &&
-                      "border-border bg-bg group-hover:border-text-muted"
-                  )}
-                />
-              </button>
-              {/* Always-visible inline label. Bright + accent-tinted
-                  for the active section, faint for the rest, slightly
-                  brighter on hover. Page reserves a gutter at xl so
-                  these never overlap section content. */}
-              <span
-                className={cn(
-                  "pointer-events-none ml-3 whitespace-nowrap text-[11px] font-medium uppercase tracking-[0.18em] transition-colors duration-med",
-                  isActive
-                    ? "text-text"
-                    : isPassed
-                      ? "text-text-muted/70 group-hover:text-text-muted"
-                      : "text-text-muted/40 group-hover:text-text-muted"
-                )}
-              >
-                {s.label}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
-  );
+  return <nav className="obs-index" aria-label="Section navigation" hidden={overlayOpen}>
+    <ol>{SECTIONS.map(({id, label, icon: Icon}) => <li key={id}>
+      <button onClick={() => jumpTo(id)} aria-current={id === active ? "location" : undefined}>
+        <Icon size={16}/>{label}
+      </button>
+    </li>)}</ol>
+  </nav>;
 }

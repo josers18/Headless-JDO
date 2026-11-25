@@ -117,7 +117,7 @@ export function ActionRow({
       role={interactive ? "button" : undefined}
       tabIndex={interactive ? 0 : undefined}
     >
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="obs-action-content min-w-0 flex-1">{children}</div>
 
       <div
         className="flex shrink-0 items-center gap-1.5"

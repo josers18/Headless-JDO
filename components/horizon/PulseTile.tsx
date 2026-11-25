@@ -76,14 +76,6 @@ export function PulseTile({
   }, [menuOpen]);
 
   const dir = kpi.direction;
-  const stagger =
-    index === 0 ? "stagger-1" : index === 1 ? "stagger-2" : "stagger-3";
-  const directionTint =
-    dir === "up"
-      ? "from-emerald-400/25"
-      : dir === "down"
-        ? "from-red-400/25"
-        : "from-accent/20";
   const deltaClass =
     dir === "up"
       ? "text-emerald-300"
@@ -100,33 +92,16 @@ export function PulseTile({
     });
 
   return (
-    <div
-      className={cn(
-        "group relative w-[min(88vw,280px)] shrink-0 snap-center animate-fade-rise overflow-hidden rounded-xl border border-border-soft bg-surface p-5 sm:w-auto sm:shrink",
-        stagger
-      )}
-    >
-      <div
-        className={cn(
-          "pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b to-transparent",
-          directionTint
-        )}
-        aria-hidden
-      />
-      <div
-        className="pointer-events-none absolute inset-0 bg-card-sheen opacity-60"
-        aria-hidden
-      />
-
+    <div className="obs-metric" data-primary={index === 0 || undefined}>
       <div className="relative">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0 text-[10px] uppercase tracking-[0.18em] text-text-muted">
-            <span className="block truncate">{kpi.label}</span>
+            <span>{kpi.label}</span>
           </div>
           <DirectionBadge direction={dir} />
         </div>
 
-        <div className="mt-3 font-display text-[30px] font-medium leading-none tracking-tight text-text md:text-[34px]">
+        <div className="obs-metric-value">
           {kpi.value}
         </div>
 
@@ -141,6 +116,7 @@ export function PulseTile({
           </div>
         )}
 
+        <details><summary>Explore metric</summary>
         {zeroWins && (
           <p className="mt-2 text-[11px] leading-snug text-text-muted">
             No wins in 30d — focus on what can still close this month.
@@ -232,6 +208,7 @@ export function PulseTile({
             )}
           </div>
         </div>
+        </details>
       </div>
     </div>
   );
