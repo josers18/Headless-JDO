@@ -146,6 +146,7 @@ export function PortfolioPulse() {
         </div>
       )}
 
+      {pulse && <details className="obs-context"><summary>Portfolio commentary</summary>
       {pulse?.narrative && (
         <p className="mt-6 max-w-[640px] text-[16px] leading-relaxed text-text text-balance">
           {sanitizeBankerFacingPulseCopy(pulse.narrative)}
@@ -161,9 +162,11 @@ export function PortfolioPulse() {
         </div>
       )}
 
+      </details>}
+
       {steps.length > 0 && (
         <div className="mt-7">
-          <ReasoningTrail
+          <ReasoningTrail inferenceMeta={inferenceMeta}
             steps={steps}
             iterationUsage={iterationUsage}
             defaultOpen={false}

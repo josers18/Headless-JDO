@@ -357,18 +357,6 @@ export function MorningBrief() {
               probeCoListedNames
             />
           </p>
-          {heroItem.suggested_action && (
-            <p className="mt-4 max-w-[640px] text-[14px] leading-relaxed text-text/90">
-              <BriefRichText
-                text={heroItem.suggested_action}
-                clientId={heroItem.client_id}
-                clientName={heroItem.client_name}
-                entityLinks={heroItem.entity_links}
-                probeCoListedNames
-              />
-            </p>
-          )}
-
           <div className="mt-6 flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -435,6 +423,18 @@ export function MorningBrief() {
             </button>
           </div>
 
+          {heroItem.suggested_action && (
+            <div className="obs-prep-note"><h4>Suggested next step</h4><p>
+              <BriefRichText
+                text={heroItem.suggested_action}
+                clientId={heroItem.client_id}
+                clientName={heroItem.client_name}
+                entityLinks={heroItem.entity_links}
+                probeCoListedNames
+              />
+            </p></div>
+          )}
+
           <div className="mt-5 border-t border-border-soft/60 pt-4">
             <button
               type="button"
@@ -481,16 +481,6 @@ export function MorningBrief() {
             )}
           </div>
         </section>
-      )}
-
-      {isComplete && heroItem && (
-        <div className="relative mt-4">
-          <GhostPrompt
-            key={briefItemKey(heroItem)}
-            text="Why is this Right Now item the right first move?"
-            context={`The banker is viewing the morning brief.\n${rightNowGhostAskContext(heroItem)}`}
-          />
-        </div>
       )}
 
       {isComplete && brief && document.getElementById("obs-life") && createPortal(
@@ -568,6 +558,17 @@ export function MorningBrief() {
           focused on the single Right-Now hero; everything else lives in
           the Priority Queue. */}
 
+      {brief && <details className="obs-context"><summary>More from the brief</summary>
+      {isComplete && heroItem && (
+        <div className="relative mt-4">
+          <GhostPrompt
+            key={briefItemKey(heroItem)}
+            text="Why is this Right Now item the right first move?"
+            context={`The banker is viewing the morning brief.\n${rightNowGhostAskContext(heroItem)}`}
+          />
+        </div>
+      )}
+
       {brief?.signoff && (
         <div className="relative mt-8 max-w-prose text-[13px] italic leading-relaxed text-text-muted">
           {brief.signoff}
@@ -611,6 +612,8 @@ export function MorningBrief() {
         </div>
       )}
 
+      </details>}
+
       {!brief && state === "streaming" && (
         <div className="relative mt-10 space-y-4">
           <div className="h-5 w-[85%] rounded shimmer" />
@@ -621,7 +624,7 @@ export function MorningBrief() {
 
       {steps.length > 0 && (
         <div id="morning-brief-trail" className="relative mt-10">
-          <ReasoningTrail
+          <ReasoningTrail inferenceMeta={inferenceMeta}
             steps={steps}
             iterationUsage={iterationUsage}
             defaultOpen={false}

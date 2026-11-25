@@ -491,7 +491,7 @@ export function AskBar() {
               {showFollowUps && <FollowUpPills suggestions={followUps} />}
               {steps.length > 0 && (
                 <div className="mt-4">
-                  <ReasoningTrail
+                  <ReasoningTrail inferenceMeta={inferenceMeta}
                     steps={steps}
                     iterationUsage={iterationUsage}
                     defaultOpen={false}

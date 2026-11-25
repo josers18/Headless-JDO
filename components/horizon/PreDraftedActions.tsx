@@ -109,7 +109,7 @@ export function PreDraftedActions() {
 
       {steps.length > 0 && (
         <div className="mt-6">
-          <ReasoningTrail
+          <ReasoningTrail inferenceMeta={inferenceMeta}
             steps={steps}
             iterationUsage={iterationUsage}
             defaultOpen={false}

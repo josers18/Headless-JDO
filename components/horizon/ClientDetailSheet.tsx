@@ -734,7 +734,7 @@ export function ClientDetailSheet({
 
           {steps.length > 0 && (
             <div className="mt-10">
-              <ReasoningTrail
+              <ReasoningTrail inferenceMeta={inferenceMeta}
                 steps={steps}
                 iterationUsage={iterationUsage}
                 defaultOpen={false}

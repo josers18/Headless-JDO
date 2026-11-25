@@ -178,7 +178,7 @@ export function PulseStrip() {
   const showTrail = steps.length > 0;
 
   return (
-    <div className="rounded-xl border border-border-soft/70 bg-surface/40 px-3 py-2.5 md:border-0 md:bg-transparent md:px-0 md:py-0">
+    <div data-trace-source="Book overview" className="rounded-xl border border-border-soft/70 bg-surface/40 px-3 py-2.5 md:border-0 md:bg-transparent md:px-0 md:py-0">
       {error && (
         <p className="text-[12px] text-danger/90" role="alert">
           {error}
@@ -262,7 +262,7 @@ export function PulseStrip() {
 
       {showTrail && (
         <div className="mt-2 md:mt-3">
-          <ReasoningTrail
+          <ReasoningTrail inferenceMeta={inferenceMeta}
             steps={steps}
             iterationUsage={iterationUsage}
             defaultOpen={false}

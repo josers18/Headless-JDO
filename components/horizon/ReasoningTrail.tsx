@@ -52,10 +52,12 @@ export function ReasoningTrail({
   steps,
   iterationUsage = [],
   defaultOpen = false,
+  inferenceMeta,
 }: {
   steps: Step[];
   iterationUsage?: IterationUsage[];
   defaultOpen?: boolean;
+  inferenceMeta?: { backend: string; model: string } | null;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -109,14 +111,15 @@ export function ReasoningTrail({
   return (
     <div className="obs-trace-entry">
       <button type="button" className="obs-trace-link" aria-haspopup="dialog" onClick={e => {
-        const section = e.currentTarget.closest("[data-horizon-section]");
-        const label = section?.querySelector("h2")?.textContent || section?.getAttribute("data-horizon-section");
+        const section = e.currentTarget.closest("[data-trace-source],[data-horizon-section]");
+        const label = section?.getAttribute("data-trace-source") || section?.querySelector("h2")?.textContent || section?.getAttribute("data-horizon-section");
         setSource(label || document.querySelector("main h1")?.textContent || "Workspace");
         setOpen(true);
       }}><Activity size={15} />Reasoning trail</button>
       {open && <dialog ref={dialog} className="obs-trace" aria-label="Reasoning trail" onClose={() => setOpen(false)}>
         <header><div><small>{source}</small><h2>Reasoning trail</h2></div>
           <button type="button" aria-label="Close reasoning trail" onClick={() => dialog.current?.close()}><X size={24}/></button></header>
+        {inferenceMeta && <p className="obs-trace-model">{inferenceMeta.backend} · {inferenceMeta.model}</p>}
         <dl className="obs-trace-stats">
           <div><dt>Tool calls</dt><dd>{steps.length}</dd></div>
           {showIterationGroups && <><div><dt>Model turns</dt><dd>{iterationUsage.length}</dd></div>
@@ -380,69 +383,20 @@ function TrailRow({ step }: { step: Step }) {
     [step.preview]
   );
   const handled = step.status === "error" && isHandledError(step);
-  const hardError = step.status === "error" && !handled;
+  const status = handled ? "Handled" : step.status === "running" ? "Running" : step.status === "error" ? "Failed" : step.status === "ok" ? "Completed" : "Recorded";
 
-  const showResultTok =
-    typeof step.resultTokens === "number" && step.resultTokens > 0;
-
-  return (
-    <div
-      className={cn(
-        "group relative rounded-md border border-transparent bg-surface/60 px-3 py-2 transition-colors",
-        hardError && "bg-danger/5",
-        handled && "bg-amber-400/5"
-      )}
-    >
-      <button
-        type="button"
-        onClick={() => canExpand && setExpanded((e) => !e)}
-        disabled={!canExpand}
-        className="flex w-full items-center gap-2 text-left font-mono text-[11.5px]"
-      >
-        <StatusDot status={step.status} handled={handled} />
-        <span className="text-accent">{step.server}</span>
-        <span className="text-text-muted/70">
-          .{formatToolLeafForDisplay(step.tool)}
-        </span>
-        <span className="ml-auto truncate text-[10px] text-text-muted/60">
-          {handled
-            ? "schema mismatch — handled"
-            : step.input
-              ? truncJson(step.input)
-              : ""}
-        </span>
-        {showResultTok && (
-          <span
-            className="shrink-0 rounded border border-border-soft/60 px-1.5 py-[1px] text-[9px] tabular-nums text-text-muted/70"
-            title="Approx. token size of this result pulled into context (estimate)"
-          >
-            ~{fmtTok(step.resultTokens as number)} tok
-          </span>
-        )}
-        {canExpand && (
-          <ChevronRight
-            size={11}
-            className={cn(
-              "ml-1 shrink-0 text-text-muted/50 transition-transform duration-fast",
-              expanded && "rotate-90"
-            )}
-          />
-        )}
-      </button>
-      {canExpand && expanded && (
-        <pre
-          className={cn(
-            "mt-2 max-h-[240px] overflow-auto rounded-md border border-border-soft bg-black/40 px-3 py-2 font-mono text-[11px] leading-snug text-text-muted/90",
-            hardError && "border-danger/30 text-red-300/90",
-            handled && "border-amber-400/30 text-amber-200/90"
-          )}
-        >
-          {step.input != null && "Request arguments\n"+JSON.stringify(step.input,(k,v)=>/authorization|credential|password|secret|access.token|refresh.token|api.key/i.test(k)?"[redacted]":v,2)+"\n\n"}
-          {formatted && "Response preview\n"+formatted}
-        </pre>
-      )}
-    </div>
-  );
+  return <article className="obs-trace-call">
+    <button type="button" disabled={!canExpand} aria-expanded={canExpand ? expanded : undefined} onClick={() => setExpanded(!expanded)}>
+      <StatusDot status={step.status} handled={handled}/>
+      <span><small>{[step.server, status].filter(Boolean).join(" · ")}</small><strong>{formatToolLeafForDisplay(step.tool)}</strong></span>
+      {canExpand && <ChevronRight size={16} className={expanded ? "rotate-90" : ""}/>}
+    </button>
+    {expanded && <div>
+      {step.resultTokens != null && <small>Estimated result size · {step.resultTokens.toLocaleString()} tokens</small>}
+      {step.input != null && <><h4>Request arguments</h4><pre>{JSON.stringify(step.input,(k,v)=>/authorization|credential|password|secret|access.token|refresh.token|api.key/i.test(k)?"[redacted]":v,2)}</pre></>}
+      {formatted && <><h4>Response preview</h4><pre>{formatted}</pre></>}
+    </div>}
+  </article>;
 }
 
 function StatusDot({
@@ -514,15 +468,6 @@ function fmtTok(n: number): string {
   if (n < 1000) return String(n);
   if (n < 1_000_000) return `${(n / 1000).toFixed(1)}k`;
   return `${(n / 1_000_000).toFixed(1)}M`;
-}
-
-function truncJson(v: unknown): string {
-  try {
-    const s = JSON.stringify(v);
-    return s.length > 110 ? s.slice(0, 107) + "…" : s;
-  } catch {
-    return String(v);
-  }
 }
 
 // Best-effort pretty-print: if the preview is valid JSON (either the whole
