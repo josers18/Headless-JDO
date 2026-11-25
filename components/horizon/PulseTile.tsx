@@ -93,18 +93,12 @@ export function PulseTile({
 
   return (
     <div className="obs-metric" data-primary={index === 0 || undefined}>
-      <div className="relative">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0 text-[10px] uppercase tracking-[0.18em] text-text-muted">
-            <span>{kpi.label}</span>
-          </div>
-          <DirectionBadge direction={dir} />
-        </div>
-
-        <div className="obs-metric-value">
-          {kpi.value}
-        </div>
-
+      <details>
+        <summary aria-label={`Explore ${kpi.label}: ${kpi.value}`}>
+          <strong className="obs-metric-value">{kpi.value}</strong>
+          <span>{kpi.label}</span>
+        </summary>
+        <DirectionBadge direction={dir} />
         {kpi.delta !== "—" && (
           <div
             className={cn(
@@ -116,7 +110,6 @@ export function PulseTile({
           </div>
         )}
 
-        <details><summary>Explore metric</summary>
         {zeroWins && (
           <p className="mt-2 text-[11px] leading-snug text-text-muted">
             No wins in 30d — focus on what can still close this month.
@@ -208,8 +201,7 @@ export function PulseTile({
             )}
           </div>
         </div>
-        </details>
-      </div>
+      </details>
     </div>
   );
 }

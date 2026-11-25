@@ -9,7 +9,7 @@ import { BriefRichText } from "./BriefRichText";
 type Stages = {
   calls: {soql:string;durationMs:number;rows:number}[];
   stages: {StageName:string;total:number}[];
-  opportunity: {Name:string; AccountId:string|null; Account:{Name:string}|null; Amount:number; StageName:string; CloseDate:string} | null;
+  opportunity: {Name:string; AccountId:string|null; Account:{Name:string}|null; Amount:number; displayAmount?:string; StageName:string; CloseDate:string} | null;
 };
 const amount = new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:1});
 
@@ -44,8 +44,9 @@ export function PortfolioStages({onCalls}:{onCalls:(steps:Step[])=>void}) {
   const leaders = data.stages.slice(0,2);
   const remaining = total-leaders.reduce((sum,row)=>sum+row.total,0);
   const groups = remaining>0 ? [...leaders,{StageName:"Other stages",total:remaining}] : leaders;
+  const currencyMark = deal.displayAmount?.match(/^[^\d\s.,+-]+|[^\d\s.,+-]+$/u)?.[0];
   return <>
-    <p className="big">{amount.format(deal.Amount)}</p>
+    <p className="big" title={deal.displayAmount}>{currencyMark}{amount.format(deal.Amount)}</p>
     <h3><BriefRichText text={deal.Name} clientId={deal.AccountId ?? undefined} clientName={deal.Account?.Name}/></h3>
     {deal.Account && accountUrl && <a className="profile-link" href={accountUrl}>{deal.Account.Name}</a>}
     <p>{deal.StageName} · Due {deal.CloseDate}</p>

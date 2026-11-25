@@ -15,8 +15,10 @@ body .section-rail[hidden] { visibility:hidden;display:none }
 #brief .brief-story .actions button:not(.primary) {border:0;padding:5px;color:var(--brand-link,var(--violet));background:none}
 #portfolio .bookmetrics {display:flex;flex-wrap:wrap;gap:12px;align-items:start}
 #portfolio .bookmetrics>.obs-metric {flex:1 1 68px;min-width:0;padding:0;border:0}
-#portfolio .bookmetrics .obs-metric-value {font:520 21px/1.3 var(--ui);overflow-wrap:anywhere}
-#portfolio .bookmetrics .obs-metric summary {font:12px/1.4 var(--ui)}
+#portfolio .bookmetrics .obs-metric-value {display:block;font:24px/1.25 var(--display, Georgia, serif);overflow-wrap:anywhere}
+#portfolio .bookmetrics .obs-metric summary {display:grid;gap:4px;list-style:none;cursor:pointer;font:12px/1.4 var(--ui)}
+#portfolio .obs-metric summary:hover span {text-decoration:underline}
+#portfolio .obs-metric summary::-webkit-details-marker {display:none}
 #portfolio .bookmetrics details[open] {min-width:min(180px,100%)}
 #portfolio .segments i {min-width:1px}
 #queue section[aria-labelledby^=pq] {background:none;border:0;border-top:1px solid var(--rule);border-radius:0}
@@ -63,8 +65,6 @@ body [data-detail-layout=center] dialog,.obs-dialog {color:var(--ink)}
 .obs-shell nav.section-rail[aria-label="Section navigation"] {max-width:none}
 .obs-shell nav.section-rail button {max-width:none;white-space:nowrap}
 #brief .bg-hero-glow {display:none}
-#portfolio .bookmetrics .obs-metric>div>div:first-child {font-size:12px;text-transform:none;letter-spacing:normal}
-#portfolio .bookmetrics .obs-metric>div>div:first-child .uppercase {text-transform:none;letter-spacing:normal}
 #signals [data-study-signal] time {display:block;color:var(--muted);font-size:12px;margin-bottom:5px}
 .signal-mark {display:grid;place-items:center;flex-shrink:0;border-radius:6px;background:var(--active-bg);width:30px;height:30px;color:var(--amber)}
 .study-header button[aria-haspopup=menu]{border-radius:50%;background:var(--rule);width:35px;height:35px}

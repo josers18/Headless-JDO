@@ -1,7 +1,7 @@
 "use client";
 import {createPortal} from "react-dom";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dispatchHorizonFocusClient } from "@/lib/client/horizonEvents";
 import { dispatchAction } from "@/lib/client/actions/registry";
 import { ArrowDownRight, ArrowUpRight, Check, Loader2, Minus, X } from "lucide-react";
@@ -32,32 +32,26 @@ function RecordNameLink({
   label,
   base,
   className,
+  fields,
 }: {
   id: string;
   label: string;
   base: string | null;
   className?: string;
+  fields: Record<string,string | number | null | undefined>;
 }) {
-  const href =
-    base && inferSalesforceObjectFromId(id)
-      ? lightningRecordViewUrl(base, id)
-      : null;
-  if (!href) {
-    return <span className={cn("text-text", className)}>{label}</span>;
-  }
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={cn(
-        "text-[0.95em] text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent",
-        className
-      )}
-    >
-      {label}
-    </a>
-  );
+  const drawer=useRef<HTMLDialogElement>(null);
+  const type=inferSalesforceObjectFromId(id);
+  const href=base && type ? lightningRecordViewUrl(base,id) : null;
+  return <>
+    <button type="button" className={cn("profile-link",className)} onClick={()=>drawer.current?.showModal()}>{label}</button>
+    <dialog aria-label={(type ?? "Record")+" details"} ref={drawer} onKeyDown={e=>{if(e.key==="Escape")e.stopPropagation()}}>
+      <div className="drawerhead"><button onClick={()=>drawer.current?.close()}>‹ Back to profile</button><button aria-label="Close record" className="drawer-x" onClick={()=>drawer.current?.close()}>×</button></div>
+      <small>{type} details</small><h2>{label}</h2>
+      <dl className="facts">{Object.entries(fields).filter(([,v])=>v!=null && v!=="").map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
+      <div className="actions">{href && <a href={href} target="_blank" rel="noopener noreferrer">Open in Salesforce</a>}</div>
+    </dialog>
+  </>;
 }
 
 // ClientDetailSheet opens from the Priority Queue. It streams /api/client/[id]
@@ -542,7 +536,7 @@ export function ClientDetailSheet({
                   <li key={o.id} className="client-record">
                     <div>
                       <RecordNameLink
-                        id={o.id}
+                        id={o.id} fields={{Stage:o.stage,Amount:o.amount,"Close date":o.close_date}}
                         label={o.name}
                         base={base}
                         className="text-[14px]"
@@ -572,7 +566,7 @@ export function ClientDetailSheet({
                     className="flex items-start justify-between gap-3 text-[13px]"
                   >
                     <RecordNameLink
-                      id={t.id}
+                      id={t.id} fields={{Status:t.status,"Due date":t.due_date}}
                       label={t.subject}
                       base={base}
                       className="text-[13px]"
@@ -596,7 +590,7 @@ export function ClientDetailSheet({
                     className="flex items-start justify-between gap-3 text-[13px]"
                   >
                     <RecordNameLink
-                      id={c.id}
+                      id={c.id} fields={{Status:c.status,Priority:c.priority}}
                       label={c.subject}
                       base={base}
                       className="text-[13px]"

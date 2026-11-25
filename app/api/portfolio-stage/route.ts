@@ -21,7 +21,7 @@ export async function GET() {
     }
     const [stages, opportunities] = await Promise.all([
       query("SELECT StageName, SUM(Amount) total" + filter + " GROUP BY StageName ORDER BY SUM(Amount) DESC"),
-      query("SELECT Id, Name, AccountId, Account.Name, Amount, StageName, CloseDate" + filter + " ORDER BY Amount DESC LIMIT 1"),
+      query("SELECT Id, Name, AccountId, Account.Name, Amount, FORMAT(Amount) displayAmount, StageName, CloseDate" + filter + " ORDER BY Amount DESC LIMIT 1"),
     ]);
     return Response.json({stages,calls, opportunity:opportunities[0] ?? null},{headers:{"Cache-Control":"private, no-store"}});
   } catch (error) {

@@ -1,4 +1,5 @@
 "use client";
+import { ASK_THREADS_CHANGED } from "./askDataEvents";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
@@ -60,6 +61,12 @@ export function ThreadList({ onSelect }: { onSelect?: () => void } = {}) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    const refresh=()=>void load();
+    window.addEventListener(ASK_THREADS_CHANGED,refresh);
+    return ()=>window.removeEventListener(ASK_THREADS_CHANGED,refresh);
+  },[load]);
 
   const groups = useMemo(
     () => (state.kind === "ready" ? groupThreadsByRecency(state.threads) : []),

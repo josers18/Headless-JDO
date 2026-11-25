@@ -1,4 +1,5 @@
 "use client";
+import { ASK_THREADS_CHANGED } from "./askDataEvents";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -46,6 +47,24 @@ export function Conversation({
   const router = useRouter();
   const [loaded, setLoaded] = useState<LoadedState>({ kind: "loading" });
   const [title, setTitle] = useState(initialTitle);
+  const manager = useRef<HTMLDialogElement>(null);
+  const [newName,setNewName] = useState("");
+  const [manageError,setManageError] = useState("");
+  const [saving,setSaving] = useState(false);
+  async function changeThread(remove=false) {
+    if(saving || (remove && !window.confirm("Delete this thread and its messages?"))) return;
+    setSaving(true);
+    try {
+      const response=await fetch("/api/ask-threads/"+encodeURIComponent(threadId),remove ? {method:"DELETE"} : {
+        method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:newName.trim()})
+      });
+      if (!response.ok) throw Error("Thread change failed ("+response.status+").");
+      window.dispatchEvent(new Event(ASK_THREADS_CHANGED));
+      manager.current?.close();
+      if(remove) router.push("/ask"); else setTitle(newName.trim());
+    } catch(e) {setManageError(e instanceof Error ? e.message : "Could not update thread.");}
+    finally {setSaving(false)}
+  }
   const barRef = useRef<AskDataBarRef | null>(null);
   const stream = useAskDataStream();
   const followUpsBus = useFollowUpsBus();
@@ -163,15 +182,12 @@ export function Conversation({
 
   return (
     <>
-      <section className="mt-8 animate-fade-rise">
-        <div className="text-[11px] font-medium uppercase tracking-[0.2em] text-text-muted">
-          Thread
-        </div>
-        <h1 className="mt-2 font-display text-2xl tracking-tight text-text md:text-3xl">
-          {title}
-        </h1>
-      </section>
-
+      <div className="head"><h2>{title}</h2><button onClick={()=>{setNewName(title);setManageError("");manager.current?.showModal()}}>Manage thread</button></div>
+      <dialog ref={manager} aria-label="Manage thread"><div className="drawerhead"><small>Saved thread</small><button className="drawer-x" aria-label="Close" onClick={()=>manager.current?.close()}>×</button></div>
+        <h2>Manage thread</h2><label className="field">Thread name<input value={newName} maxLength={120} onChange={e=>setNewName(e.target.value)}/></label>
+        <div className="actions"><button className="primary" disabled={saving || !newName.trim()} onClick={()=>void changeThread()}>Save name</button><button disabled={saving} onClick={()=>void changeThread(true)}>Delete thread</button></div>
+        {manageError && <p role="alert">{manageError}</p>}
+      </dialog>
       <section className="mt-8 flex flex-col gap-6">
         {loaded.kind === "loading" && (
           <div className="text-[13px] text-text-muted">Loading…</div>
