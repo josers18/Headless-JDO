@@ -7,6 +7,9 @@ export async function GET(req: NextRequest) {
   const mode = req.nextUrl.searchParams.get("runtime") === "coworker" ? "coworker" : "models";
   if (!process.env.SF_AGENT_CLIENT_ID || !process.env.SF_AGENT_CLIENT_SECRET || !process.env.REDIS_URL)
     return new Response("Salesforce agent sign-in needs the Agent API client configuration and Redis.", { status: 503 });
+  if (process.env.SF_AGENT_GRANT_TYPE === "client_credentials") {
+    return NextResponse.redirect(new URL("/api/connect", process.env.SF_REDIRECT_URI));
+  }
   const ctx = await agentContext();
   if (!ctx) return new Response("Sign in to Horizon first.", { status: 401 });
   const state = randomUUID();

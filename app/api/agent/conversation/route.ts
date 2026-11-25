@@ -1,3 +1,4 @@
+import { runtimeGrant, RuntimeAccessError } from "@/lib/salesforce/runtimeGrant";
 import { bankerBriefContext } from "@/lib/salesforce/bankerBriefContext";
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
@@ -12,6 +13,13 @@ async function connection() {
   if (!process.env.REDIS_URL) return null;
   const ctx = await agentContext();
   if (!ctx) return null;
+  if (process.env.SF_AGENT_GRANT_TYPE === "client_credentials") {
+    try {
+      return { ...ctx, ...await runtimeGrant(ctx.banker) };
+    } catch (e) {
+      return e instanceof RuntimeAccessError ? error(e.message, e.status) : error("Salesforce connection unavailable.", 502);
+    }
+  }
   const value = await ctx.redis.get(ctx.prefix + ":token");
   if (!value) return null;
   const { bearer, instance } = JSON.parse(value) as { bearer: string; instance: string };
@@ -20,6 +28,7 @@ async function connection() {
 
 export async function GET(req: NextRequest) {
   const ctx = await connection();
+  if (ctx instanceof Response) return ctx;
   if (!ctx) return error("Connect Salesforce to open this workspace.", 401);
   const thread = req.nextUrl.searchParams.get("thread");
   if (thread) {
@@ -36,6 +45,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const ctx = await connection();
+  if (ctx instanceof Response) return ctx;
   if (!ctx) return error("Connect Salesforce to start a conversation.", 401);
   const data = await req.json().catch(() => null);
   if (!data || !["models", "coworker"].includes(data.mode)) return error("Unknown runtime.", 400);

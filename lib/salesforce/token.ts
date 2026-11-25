@@ -1,3 +1,4 @@
+import { signRuntimeIdentity } from "./runtimeGrant";
 import { cookies } from "next/headers";
 import { refreshAccessToken, type SfTokenResponse } from "./oauth";
 import { optionalEnv } from "@/lib/utils";
@@ -12,6 +13,7 @@ export interface StoredToken {
   instance_url: string;
   issued_at: number;
   user_id?: string;
+  runtimeProof?: string;
   /**
    * Cached once at OAuth write / refresh via GET on the token response's
    * `id` URL (Salesforce identity). Not refetched on every page render.
@@ -80,6 +82,7 @@ export async function persistTokenFromOAuthResponse(
       previous?.banker_display_name?.trim(),
     banker_email: identity.email?.trim() || previous?.banker_email?.trim(),
   };
+  payload.runtimeProof = signRuntimeIdentity(payload);
   jar.set(COOKIE_NAME, JSON.stringify(payload), {
     httpOnly: true,
     sameSite: "lax",
