@@ -14,7 +14,8 @@ import { useAgentStream } from "@/lib/client/useAgentStream";
 import { useSpokenNarration } from "@/lib/client/useSpokenNarration";
 import { tryParseJson } from "@/lib/client/jsonStream";
 import { briefItemKey, readRightNowSnooze, writeRightNowSnooze } from "@/lib/client/rightNowSnooze";
-import { resolveRightNowCta } from "@/lib/client/rightNowCta";
+import { dispatchAction } from "@/lib/client/actions/registry";
+import { BriefContacts } from "./BriefContacts";
 import { rightNowGhostAskContext } from "@/lib/prompts/right-now-ghost";
 import type {
 BriefItem,
@@ -250,7 +251,7 @@ export function MorningBrief() {
 
   const greeting = plainText(brief?.greeting);
   const { lead, rest } = splitGreeting(greeting);
-  const cta = heroItem ? resolveRightNowCta(heroItem) : null;
+  const [contactsId,setContactsId] = useState<string|null>(null);
 
   const extraBrief = brief && <details className="obs-context"><summary>More from the brief</summary>
       {isComplete && heroItem && (
@@ -356,7 +357,7 @@ export function MorningBrief() {
         )}
       </div>
 
-      {heroItem && cta && (
+      {heroItem && (
         <section
           className="brief-story"
           aria-labelledby="right-now-heading"
@@ -380,70 +381,11 @@ export function MorningBrief() {
             />
           </p>
           <div className="actions">
-            <button
-              type="button"
-              onClick={() => {
-                if (heroItem.client_id) {
-                  const name =
-                    heroItem.client_name?.trim() ||
-                    extractNameHint(heroItem.headline);
-                  dispatchHorizonFocusClient({
-                    name: name ?? "Client",
-                    clientId: heroItem.client_id,
-                  });
-                  setSheet({
-                    clientId: heroItem.client_id,
-                    name,
-                  });
-                  return;
-                }
-                document
-                  .querySelector<HTMLInputElement>(
-                    'input[aria-label="Ask Horizon"]'
-                  )
-                  ?.focus();
-              }}
-              className="primary"
-              aria-label={`${cta.label} — primary action for this Right Now item`}
-            >
-
-              {cta.label}
-            </button>
-            <button
-              type="button"
-              disabled={!heroItem.client_id}
-              onClick={() => {
-                if (!heroItem.client_id) return;
-                const name =
-                  heroItem.client_name?.trim() ||
-                  extractNameHint(heroItem.headline);
-                dispatchHorizonFocusClient({
-                  name: name ?? "Client",
-                  clientId: heroItem.client_id,
-                });
-                setSheet({
-                  clientId: heroItem.client_id,
-                  name,
-                });
-              }}
-              className={cn(
-                "inline-flex items-center gap-2 rounded-xl border border-border-soft px-4 py-2.5 text-[13px] text-text transition",
-                heroItem.client_id
-                  ? "hover:border-accent/40 hover:bg-surface/80"
-                  : "cursor-not-allowed opacity-40"
-              )}
-            >
-              View context
-
-            </button>
-            <button
-              type="button"
-              onClick={onSnooze}
-              className="inline-flex items-center gap-2 rounded-xl border border-border-soft px-4 py-2.5 text-[13px] text-text-muted transition hover:border-border hover:text-text"
-            >
-              Snooze 1 hr
-            </button>
+            <button type="button" className="primary" onClick={()=>void dispatchAction({kind:"draft_call",label:"Prepare a Call",clientId:heroItem.client_id,clientName:heroItem.client_name,reason:heroItem.why || heroItem.headline})}><StudyGlyph kind="call"/>Prepare a Call</button>
+            <button type="button" disabled={!heroItem.client_id} aria-expanded={!!contactsId && contactsId===heroItem.client_id} onClick={()=>setContactsId(id=>id===heroItem.client_id?null:heroItem.client_id ?? null)}>View Contacts</button>
+            <button type="button" onClick={onSnooze}>Snooze 1 Hour</button>
           </div>
+          {contactsId && contactsId===heroItem.client_id && <BriefContacts id={contactsId} onOpen={(clientId,name)=>setSheet({clientId,name})}/>}
 
           {(heroItem.suggested_action || heroItem.conversation_opener) && (
             <div className="brief-prep"><h3>{heroItem.conversation_opener ? "Conversation opener" : "Suggested next step"}</h3><blockquote>

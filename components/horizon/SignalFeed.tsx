@@ -1,5 +1,6 @@
 "use client";
 
+import { ReasoningTrail, type Step } from "./ReasoningTrail";
 import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -46,6 +47,7 @@ const SIGNAL_SUMMARY_MAX_CHARS = 140;
 // existing list by id so cards don't flicker; new ones fade in via the
 // `animate-fade-rise` utility.
 export function SignalFeed() {
+  const [steps,setSteps] = useState<Step[]>([]);
   const [signals, setSignals] = useState<Signal[]>([]);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [loading, setLoading] = useState(false);
@@ -69,6 +71,7 @@ export function SignalFeed() {
     try {
       const res = await fetch("/api/signals", { signal: ctrl.signal });
       const json = (await res.json().catch(() => null)) as {
+        calls?: {server:string;tool:string;soql:string;status:"ok"|"error";rows:number;durationMs:number}[];
         result?: string;
         error?: string;
         inference_backend?: string;
@@ -87,17 +90,20 @@ export function SignalFeed() {
       } else {
         setInferenceMeta(null);
       }
+      const calls = json?.calls ?? [];
+      setSteps(calls.map(c=>({server:c.server,tool:c.tool,input:{soql:c.soql},status:c.status,preview:c.rows+" rows · "+c.durationMs+" ms"})));
+      if (calls.some(c=>c.status==="error")) setError("Some CRM activity could not be loaded.");
       const parsed = tryParseJson<{ signals?: Signal[] }>(json?.result ?? "");
       const incoming = Array.isArray(parsed?.signals)
         ? parsed!.signals!.map(sanitizeSignal).filter((x): x is Signal => x != null)
         : [];
-      setSignals((prev) => mergeSignals(prev, incoming));
+      setSignals(incoming);
       setLastUpdated(new Date());
     } catch (e) {
       if (ctrl.signal.aborted) return;
       setError(e instanceof Error ? e.message : String(e));
     } finally {
-      setLoading(false);
+      if (!ctrl.signal.aborted) setLoading(false);
     }
   }, []);
 
@@ -144,7 +150,7 @@ export function SignalFeed() {
 
       {signals.length === 0 && !loading && !error && (
         <p className="mt-6 text-[14px] text-text-muted">
-          No signals in the last 24 hours. We&apos;ll keep watching.
+          No activity found for this book.
         </p>
       )}
 
@@ -197,6 +203,7 @@ export function SignalFeed() {
         </>
       )}
 
+      {steps.length>0 && <ReasoningTrail steps={steps}/>}
       {sheet && (
         <ClientDetailSheet
           clientId={sheet.clientId}
@@ -554,5 +561,6 @@ function relativeTime(d: Date): string {
 function formatTimestamp(ts: string): string {
   const d = new Date(ts);
   if (Number.isNaN(d.getTime())) return ts;
+  if(d.toDateString()!==new Date().toDateString()) return d.toLocaleDateString([], {month:"short",day:"numeric",year:d.getFullYear()===new Date().getFullYear()?undefined:"numeric"});
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }

@@ -10,6 +10,16 @@ class HorizonVisuals extends HTMLElement {
       this.el('.identity').textContent='The live visual catalog is available in the served preview.';
       const a=document.createElement('a');a.href='http://127.0.0.1:4391/';a.textContent='Open served Horizon preview';this.el('.list').append(a);this.el('.line').hidden=true;return;
     }
+    const kind=this.getAttribute('asset-kind');
+    if(kind){
+      const names={assets:'Tableau visualizations',dashboards:'CRM Analytics dashboards',datasets:'CRM Analytics datasets',models:'Tableau Analytics Agent'};
+      if(kind==='dashboards')this.el('.source').add(new Option(names[kind],kind));
+      this.el('.source').value=kind;
+      this.el('summary').textContent=names[kind];
+      this.el('.identity').hidden=true;this.el('.source').parentElement.hidden=true;
+      this.el('.load').textContent='Refresh catalog';
+      this.el('details').addEventListener('toggle',()=>{if(this.el('details').open&&!this.loaded){this.loaded=true;this.catalog()}});
+    }
     this.el('.load').onclick=()=>this.catalog();this.el('.source').onchange=()=>this.catalog();
   }
   el(selector){return this.shadowRoot.querySelector(selector)}
@@ -49,12 +59,16 @@ class HorizonVisuals extends HTMLElement {
       this.el('[role=status]').textContent=j.server+' / '+j.tool;return j;
     }catch(e){if(!signal.aborted)this.el('[role=status]').textContent=e.message;return null}
   }
-  data(j){const text=j.result.content?.find(c=>c.type==='text')?.text;try{return JSON.parse(text)}catch{return j.result.structuredContent||{answer:text}}}
+  data(j){const text=j.result.content?.find(c=>c.type==='text')?.text;try{if(!text)return j.result.structuredContent||{};return JSON.parse(text)}catch{return j.result.structuredContent||{answer:text}}}
   async catalog(){
     const source=this.el('.source').value,box=this.el('.list');box.replaceChildren();
     const j=await this.request(source);if(!j)return;
-    const data=this.data(j),rows=data.visualizations||data.items||data.datasets||[];
+    const data=this.data(j),rows=data.visualizations||data.items||data.dashboards||data.datasets||[];
     if(!rows.length){box.textContent='No accessible assets returned.';return}
+    if(source==='dashboards'){
+      for(const r of rows){const p=document.createElement('p'),a=document.createElement('a');a.textContent=r.label||r.name;a.href='/api/analytics-dashboard?id='+encodeURIComponent(r.id);a.target='_blank';a.rel='noopener';p.append(a);box.append(p)}
+      return;
+    }
     if(source==='datasets'){this.table(box,['Dataset','Type'],rows.map(r=>[r.label||r.name,r.datasetType]));return}
     const line=document.createElement('div');line.className='line';
     const select=document.createElement('select');select.setAttribute('aria-label','Research asset');

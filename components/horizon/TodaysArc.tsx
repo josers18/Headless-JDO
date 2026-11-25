@@ -1,4 +1,5 @@
 "use client";
+import { dispatchAction } from "@/lib/client/actions/registry";
 import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -319,9 +320,14 @@ export function TodaysArc() {
         </div>
       )}
 
+      {arc && displayNodes.map(n=>{
+        const clientId=arcRowClientId(n);
+        const event={event:["calendar","Meeting"],deadline:["alert","Deadline"],recommended:["clock","Focus"],blocked:["task","Reserved"]} as const;
+        const [glyph,label]=event[n.type];
+        return <div key={n.id} className="row arc-entry"><StudyGlyph kind={glyph}/><div><small>{new Date(n.start).toLocaleTimeString([], {hour:"numeric",minute:"2-digit",timeZone:tz})} · {label}</small><p><BriefRichText text={n.title} clientId={clientId} probeCoListedNames/></p>{selectedId===n.id && <p>{n.context || n.title}</p>}</div><div className="arc-actions">{clientId && <button onClick={()=>void dispatchAction({kind:"prep",label:"Prep",clientId,meetingHint:n.title})}>Prep</button>}<button onClick={()=>activateNode(n)}>{clientId?"Profile":"Details"}</button></div></div>;
+      })}
       {arc && nowMs && endMs && !isWrappingUp && (
         <div>
-          {displayNodes.map(n => <div key={n.id} className="row"><StudyGlyph kind={n.type==="event"?"calendar":"clock"}/><div><small>{new Date(n.start).toLocaleTimeString([], {hour:"numeric",minute:"2-digit",timeZone:tz})}</small><p><BriefRichText text={n.title} clientId={arcRowClientId(n)} probeCoListedNames/></p></div><button onClick={() => activateNode(n)}>Open</button></div>)}
           <details><summary>Full schedule and timeline</summary>
         <div className="mt-6 animate-fade-rise rounded-xl border border-border-soft bg-surface px-5 py-5">
           <div className="overflow-x-auto overscroll-x-contain pb-2 [-webkit-overflow-scrolling:touch] snap-x snap-mandatory md:snap-none md:overflow-visible">
@@ -470,63 +476,7 @@ export function TodaysArc() {
                   : `${displayNodes.length} items still open before the day closes.`}
             </p>
 
-            {displayNodes.length > 0 && (
-              <ul className="mt-4 space-y-1.5">
-                {displayNodes.map((n) => {
-                  const scid = arcRowClientId(n);
-                  return (
-                    <li key={n.id}>
-                      <button
-                        type="button"
-                        onClick={() => activateNode(n)}
-                        className="flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left transition hover:bg-surface2/60"
-                      >
-                        <span className="w-[68px] shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-text-muted/90">
-                          {new Date(
-                            Number.isFinite(Date.parse(n.start))
-                              ? Date.parse(n.start)
-                              : Date.now()
-                          ).toLocaleTimeString([], {
-                            hour: "numeric",
-                            minute: "2-digit",
-                          })}
-                        </span>
-                        <span className="truncate text-[13px] text-text">
-                          <BriefRichText
-                            text={n.title}
-                            clientId={scid}
-                            probeCoListedNames
-                          />
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
           </div>
-
-          {arc.recommended_windows && arc.recommended_windows.length > 0 && (
-            <ul className="mt-4 space-y-2">
-              {arc.recommended_windows.map((w, i) => (
-                <li
-                  key={`${w.start}-${i}`}
-                  className="rounded-md border border-border-soft bg-surface2 px-3 py-2 text-[12px] text-text-muted"
-                >
-                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-accent/90">
-                    Suggested focus
-                  </span>
-                  <p className="mt-1 text-text/90">
-                    <BriefRichText
-                      text={sanitizeProseLite(w.suggestion)}
-                      clientId={extractFirstSalesforceId(w.suggestion)}
-                      probeCoListedNames
-                    />
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
         </div>
       )}
 

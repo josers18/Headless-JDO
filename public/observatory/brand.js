@@ -204,7 +204,7 @@ async function fetchWebsiteColors(host){
   return [];
 }
 function brandIdentity(current){
-  return prefs.labels?.[current.id]||{name:current.brandName||'Cumulus Bank',show:true};
+  return prefs.labels?.[current.id]||{name:current.brandName||'Cumulus Bank',show:!current.site};
 }
 function applyPalette(preview){
   const activeClient=document.querySelector('[data-horizon-overlay="client-detail"]')?.dataset.customer;
@@ -243,9 +243,19 @@ function applyPalette(preview){
   const identity=brandIdentity(current);
   const bank=document.querySelector('.bank');if(!bank)return;bank.replaceChildren();bank.setAttribute('aria-label',identity.name);
   const mark=document.createElement('span');mark.className='customer-mark';bank.append(mark);
-  if(current.logo){const img=new Image(42,42);img.src=current.logo;img.alt=identity.show?'':identity.name;mark.append(img)}
-  else mark.textContent=identity.name.split(/\s+/).filter(Boolean).slice(0,2).map(s=>s[0]).join('').toUpperCase();
-  if(identity.show){const label=document.createElement('span');label.className='customer-label';label.textContent=identity.name;bank.append(label)}
+  const label=document.createElement('span');label.className='customer-label';label.textContent=identity.name;bank.append(label);
+  const host=current.site || (current.id.startsWith('customer-') ? current.id.slice(9).replace(/-(light|dark)$/,'') : '');
+  if(host && location.protocol!=='file:'){
+    const img=new Image();img.alt=identity.name;
+    mark.classList.add('website-logo');label.hidden=!identity.show;
+    img.onload=()=>{mark.hidden=false};
+    img.onerror=()=>{mark.hidden=true;label.hidden=false};
+    img.src='/api/brand/logo?site='+encodeURIComponent(host);mark.append(img);
+  }else{
+    if(current.logo){const img=new Image(42,42);img.src=current.logo;img.alt=identity.name;mark.append(img)}
+    else mark.textContent=identity.name.split(/\s+/).filter(Boolean).slice(0,2).map(s=>s[0]).join('').toUpperCase();
+    label.hidden=!identity.show;
+  }
   document.dispatchEvent(new Event('horizon-theme-change'));
   let icon=document.querySelector('link[rel="icon"]');if(!icon){icon=document.createElement('link');icon.rel='icon';document.head.append(icon)}
   if(current.logo){icon.href=current.logo}else icon.removeAttribute('href');
@@ -334,7 +344,10 @@ async function extractBrand(){
   if(!editor.isConnected)return;
   submit.disabled=false;extraction={logo,colors,iconColors,websiteColors,site:site.hostname,accent,mode:'dark',roles:{}};
   status.textContent=websiteColors.length?websiteColors.length+' distinct website colors found.': 'No website colors available. Use the brand colors and Horizon defaults below.';
-  editor.innerHTML=(logo?'<img width="40" height="40" alt="Extracted favicon" src="'+logo+'">':'')+'<label class="field">Customer name<input id="brand-name" value="'+esc(site.hostname)+'"></label><label class="field">Base appearance<select id="brand-mode"><option>Dark</option><option>Light</option></select></label><label class="field">Accent<input type="color" id="brand-accent" value="'+accent+'"></label>'+'<div class="color-choices">'+colorChoices(colors,accent,'data-color')+'</div>'+roleEditor(extraction,'draft')+'<label class="field">Apply when this profile opens<select id="brand-customer"><option value="">Use workspace palette</option>'+Object.entries(profiles).map(([id,c])=>'<option value="'+esc(id)+'">'+esc(c.name)+'</option>').join('')+'</select></label><div class="actions">'+button('Save customer theme','savebrand','','primary')+'</div>';
+  editor.innerHTML=(location.protocol!=='file:'?'<img class="brand-logo-preview" alt="Website logo" src="/api/brand/logo?site='+encodeURIComponent(site.hostname)+'">':logo?'<img width="40" height="40" alt="Extracted favicon" src="'+logo+'">':'')+'<label class="field">Customer name<input id="brand-name" value="'+esc(site.hostname)+'"></label><label class="field">Base appearance<select id="brand-mode"><option>Dark</option><option>Light</option></select></label><label class="field">Accent<input type="color" id="brand-accent" value="'+accent+'"></label>'+'<div class="color-choices">'+colorChoices(colors,accent,'data-color')+'</div>'+roleEditor(extraction,'draft')+'<label class="field">Apply when this profile opens<select id="brand-customer"><option value="">Use workspace palette</option>'+Object.entries(profiles).map(([id,c])=>'<option value="'+esc(id)+'">'+esc(c.name)+'</option>').join('')+'</select></label><div class="actions">'+button('Save customer theme','savebrand','','primary')+'</div>';
+  const preview=editor.querySelector('.brand-logo-preview');
+  if(preview)preview.onerror=()=>{preview.replaceWith(document.createTextNode('Display name will be used for this website.'))};
+
 }
 document.addEventListener('pointerover',e=>{
   const tile=e.target.closest('[data-theme-id]');

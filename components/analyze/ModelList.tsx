@@ -61,7 +61,7 @@ export function ModelList({ onSelect }: { onSelect?: () => void } = {}) {
   }, [state, query]);
 
   return (
-    <div><h3><StudyGlyph kind="database"/>Semantic models</h3>
+    <details className="asset-group" open><summary><StudyGlyph kind="database"/>Semantic models</summary>
       <input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search semantic models" aria-label="Search semantic models"/>
       {state.kind === "loading" && (
         <div className="px-4 text-[12px] text-text-muted">Loading models…</div>
@@ -115,7 +115,7 @@ export function ModelList({ onSelect }: { onSelect?: () => void } = {}) {
                     title={m.description || m.label}
                     aria-current={active ? "page" : undefined}
                   >
-                    <StudyGlyph kind={/deposit|balance|account/i.test(m.label)?"deposit":/service|case/i.test(m.label)?"case":"pipeline"}/>{m.label}
+                    <StudyGlyph kind="database"/>{m.label}
                   </a>
                 </li>
               );
@@ -123,6 +123,6 @@ export function ModelList({ onSelect }: { onSelect?: () => void } = {}) {
           </ul>
         </>
       )}
-    </div>
+    </details>
   );
 }

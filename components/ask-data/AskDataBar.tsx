@@ -2,6 +2,7 @@
 
 import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ArrowUp, Mic } from "lucide-react";
 import { useSpeechInput } from "@/lib/client/useSpeechInput";
 import { cn } from "@/lib/utils";
@@ -68,12 +69,21 @@ export function AskDataBar(props: AskDataBarProps) {
     position = "column",
   } = props;
 
+  const [host,setHost]=useState<HTMLElement|null>(null);
+  useEffect(()=>{
+    function locate(){setHost(document.getElementById("ask-data-composer-slot"));}
+    locate();
+    const observer=new MutationObserver(locate);
+    observer.observe(document.body,{childList:true,subtree:true});
+    return ()=>observer.disconnect();
+  },[]);
   const [value, setValue] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const speech = useSpeechInput();
 
   const doFocus = useCallback(() => {
-    inputRef.current?.focus();
+    window.dispatchEvent(new Event("horizon:open-data-ask"));
+    requestAnimationFrame(()=>inputRef.current?.focus());
   }, []);
 
   useImperativeHandle(
@@ -133,18 +143,9 @@ export function AskDataBar(props: AskDataBarProps) {
     console.info("[ask-data] T1-1: submit no-op pending T1-3 wiring:", q);
   }
 
-  // When mounted inside the AskWorkspace grid (`position = "column"`), the
-  // pill uses `sticky bottom-0` so it pins to the bottom of the main
-  // column only, leaving the sidebar and right rail undisturbed (Q-T1-2-b
-  // = B). `position = "viewport"` falls back to the Today AskBar
-  // treatment: a `fixed inset-x-0` floating pill.
-  const outerClass =
-    position === "viewport"
-      ? "pointer-events-none fixed inset-x-0 z-40 flex justify-center px-4 bottom-[max(1.5rem,env(safe-area-inset-bottom,0px))]"
-      : "pointer-events-none sticky z-30 mt-auto flex justify-center px-4 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] bottom-[max(1.25rem,env(safe-area-inset-bottom,0px))]";
-
-  return (
-    <div className={outerClass}>
+  if (!host) return null;
+  return createPortal(
+    <div>
       <div className="pointer-events-auto flex w-full max-w-[760px] flex-col gap-3">
         {speech.error && (
           <div className="mx-auto max-w-prose rounded-md border border-danger/30 bg-danger/10 px-3 py-1.5 text-[11px] text-danger/90">
@@ -212,7 +213,7 @@ export function AskDataBar(props: AskDataBarProps) {
           </button>
         </form>
       </div>
-    </div>
+    </div>,host
   );
 }
 

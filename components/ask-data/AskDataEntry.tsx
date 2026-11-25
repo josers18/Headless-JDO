@@ -15,6 +15,7 @@ import { StarterPrompts } from "./StarterPrompts";
 export function AskDataEntry() {
   const router = useRouter();
   const barRef = useRef<AskDataBarRef | null>(null);
+  const [error,setError]=useState("");
   const [busy, setBusy] = useState(false);
 
   function handlePickPrompt(prompt: string) {
@@ -23,14 +24,14 @@ export function AskDataEntry() {
 
   async function handleSubmit(question: string) {
     if (busy) return;
-    setBusy(true);
+    setBusy(true);setError("");
     try {
       const res = await fetch("/api/ask-threads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title: "New conversation" }),
       });
-      if (!res.ok) return;
+      if (!res.ok) throw Error("Thread creation failed");
       const data = (await res.json()) as { thread: { id: string } };
       // Hand the initial question off to the Conversation component. The
       // pending-question key is thread-scoped so leaving this tab mid-flow
@@ -44,7 +45,7 @@ export function AskDataEntry() {
         /* storage disabled — Conversation just won't auto-fire */
       }
       router.push(`/ask/${data.thread.id}`);
-    } finally {
+    } catch {setError("The conversation could not be created. Your question is ready to retry.");} finally {
       setBusy(false);
     }
   }
@@ -52,6 +53,7 @@ export function AskDataEntry() {
   return (
     <>
       <section><h2>New conversation</h2>
+        {error && <p role="alert">{error}</p>}
         <StarterPrompts onPick={handlePickPrompt}/>
       </section>
       <AskDataBar

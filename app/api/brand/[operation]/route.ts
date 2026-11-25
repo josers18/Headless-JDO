@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { ensureFreshToken } from "@/lib/salesforce/token";
-import { websitePalette } from "@/lib/branding/website-palette.mjs";
+import { websitePalette, websiteLogo } from "@/lib/branding/website-palette.mjs";
 
 export async function GET(
   req: NextRequest,
@@ -16,6 +16,10 @@ export async function GET(
       return Response.json(await websitePalette(site), {
         headers: { "Cache-Control": "private, max-age=300" },
       });
+    if(operation==="logo"){
+      const logo=await websiteLogo(site);
+      return logo ? new Response(new Uint8Array(logo),{headers:{"Content-Type":"image/png","Cache-Control":"private, max-age=86400","X-Content-Type-Options":"nosniff"}}) : new Response(null,{status:404,headers:{"Cache-Control":"private, max-age=300"}});
+    }
     if (operation !== "favicon") return new Response(null, { status: 404 });
     const url = new URL("https://t0.gstatic.com/faviconV2");
     url.search = new URLSearchParams({

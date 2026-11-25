@@ -1,6 +1,8 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { ensureFreshToken } from '@/lib/salesforce/token';
+import { runtimeGrant, RuntimeAccessError } from "@/lib/salesforce/runtimeGrant";
+import { observeBackend } from "@/lib/serverActivity";
 import { researchOperation } from '@/lib/mcp/visualResearch';
 
 export const dynamic='force-dynamic';
@@ -10,6 +12,15 @@ export async function POST(req: Request) {
   let operation;
   try {
     const body=await req.json();
+    if(body.op==="dashboards"){
+      try {
+        const {instance,bearer}=await runtimeGrant(token);
+        const endpoint="/services/data/v68.0/wave/dashboards";
+        const response=await observeBackend("CRM Analytics","List dashboards",{endpoint},()=>fetch(new URL(endpoint,instance),{headers:{Authorization:"Bearer "+bearer},cache:"no-store",signal:AbortSignal.timeout(15000)}));
+        if(!response.ok) return Response.json({error:"Dashboard catalog unavailable."},{status:response.status});
+        return Response.json({server:"CRM Analytics",tool:"List dashboards",result:{structuredContent:await response.json()}});
+      } catch(e){return Response.json({error:"Dashboard catalog unavailable for this session."},{status:e instanceof RuntimeAccessError?e.status:502});}
+    }
     operation=researchOperation(String(body.op),String(body.id??''),String(body.question??''),body.query);
   } catch {return Response.json({error:'Invalid research request.'},{status:400});}
   const client=new Client({name:'Horizon',version:'1'},{capabilities:{extensions:{'io.modelcontextprotocol/ui':{mimeTypes:['text/html;profile=mcp-app']}}}});

@@ -1,6 +1,5 @@
 import { ModelList } from "./ModelList";
-import { AnalyzeMobileSidebar } from "./AnalyzeMobileSidebar";
-import { TokenSpendPanel } from "@/components/horizon/TokenSpendPanel";
+import { VisualResearch } from "@/components/ask-data/VisualResearch";
 
 /**
  * 2-column shell for /analyze and /analyze/[modelId].
@@ -16,8 +15,8 @@ import { TokenSpendPanel } from "@/components/horizon/TokenSpendPanel";
 export function AnalyzeWorkspace({ children }: { children: React.ReactNode }) {
   return (
     <div className="research">
-      <aside><ModelList/><TokenSpendPanel/></aside>
-      <section className="research-work">{children}</section>
+      <aside><ModelList/></aside>
+      <section className="research-work">{children}<VisualResearch grouped/></section>
     </div>
   );
 }

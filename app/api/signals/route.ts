@@ -1,65 +1,21 @@
-import { NextRequest, NextResponse } from "next/server";
-import { ensureFreshToken } from "@/lib/salesforce/token";
-import { runAgentWithMcp } from "@/lib/llm/provider";
-import { SYSTEM_PROMPT } from "@/lib/prompts/system";
-import { signalsPrompt } from "@/lib/prompts/signals";
-import { log, correlationId } from "@/lib/log";
-import { optionalEnv } from "@/lib/utils";
-import { modelIdFor } from "@/lib/llm/inferenceClients";
+import { bookQueries } from "@/lib/salesforce/bookQueries";
+import { RuntimeAccessError } from "@/lib/salesforce/runtimeGrant";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
-// GET /api/signals — compact JSON of recent CRM-backed signals. The client
-// polls every ~45s ("live" = recently observed). CRM-only plan + iteration
-// cap keeps the agent under Heroku's ~30s HTTP window to avoid 503s.
-export async function GET(_req: NextRequest) {
-  const cid = correlationId();
-  const token = await ensureFreshToken();
-  if (!token)
-    return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
-
-  log.info("signals.start", { cid });
-
+export async function GET() {
   try {
-    const res = await runAgentWithMcp({
-      system: SYSTEM_PROMPT,
-      messages: [
-        {
-          role: "user",
-          content: signalsPrompt({
-            bankerUserId:
-              token.user_id ?? optionalEnv("DEMO_BANKER_USER_ID", "unknown"),
-            windowHours: 24,
-          }),
-        },
-      ],
-      salesforceToken: token.access_token,
-      /** CRM-only prompt + tight caps — stay under Heroku's ~30s router limit. */
-      maxIterations: 5,
-      maxTokens: 2048,
-      /** Primary is always Claude; Kimi (Onyx) is only used if primary fails. */
-      routeHint: "signals",
-    });
-    log.info("signals.ok", {
-      cid,
-      iters: res.iterations,
-      tools: res.toolCalls.length,
-    });
-    return NextResponse.json(
-      {
-        result: res.text,
-        toolCalls: res.toolCalls.length,
-        inference_backend: res.inferenceBackend,
-        model: res.usage.model,
-      },
-      { headers: { "Cache-Control": "no-store" } }
-    );
-  } catch (e) {
-    log.error("signals.failed", { cid, err: String(e) });
-    return NextResponse.json(
-      { error: "signals failed", detail: String(e) },
-      { status: 500 }
-    );
+    const results = await bookQueries(user => [
+      "SELECT Id,Name,StageName,AccountId,Account.Name,LastModifiedDate FROM Opportunity WHERE Account.OwnerId='"+user+"' ORDER BY LastModifiedDate DESC LIMIT 8",
+      "SELECT Id,Subject,Status,Priority,AccountId,Account.Name,LastModifiedDate FROM Case WHERE Account.OwnerId='"+user+"' ORDER BY LastModifiedDate DESC LIMIT 8",
+      "SELECT Id,Subject,Status,Priority,WhatId,What.Name,LastModifiedDate FROM Task WHERE OwnerId='"+user+"' ORDER BY LastModifiedDate DESC LIMIT 8"
+    ]);
+    const signals = results.flatMap(({records},i) => records.map(r => ({
+      id:r.Id, client_id:r.AccountId ?? (r.WhatId?.startsWith("001") ? r.WhatId : undefined),
+      client_name:r.Account?.Name ?? (r.WhatId?.startsWith("001") ? r.What?.Name : undefined),
+      timestamp:r.LastModifiedDate, summary:[r.Name ?? r.Subject,r.StageName ?? r.Status].filter(Boolean).join(" · "),
+      kind:["kpi","risk","engagement"][i], severity:r.Priority==="High"?"high":"low", source:"salesforce_crm"
+    }))).sort((a,b)=>Date.parse(b.timestamp)-Date.parse(a.timestamp)).slice(0,16);
+    return Response.json({result:JSON.stringify({signals}),calls:results.map(r=>r.call)}, {headers:{"Cache-Control":"private, no-store"}});
+  } catch(e) {
+    return Response.json({error:"Could not read CRM activity."},{status:e instanceof RuntimeAccessError ? e.status : 502});
   }
 }

@@ -7,7 +7,8 @@ import { lightningRecordViewUrl } from "@/lib/salesforce/recordLink";
 import { BriefRichText } from "./BriefRichText";
 
 type Stages = {
-  calls: {soql:string;durationMs:number;rows:number}[];
+  relationships: {Id:string;Name:string}[];
+  calls: {server:string;tool:string;status:"ok"|"error";soql:string;durationMs:number;rows:number}[];
   stages: {StageName:string;total:number}[];
   opportunity: {Name:string; AccountId:string|null; Account:{Name:string}|null; Amount:number; displayAmount?:string; StageName:string; CloseDate:string} | null;
 };
@@ -15,6 +16,7 @@ const amount = new Intl.NumberFormat("en-US",{notation:"compact",maximumFraction
 
 export function PortfolioStages({onCalls}:{onCalls:(steps:Step[])=>void}) {
   const instance = useSfInstanceUrl();
+  const [error,setError] = useState(false);
   const [data,setData] = useState<Stages|null>(null);
   useEffect(() => {
     const ctrl = new AbortController();
@@ -23,11 +25,11 @@ export function PortfolioStages({onCalls}:{onCalls:(steps:Step[])=>void}) {
         const response = await fetch("/api/portfolio-stage", {signal:ctrl.signal});
         if (!response.ok) throw Error("Salesforce query returned HTTP "+response.status);
         const next:Stages = await response.json();
-        setData(next);
-        onCalls(next.calls.map(call=>({server:"Salesforce REST",tool:"SOQL",status:"ok",input:{soql:call.soql},preview:call.rows+" rows · "+call.durationMs+" ms"})));
+        setError(false);setData(next);
+        onCalls(next.calls.map(call=>({server:call.server,tool:call.tool,status:call.status,input:{soql:call.soql},preview:call.rows+" rows · "+call.durationMs+" ms"})));
       } catch (error) {
         if (!ctrl.signal.aborted) {
-          setData(null);
+          setError(true);
           onCalls([{server:"Salesforce REST",tool:"Portfolio stages",status:"error",preview:error instanceof Error ? error.message : "Query unavailable"}]);
         }
       }
@@ -37,7 +39,11 @@ export function PortfolioStages({onCalls}:{onCalls:(steps:Step[])=>void}) {
     return () => {ctrl.abort();window.removeEventListener(HORIZON_REFRESH_PULSE,refresh)};
   }, [onCalls]);
   const deal=data?.opportunity;
-  if (!deal || !data) return null;
+  const retry = <button onClick={()=>window.dispatchEvent(new Event(HORIZON_REFRESH_PULSE))}>Retry portfolio</button>;
+  if (!data) return <p role="status">{error ? <>Portfolio unavailable. {retry}</> : "Loading portfolio…"}</p>;
+  const links = data.relationships.length > 0 && instance && <details><summary>Relationships</summary><ul>{data.relationships.map(a=><li key={a.Id}><a href={lightningRecordViewUrl(instance,a.Id) ?? undefined}>{a.Name}</a></li>)}</ul></details>;
+  const warning = (error || data.calls.some(c=>c.status==="error")) && <p role="status">Some portfolio data is unavailable. {retry}</p>;
+  if (!deal) return <>{warning}{data.calls[1]?.status==="ok" && <p>No open deals with a recorded amount.</p>}{links}</>;
 
   const accountUrl = instance && deal.AccountId ? lightningRecordViewUrl(instance,deal.AccountId) : null;
   const total = data.stages.reduce((sum,row)=>sum+row.total,0);
@@ -56,5 +62,6 @@ export function PortfolioStages({onCalls}:{onCalls:(steps:Step[])=>void}) {
     <div className="segments" aria-hidden>{groups.map(s=><i key={s.StageName} style={{flex:s.total}}/>)}</div>
     <div className="legend">{groups.map(s=><span key={s.StageName}>{s.StageName} {Math.round(100*s.total/total)}%</span>)}</div>
     <details><summary>Inspect stage breakdown</summary><table><thead><tr><th>Stage</th><th>Open amount</th></tr></thead><tbody>{data.stages.map(s=><tr key={s.StageName}><td>{s.StageName}</td><td>{amount.format(s.total)}</td></tr>)}</tbody></table></details>
+    {links}{warning}
   </>;
 }

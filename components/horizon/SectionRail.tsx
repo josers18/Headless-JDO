@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StudyGlyph, type StudyMark } from "./StudyGlyph";
 
 type Section = {
@@ -22,6 +22,7 @@ const SECTIONS: Section[] = [
 
 export function SectionRail() {
   const [active, setActive] = useState<string>(SECTIONS[0]!.id);
+  const pinned = useRef<string|null>(null);
   const [overlayOpen, setOverlayOpen] = useState(false);
 
   // Hide the rail while any modal sheet is open. The sheets cover the
@@ -48,45 +49,27 @@ export function SectionRail() {
     ).filter((el): el is HTMLElement => Boolean(el));
     if (sections.length === 0) return;
 
-    // Observe each section. The "active" section is the one whose top
-    // edge is closest to (and at or above) the viewport's vertical
-    // mid-line. We track every intersection event and recompute on
-    // each, since IO doesn't directly answer "which one is most
-    // visible right now."
-    const visibility = new Map<string, number>();
-
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          const id = e.target.getAttribute("data-horizon-section");
-          if (!id) continue;
-          visibility.set(id, e.intersectionRatio);
-        }
-        // Pick the most-visible section currently intersecting. Ties
-        // break to whichever appears first in SECTIONS (the page
-        // order), which keeps short sections from "stealing" focus
-        // when scrolling fast.
-        let best: { id: string; ratio: number } | null = null;
-        for (const s of SECTIONS) {
-          const r = visibility.get(s.id) ?? 0;
-          if (r <= 0) continue;
-          if (!best || r > best.ratio) best = { id: s.id, ratio: r };
-        }
-        if (window.scrollY < 64) setActive("brief");
-        else if (best) setActive(best.id);
-      },
-      {
-        // Bias the "active" zone toward the upper-middle of the
-        // viewport so the dot updates as soon as a new section enters
-        // from below — feels more responsive than waiting until it's
-        // centered.
-        rootMargin: "-20% 0px -55% 0px",
-        threshold: [0, 0.1, 0.25, 0.5, 0.75, 1],
+    let frame=0;
+    function update(){
+      frame=0;
+      if(pinned.current)return;
+      let lastTop=-Infinity, stop=0, current="brief";
+      const ordered=sections.map(el=>({el,top:(el.closest(".layout > *") ?? el).getBoundingClientRect().top+window.scrollY})).sort((a,b)=>a.top-b.top);
+      for(const [i,{el,top}] of ordered.entries()){
+        stop=i===0?0:Math.abs(top-lastTop)<8?stop+1:Math.max(stop+1,top-window.innerHeight*.32);
+        if(window.scrollY>=stop)current=el.dataset.horizonSection!;
+        lastTop=top;
       }
-    );
-
-    for (const el of sections) io.observe(el);
-    return () => io.disconnect();
+      setActive(current);
+    }
+    function queue(){if(!frame)frame=requestAnimationFrame(update);}
+    function release(){pinned.current=null;queue();}
+    update();
+    window.addEventListener("scroll",queue,{passive:true});
+    window.addEventListener("resize",queue);
+    const inputs=["wheel","touchstart","keydown","pointerdown"];
+    inputs.forEach(k=>window.addEventListener(k,release,{passive:true}));
+    return ()=>{cancelAnimationFrame(frame);window.removeEventListener("scroll",queue);window.removeEventListener("resize",queue);inputs.forEach(k=>window.removeEventListener(k,release));};
   }, []);
 
   function jumpTo(id: string) {
@@ -94,6 +77,7 @@ export function SectionRail() {
       `[data-horizon-section="${id}"]`
     );
     if (!el) return;
+    pinned.current=id;setActive(id);
     el.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
