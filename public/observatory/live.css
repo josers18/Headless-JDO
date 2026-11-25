@@ -69,13 +69,13 @@ body:has(.study-activation) {padding-left:0;background:var(--paper);color:var(--
 .draft-card dialog .field {margin:16px 0;gap:5px}
 .draft-card dialog h2 {font:500 30px/1.13 var(--serif);margin:16px 0}
 
-#workspace .strip {min-height:46px}
+#workspace .strip {min-height:calc(1.5em + 26px)}
 #portfolio .bookmetrics .obs-metric-value {display:block;margin:0;font:520 21px/1.3 var(--ui);letter-spacing:normal;white-space:nowrap;color:var(--ink)}
 #portfolio .bookmetrics .obs-metric summary {color:var(--muted);margin:0}
 #signals [data-study-signal] {padding-left:37px}
 .brief-story .actions button:not(.primary) {font:inherit;color:var(--brand-link,var(--violet));padding:5px 0;letter-spacing:normal;border:0;background:none}
 
-.obs-dialog[open]:not(:modal) {position:fixed;z-index:83}
+:where(.obs-dialog[open]:not(:modal)) {position:fixed;inset:0 0 0 auto;z-index:83}
 .obs-dialog .drawerhead form {display:contents}
 .obs-dialog .drawerhead {justify-content:flex-end}
 .obs-dialog fieldset {margin-block:16px}
@@ -88,3 +88,4 @@ body:has(.study-header) {
   text-rendering:auto;
   font-feature-settings:normal;
 }
+.strip .obs-trace-entry .trace-link {display:inline-flex;align-items:center;margin:0}
