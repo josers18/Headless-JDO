@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -107,7 +108,10 @@ export function DraftsProvider({ children }: { children: ReactNode }) {
     return drafts.filter((d) => !priorityIds.has(d.target_id));
   }, [drafts, priorityIds]);
 
+  const submitted = useRef(new Set<string>());
   const approve = useCallback(async (d: StreamedDraft) => {
+    if (submitted.current.has(d.id)) return;
+    submitted.current.add(d.id);
     setStatuses((s) => ({ ...s, [d.id]: { kind: "executing" } }));
     try {
       const res = await fetch("/api/actions", {
@@ -120,6 +124,7 @@ export function DraftsProvider({ children }: { children: ReactNode }) {
         error?: string;
       } | null;
       if (!res.ok) {
+        submitted.current.delete(d.id);
         setStatuses((s) => ({
           ...s,
           [d.id]: {
@@ -135,6 +140,7 @@ export function DraftsProvider({ children }: { children: ReactNode }) {
         [d.id]: { kind: "done", recordId: id, message: json?.result ?? "" },
       }));
     } catch (e) {
+      submitted.current.delete(d.id);
       setStatuses((s) => ({
         ...s,
         [d.id]: {

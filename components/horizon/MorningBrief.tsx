@@ -97,6 +97,7 @@ function normalizeLifeEvents(raw: unknown): BriefLifeEventRow[] | undefined {
 function coerceBriefItem(it: BriefItem): BriefItem {
   return {
     ...it,
+    conversation_opener:plainText(it.conversation_opener).trim() || undefined,
     headline: plainText(it.headline as unknown),
     why: plainText(it.why as unknown),
     suggested_action: plainText(it.suggested_action as unknown),
@@ -273,8 +274,8 @@ export function MorningBrief() {
       />
 
       <div className="relative flex items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.22em] text-text">
-          <Sunrise size={17}/> Morning brief / Right now
+        <div className="label">
+          <Sunrise className="glyph"/> Morning brief / Right now
           <InferenceModelBadge meta={inferenceMeta} />
         </div>
         {voiceSupported && isComplete && spokenText && (
@@ -336,10 +337,10 @@ export function MorningBrief() {
 
       {heroItem && cta && (
         <section
-          className="obs-lead"
+          className="brief-story"
           aria-labelledby="right-now-heading"
         >
-          <h3 id="right-now-heading">
+          <h2 id="right-now-heading">
             <BriefRichText
               text={heroItem.headline}
               clientId={heroItem.client_id}
@@ -347,7 +348,7 @@ export function MorningBrief() {
               entityLinks={heroItem.entity_links}
               probeCoListedNames
             />
-          </h3>
+          </h2>
           <p className="mt-3 max-w-[640px] text-[15px] leading-relaxed text-text-muted md:text-[16px]">
             <BriefRichText
               text={heroItem.why}
@@ -357,7 +358,7 @@ export function MorningBrief() {
               probeCoListedNames
             />
           </p>
-          <div className="mt-6 flex flex-wrap items-center gap-2">
+          <div className="actions">
             <button
               type="button"
               onClick={() => {
@@ -381,7 +382,7 @@ export function MorningBrief() {
                   )
                   ?.focus();
               }}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent-sheen px-4 py-2.5 text-[13px] font-medium text-bg shadow-glow transition hover:brightness-110"
+              className="primary"
               aria-label={`${cta.label} — primary action for this Right Now item`}
             >
               <cta.Icon className="size-4 shrink-0" aria-hidden />
@@ -423,16 +424,16 @@ export function MorningBrief() {
             </button>
           </div>
 
-          {heroItem.suggested_action && (
-            <div className="obs-prep-note"><h4>Suggested next step</h4><p>
+          {(heroItem.suggested_action || heroItem.conversation_opener) && (
+            <div className="brief-prep"><h3>{heroItem.conversation_opener ? "Conversation opener" : "Suggested next step"}</h3><blockquote>
               <BriefRichText
-                text={heroItem.suggested_action}
+                text={heroItem.conversation_opener || heroItem.suggested_action}
                 clientId={heroItem.client_id}
                 clientName={heroItem.client_name}
                 entityLinks={heroItem.entity_links}
                 probeCoListedNames
               />
-            </p></div>
+            </blockquote>{heroItem.client_id && heroItem.client_name && <div className="brief-record"><small>Related client</small><button onClick={()=>setSheet({clientId:heroItem.client_id!,name:heroItem.client_name})}>{heroItem.client_name}</button></div>}</div>
           )}
 
           <div className="mt-5 border-t border-border-soft/60 pt-4">
@@ -483,28 +484,16 @@ export function MorningBrief() {
         </section>
       )}
 
-      {isComplete && brief && document.getElementById("obs-life") && createPortal(
+      {isComplete && brief && document.getElementById("life") && createPortal(
         <section
-          className="relative mt-10 animate-fade-rise rounded-2xl border border-border-soft bg-surface px-5 py-5 md:px-6 md:py-6"
-          aria-labelledby="recent-life-events-heading"
-        >
-          <div className="flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.22em] text-text-muted">
-            <CalendarHeart
-              className="size-3.5 shrink-0 text-accent/90"
-              aria-hidden
-            />
-            <h2 id="recent-life-events-heading">Recent life events</h2>
-          </div>
-          {brief.recent_life_events && brief.recent_life_events.length > 0 ? (
-            <ul className="mt-4 space-y-4">
-              {brief.recent_life_events.map((ev) => (
-                <li
-                  key={`${ev.client_id}-${ev.event_date}-${ev.event_type}`}
-                  className="border-b border-border-soft/40 pb-4 last:border-b-0 last:pb-0"
-                >
-                  {(/home|house|mortgage/i.test(ev.event_type)?<House/>:/school|graduat|educat/i.test(ev.event_type)?<GraduationCap/>:/job|employ|career/i.test(ev.event_type)?<BriefcaseBusiness/>:<CalendarHeart/>)}
-                  <div className="flex flex-wrap items-baseline justify-between gap-2 gap-y-1">
-                    <button
+          aria-labelledby="recent-life-events-heading">
+          <div className="head"><h2 id="recent-life-events-heading"><CalendarHeart className="glyph"/>Recent life events</h2></div>
+          {brief.recent_life_events?.length ? (
+            <div className="event-grid">{brief.recent_life_events.map(ev => {
+              const Icon = /home|house|mortgage/i.test(ev.event_type) ? House : /school|graduat|educat/i.test(ev.event_type) ? GraduationCap : /job|employ|career/i.test(ev.event_type) ? BriefcaseBusiness : CalendarHeart;
+              return <article key={ev.client_id+ev.event_date+ev.event_type} className="milestone">
+                <div className="milestone-mark"><Icon className="glyph"/></div>
+                <div className="milestone-info"><time>{ev.event_date}</time><h3>{ev.event_type}</h3><p>                    <button
                       type="button"
                       onClick={() => {
                         dispatchHorizonFocusClient({
@@ -520,18 +509,9 @@ export function MorningBrief() {
                     >
                       {ev.client_name}
                     </button>
-                    <span className="font-mono text-[11px] tabular-nums text-text-muted">
-                      {ev.event_date}
-                      <span className="mx-1.5 text-border-soft">·</span>
-                      {ev.event_type}
-                    </span>
-                  </div>
-                  <p className="mt-2 max-w-prose text-[13px] leading-relaxed text-text-muted">
-                    {ev.summary}
-                  </p>
-                </li>
-              ))}
-            </ul>
+</p><small>{ev.summary}</small></div>
+              </article>;
+            })}</div>
           ) : (
             <p className="mt-4 max-w-prose text-[13px] leading-relaxed text-text-muted">
               No life events were returned for your book in this horizon window,
@@ -549,7 +529,7 @@ export function MorningBrief() {
               after data changes.
             </p>
           )}
-        </section>, document.getElementById("obs-life")!
+        </section>, document.getElementById("life")!
       )}
 
       {/* B-1 — "Also today" items are collapsed into the Priority Queue

@@ -135,7 +135,7 @@ export function SectionInsight({
   }, [payload]);
   const Icon = style.icon;
 
-  if (state === "error") return null;
+  if (state === "error" || !payload) return null;
   // Suppress "Portfolio metrics temporarily unavailable — check back
   // shortly." when the section actually has tiles rendered. The insight
   // agent sometimes decides the surface is empty because one of its

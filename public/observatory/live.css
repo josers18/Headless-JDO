@@ -1,0 +1,82 @@
+/* Live controls embedded in the shared Observatory design. */
+body:has(.study-header) { color:var(--ink);background:var(--paper); }
+.obs-shell { color:inherit;background:transparent;font:inherit; }
+.study-header { position:relative;z-index:5; }
+.study-header .bank[aria-label=Horizon]+.wordmark { display:none }
+#workspace-nav .rail-utility { margin-top:auto }
+@media(max-width:740px) { #workspace-nav.expanded {z-index:8} }
+body .section-rail[hidden] { visibility:hidden;display:none }
+#workspace .strip > :has(.trace-link) { margin:0 0 0 auto }
+#workspace .strip > div:first-child { width:auto;flex:1 }
+.layout .panel h2,.layout .feature .label { text-transform:none;letter-spacing:normal }
+.layout .feature .label {display:inline-flex;align-items:center;gap:7px}
+#portfolio [data-horizon-section=pulse]>div:first-child h2 {font:600 13px/1.4 var(--ui);color:var(--muted)}
+#brief .brief-story>.actions .primary svg {display:inline;width:16px;height:16px;margin-right:5px}
+#brief .brief-story .actions button:not(.primary) {border:0;padding:5px;color:var(--brand-link,var(--violet));background:none}
+#portfolio .bookmetrics {display:flex;flex-wrap:wrap;gap:12px;align-items:start}
+#portfolio .bookmetrics>.obs-metric {flex:1 1 68px;min-width:0;padding:0;border:0}
+#portfolio .bookmetrics .obs-metric-value {font:520 21px/1.3 var(--ui);overflow-wrap:anywhere}
+#portfolio .bookmetrics .obs-metric summary {font:12px/1.4 var(--ui)}
+#portfolio .bookmetrics details[open] {min-width:min(180px,100%)}
+#portfolio .segments i {min-width:1px}
+#queue section[aria-labelledby^=pq] {background:none;border:0;border-top:1px solid var(--rule);border-radius:0}
+#queue :has(> .obs-action-content) {display:grid;gap:4px;padding:12px 0}
+#queue .priority {align-items:start;padding:0;border:0}
+#queue .priority .truncate {white-space:normal}
+#life .milestone {--mark:var(--jade)}
+#life .milestone:has(.lucide-briefcase-business) {--mark:var(--gold)}
+#life .milestone:has(.lucide-graduation-cap) {--mark:var(--blue)}
+#life .milestone-info small {display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#life>section {padding:0;border:0;background:none}
+#signals [data-horizon-section=signals]>div:first-child {flex-wrap:wrap;gap:6px}
+#signals [data-study-signal] {border:0;border-bottom:1px solid var(--rule);border-radius:0;background:none;padding:13px 0;box-shadow:none}
+#session section {border:0;background:none}
+.layout [role=note] {margin-top:16px;padding:12px 0;border:0;border-top:1px solid var(--rule);background:none}
+.layout [role=note]>span:first-child {display:none}
+.layout h2 .rounded-full:empty {display:none}
+.study-header~main:has(.research) {width:min(1680px,calc(100% - 64px));max-width:none;padding:0 0 6rem}
+.research {align-items:start}
+.research>aside>div {height:auto;max-height:75dvh}
+.research .research-work {min-width:0}
+.research .research-work>section:first-child {margin-top:0}
+.research .items,.research ul {list-style:none}
+@media(max-width:740px) {
+ .study-header~main:has(.research) {width:92%}
+ .research>aside {max-height:32dvh;width:100%;overflow:auto}
+ .research>section {width:100%}
+}
+.client-profile {padding:22px 28px 60px}
+.client-profile .drawerhead {justify-content:space-between;margin-bottom:16px}
+.client-profile .client-tools {align-self:start}
+#workspace-ask .workspace-conversation {position:static;margin:0;max-width:none;width:auto;box-shadow:none;background:none;border:0;padding:0}
+#ask-popout {z-index:90}
+#workspace-ask :is(.ask-inner,.salesforce-ask) {width:100%;min-width:0;}
+#workspace-ask .salesforce-transcript {overflow:auto;max-height:40dvh}
+#workspace-ask .runtime-composer {display:flex;flex-wrap:wrap;align-items:center}
+#workspace-ask input {min-width:0}
+#workspace-ask .ask-pair {border:0;background:transparent}
+#workspace-ask .ask-answer {padding:10px 0}
+#workspace-ask #composer {max-width:none}
+.obs-trace header {padding:0;background:transparent;border:0}
+.obs-dialog form[method=dialog] {background:none;border:0;box-shadow:none}
+body [data-detail-layout=center] dialog,.obs-dialog {color:var(--ink)}
+.obs-shell nav.section-rail[aria-label="Section navigation"] {max-width:none}
+.obs-shell nav.section-rail button {max-width:none;white-space:nowrap}
+#brief .bg-hero-glow {display:none}
+#portfolio .bookmetrics .obs-metric>div>div:first-child {font-size:12px;text-transform:none;letter-spacing:normal}
+#portfolio .bookmetrics .obs-metric>div>div:first-child .uppercase {text-transform:none;letter-spacing:normal}
+#signals [data-study-signal] time {display:block;color:var(--muted);font-size:12px;margin-bottom:5px}
+.signal-mark {display:grid;place-items:center;flex-shrink:0;border-radius:6px;background:var(--active-bg);width:30px;height:30px;color:var(--amber)}
+.study-header button[aria-haspopup=menu]{border-radius:50%;background:var(--rule);width:35px;height:35px}
+@media(max-width:740px){.layout #brief{width:100%}}
+body:has(.study-activation) {padding-left:0;background:var(--paper);color:var(--ink)}
+.study-activation main {max-width:760px;margin:5vh auto}
+.study-activation .wordmark {font:500 24px var(--serif);border:0}
+.strip label select {max-width:145px}
+.client-profile .profile-section {margin-top:20px}
+.client-profile .client-record {justify-content:space-between}
+.client-cover .client-heading a {color:var(--ink)}
+.client-profile .client-overview {margin:16px 0;align-items:start}
+.client-profile .client-tools button {background:transparent;border:0;box-shadow:none;padding:6px}
+.draft-card dialog .field {margin:16px 0;gap:5px}
+.draft-card dialog h2 {font:500 30px/1.13 var(--serif);margin:16px 0}

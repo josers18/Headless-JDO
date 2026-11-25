@@ -97,25 +97,19 @@ export function SalesforceConversation({ mode }: { mode: Mode }) {
     }
   }
 
-  return <section className="mx-auto max-w-3xl space-y-6 py-10">
-    <h1 className="font-display text-4xl text-text">{title}</h1>
-    {mode === "models" && models.length > 0 && <label className="block text-sm">Model
-      <select className="ml-3 rounded border border-border-soft bg-bg p-2" value={model} disabled={busy}
-        onChange={e => { document.cookie="hz-model="+encodeURIComponent(e.target.value)+"; Path=/; SameSite=Lax; Max-Age=2592000";setModel(e.target.value); setDraft("");location.reload(); }}>{models.map(m => <option value={m.id} key={m.id}>{m.label}</option>)}</select>
-    </label>}
-    {mode === "coworker" && <p className="text-sm text-muted">Search Agent</p>}
+  return <section className="salesforce-ask">
     {!connect && thread && <button type="button" className="rounded-lg border border-border-soft px-4 py-2" disabled={busy || loading}
       onClick={() => void submit(false, true)}>Prepare my morning brief</button>}
-    {messages.map((m, i) => <article key={i} className="border-t border-border-soft py-3">
+    <div className="salesforce-transcript">{messages.map((m, i) => <article key={i} className="border-t border-border-soft py-3">
       <h2 className="mb-2 text-sm font-semibold">{m.role === "user" ? "You" : title}</h2>
       <p className="whitespace-pre-wrap">{m.role==="assistant"?<BriefRichText text={m.content} probeCoListedNames/>:m.content}</p>
-    </article>)}
+    </article>)}</div>
     <div role="status">{loading ? "Loading…" : busy ? "Waiting for Salesforce…" : error}</div>
     {connect ? <a className="underline" href={"/api/agent/connect?runtime=" + mode}>Connect Salesforce</a> :
-      <form className="space-y-3" onSubmit={e => { e.preventDefault(); void submit(); }}>
-        <label htmlFor="agent-question">Ask {mode === "coworker" ? "Coworker" : "the selected model"}</label>
-        <textarea id="agent-question" className="block w-full rounded-lg border border-border-soft bg-bg p-3"
-          value={draft} maxLength={8000} disabled={busy} onChange={e => setDraft(e.target.value)} rows={3} />
+      <form className="runtime-composer" onSubmit={e => { e.preventDefault(); void submit(); }}>
+        <label className="sr-only" htmlFor="agent-question">Ask {mode === "coworker" ? "Coworker" : "the selected model"}</label>
+        <input placeholder="Ask about your book…" id="agent-question" className="block w-full rounded-lg border border-border-soft bg-bg p-3"
+          value={draft} maxLength={8000} disabled={busy} onChange={e => setDraft(e.target.value)} />
         <button className="rounded-lg bg-accent px-4 py-2 text-white disabled:opacity-50" disabled={busy || loading || !draft.trim() || !thread}>Send</button>
         {messages.length > 0 && <button type="button" disabled={busy || loading} className="ml-4 text-sm underline" onClick={() => void submit(true)}>New conversation</button>}
       </form>}

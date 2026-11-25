@@ -1,4 +1,5 @@
 "use client";
+import { ListChecks as SectionIcon } from "lucide-react";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -79,6 +80,7 @@ export function PriorityQueue() {
   } = useAgentStream();
   /** True until the staggered first fetch is handed to `start` (skeleton vs idle). */
   const [awaitingKickoff, setAwaitingKickoff] = useState(true);
+  const [filter,setFilter] = useState("all");
   const [selectedClient, setSelectedClient] = useState<PriorityClient | null>(
     null
   );
@@ -186,13 +188,7 @@ export function PriorityQueue() {
   return (
     <div data-horizon-section="priority">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-baseline sm:justify-between">
-        <h2 className="flex flex-wrap items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.22em] text-text">
-          <span
-            className={cn(
-              "inline-block h-[6px] w-[6px] rounded-full bg-accent-2/80",
-              isLoading && "animate-glow-pulse"
-            )}
-          />
+        <h2><SectionIcon className="glyph"/>
           Priority queue
           <InferenceModelBadge meta={inferenceMeta} />
         </h2>
@@ -231,13 +227,15 @@ export function PriorityQueue() {
 
         {!isLoading && clients.length > 0 && (
           <>
+            <div className="queue-filters" aria-label="Priority filters">{[["all","All",clients.length],["today","Today",grouped.today.length],["week","This week",grouped.week.length],["watch","Watch",grouped.watch.length]].map(([id,label,count]) =>
+              <button key={id} aria-pressed={filter===id} onClick={()=>setFilter(String(id))}>{label} <b>{count}</b></button>)}</div>
             <PriorityGroup
               id="today"
               label="Today"
               hint="Critical"
-              open={openGroups.today ?? true}
+              open={filter==="today" || (openGroups.today ?? true)}
               onToggle={() => toggleGroup("today")}
-              clients={grouped.today}
+              clients={filter==="all" || filter==="today" ? grouped.today : []}
               drafts={drafts}
               statuses={statuses}
               onApprove={approve}
@@ -254,9 +252,9 @@ export function PriorityQueue() {
               id="week"
               label="This week"
               hint="Important"
-              open={openGroups.week ?? true}
+              open={filter==="week" || (openGroups.week ?? true)}
               onToggle={() => toggleGroup("week")}
-              clients={grouped.week}
+              clients={filter==="all" || filter==="week" ? grouped.week : []}
               drafts={drafts}
               statuses={statuses}
               onApprove={approve}
@@ -273,9 +271,9 @@ export function PriorityQueue() {
               id="watch"
               label="Watch"
               hint="Lower urgency"
-              open={openGroups.watch ?? false}
+              open={filter==="watch" || (openGroups.watch ?? false)}
               onToggle={() => toggleGroup("watch")}
-              clients={grouped.watch}
+              clients={filter==="all" || filter==="watch" ? grouped.watch : []}
               drafts={drafts}
               statuses={statuses}
               onApprove={approve}
@@ -473,8 +471,8 @@ function PriorityGroup({
                     secondary={secondary}
                     overflow={overflow}
                   >
-                    <div className="obs-priority-client">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full border border-border-soft bg-surface2 text-[12px] font-mono tabular-nums text-text-muted group-hover:border-accent/40 group-hover:text-accent">
+                    <div className="priority">
+                      <div className="rank">
                         {String(idx + 1).padStart(2, "0")}
                       </div>
                       <div className="min-w-0">
@@ -525,7 +523,7 @@ function PriorityGroup({
                           index={j}
                           status={st}
                           compact
-                          onApprove={() => void onApprove(d)}
+                          onApprove={onApprove}
                           onDismiss={() => onDismiss(d)}
                         />
                       );

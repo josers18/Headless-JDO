@@ -15,7 +15,7 @@ import { getBankerMenuProfile } from "@/lib/salesforce/token";
 // header untouched (see T0-1 discussion).
 export async function SectionTopBar({ title }: { title: string }) {
   const signedIn = Boolean((await cookies()).get("hz_sf")?.value);
-  if(signedIn)return <h1 className="obs-research-title">{title}</h1>;
+  if(signedIn)return <div className="mast"><h1>{title}</h1></div>;
 
   return (
     <div className="sticky top-0 z-40 -mx-6 border-b border-border-soft/50 bg-bg/90 px-6 pb-4 pt-12 shadow-[0_12px_40px_-28px_rgba(0,0,0,0.55)] backdrop-blur-md supports-[backdrop-filter]:bg-bg/80 md:pt-16">

@@ -130,13 +130,7 @@ export function SignalFeed() {
   return (
     <div data-horizon-section="signals">
       <div className="flex items-center justify-between">
-        <h2 className="flex flex-wrap items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.22em] text-text">
-          <span
-            className={cn(
-              "inline-block h-[6px] w-[6px] rounded-full bg-emerald-400/80",
-              loading ? "animate-glow-pulse" : "opacity-70"
-            )}
-          />
+        <h2><Activity className="glyph"/>
           Live signals
           <InferenceModelBadge meta={inferenceMeta} />
         </h2>
@@ -287,7 +281,7 @@ function SignalRow({
     : null;
 
   return (
-    <li
+    <li data-study-signal
       title={`${signal.summary}${sourceHover ? ` — ${sourceHover}` : ""}`}
       className={cn(
         "group relative animate-fade-rise flex items-start gap-3 overflow-hidden rounded-lg border border-border-soft bg-surface px-3 py-2.5 transition-colors duration-med hover:border-border",
@@ -308,15 +302,8 @@ function SignalRow({
         }
       }}
     >
-      <span
-        className={cn(
-          "absolute left-0 top-0 h-full w-[2px]",
-          severityBar,
-          signal.severity === "high" && "animate-glow-pulse"
-        )}
-        aria-hidden
-      />
-      <div className="min-w-0 flex-1">
+      <span className="signal-mark" aria-hidden><PrimaryIcon className="glyph"/></span>
+      <div className="min-w-0 flex-1"><time>{signal.timestamp ? formatTimestamp(signal.timestamp) : ""}</time>
         <p className="line-clamp-2 text-[13px] leading-snug text-text">
           <BriefRichText
             text={truncateAtWordBoundary(
@@ -338,7 +325,7 @@ function SignalRow({
                     rel="noopener noreferrer"
                     className="text-text/90 underline decoration-border underline-offset-2 hover:decoration-accent hover:text-accent"
                     title={signal.client_name}
-                    onClick={(e) => e.stopPropagation()}
+                    onClick={(e) => {e.preventDefault();e.stopPropagation();onOpenDetail()}}
                   >
                     {displayName}
                   </a>
@@ -349,7 +336,7 @@ function SignalRow({
               </>
             )}
             <span className="font-mono text-[10px] text-text-muted/80">
-              {signal.timestamp ? formatTimestamp(signal.timestamp) : ""}
+              {sourceHover}
             </span>
           </div>
           <span className="hidden max-w-[100px] shrink-0 truncate font-mono text-[9px] uppercase tracking-[0.1em] text-text-muted/70 xl:group-hover:inline">

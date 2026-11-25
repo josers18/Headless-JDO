@@ -13,6 +13,7 @@ export interface BriefEntityLink {
 }
 
 export interface BriefItem {
+  conversation_opener?: string;
   headline: string;
   why: string;
   suggested_action: string;

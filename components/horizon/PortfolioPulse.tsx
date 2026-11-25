@@ -8,11 +8,12 @@ import { useSpokenNarration } from "@/lib/client/useSpokenNarration";
 import { applyPulseHygieneToKpis } from "@/lib/client/pulseMetricHygiene";
 import { tryParseJson } from "@/lib/client/jsonStream";
 import { InferenceModelBadge } from "./InferenceModelBadge";
-import { ReasoningTrail } from "./ReasoningTrail";
+import { ReasoningTrail, type Step } from "./ReasoningTrail";
 import { GhostPrompt } from "./GhostPrompt";
 import { cn } from "@/lib/utils";
 import { AGENT_STAGGER_MS } from "@/lib/client/agentStartStagger";
 import { sanitizeBankerFacingPulseCopy } from "@/lib/client/pulseCopySanitize";
+import { PortfolioStages } from "./PortfolioStages";
 import { PulseTile } from "./PulseTile";
 import { useSectionContentReporter } from "./SectionContentPresence";
 
@@ -44,6 +45,7 @@ export function PortfolioPulse() {
   } = useAgentStream();
   const { supported: voiceSupported, speaking, play, stop } =
     useSpokenNarration();
+  const [stageCalls,setStageCalls] = useState<Step[]>([]);
   const [awaitingKickoff, setAwaitingKickoff] = useState(true);
 
   useEffect(() => {
@@ -97,8 +99,8 @@ export function PortfolioPulse() {
   return (
     <div data-horizon-section="pulse">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="flex flex-wrap items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.22em] text-text">
-          <ChartColumn size={17}/>
+        <h2 className="label">
+          <ChartColumn className="glyph"/>
           Portfolio pulse
           <InferenceModelBadge meta={inferenceMeta} />
         </h2>
@@ -120,6 +122,7 @@ export function PortfolioPulse() {
         )}
       </div>
 
+      <PortfolioStages onCalls={setStageCalls}/>
       {error && (
         <div className="mt-4 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-[13px] text-danger/90">
           {sanitizeBankerFacingPulseCopy(error)}
@@ -139,7 +142,7 @@ export function PortfolioPulse() {
       )}
 
       {pulse?.kpis && pulse.kpis.length > 0 && (
-        <div className="obs-metrics">
+        <div className="bookmetrics">
           {pulse.kpis.map((k, i) => (
             <PulseTile key={i} kpi={k} index={i} />
           ))}
@@ -164,10 +167,10 @@ export function PortfolioPulse() {
 
       </details>}
 
-      {steps.length > 0 && (
+      {(steps.length > 0 || stageCalls.length > 0) && (
         <div className="mt-7">
           <ReasoningTrail inferenceMeta={inferenceMeta}
-            steps={steps}
+            steps={[...stageCalls,...steps]}
             iterationUsage={iterationUsage}
             defaultOpen={false}
           />

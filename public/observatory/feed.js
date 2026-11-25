@@ -23,7 +23,7 @@
   }
   document.addEventListener("click",e=>{
     if(e.target.closest?.("[data-feed-open],[data-feed-close]")){
-      open=!open;const panel=document.getElementById("backend-feed");panel.hidden=!open;
+      open=!open;const panel=document.getElementById("backend-feed");panel.hidden=!open;document.body.classList.toggle("feed-open",open);
       if(open){document.getElementById("feed-list").replaceChildren();for(const id of rows.keys())paint(id)}
     } else if(!e.target.closest?.("#backend-feed")){
       const target=e.target.closest?.("button,a,select,summary");

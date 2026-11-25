@@ -2,7 +2,7 @@
 
 import { ClientDetailSheet } from "./ClientDetailSheet";
 import Script from "next/script";
-import Link from "next/link";
+
 import {
   Activity,
   ChartNoAxesCombined,
@@ -14,7 +14,7 @@ import {
   Radio,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { WorkspaceAsk } from "./WorkspaceAsk";
 import { UserMenu } from "./UserMenu";
 
@@ -41,6 +41,8 @@ export function ObservatoryShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [menu,setMenu] = useState(false);
   const [profile, setProfile] = useState<{ id: string; name: string } | null>(
     null,
   );
@@ -85,7 +87,7 @@ export function ObservatoryShell({
     settings.current?.show();
   }
   useEffect(() => {
-    document.documentElement.dataset.detailLayout =
+    document.body.dataset.panelLayout = document.documentElement.dataset.detailLayout =
       localStorage.getItem("hz-detail-layout") || "side";
   }, []);
   useEffect(() => {
@@ -132,51 +134,20 @@ export function ObservatoryShell({
           onClose={() => setProfile(null)}
         />
       )}
-      <nav className="obs-nav" aria-label="Workspace">
-        {pages.map(({ href, name, Icon }) => (
-          <Link
-            href={href as "/" | "/ask" | "/analyze"}
-            key={href}
-            aria-current={
-              (href === "/" ? pathname === "/" : pathname.startsWith(href))
-                ? "page"
-                : undefined
-            }
-          >
-            <Icon size={19} />
-            <span>{name}</span>
-          </Link>
-        ))}
-        <div className="obs-spacer" />
-        <button data-feed-open>
-          <Radio size={19} />
-          <span>Live feed</span>
-        </button>
-        <button data-open-telemetry>
-          <Activity size={19} />
-          <span>Telemetry</span>
-        </button>
-        <button onClick={openSettings}>
-          <Settings size={19} />
-          <span>Settings</span>
-        </button>
-      </nav>
-      <div className="obs-body">
-        <header className="obs-header">
-          <div className="obs-identity">
-            <span className="bank">Horizon</span>
-            <small>Horizon</small>
-          </div>
-          <div className="obs-controls">
-            <WorkspaceAsk runtime={mode} label={labels[mode]} />
-            <button data-theme-open aria-label="Theme and branding">
-              <Palette size={18} />
-            </button>
-            <UserMenu bankerName={banker.name} bankerEmail={banker.email} />
-          </div>
-        </header>
-        {children}
-      </div>
+      <header className="study-header">
+        <button className="workspace-toggle" aria-label="Open workspace navigation" aria-expanded={menu} aria-controls="workspace-nav" onClick={() => setMenu(!menu)}>☰</button>
+        <div className="identity"><span className="bank">Horizon</span><span className="wordmark"><i aria-hidden/>Horizon</span></div>
+        <nav id="workspace-nav" aria-label="Workspace" className={menu ? "expanded" : undefined}>
+          {pages.map(({ href,name,Icon }) => <button key={href} aria-current={(href === "/" ? pathname === "/" : pathname.startsWith(href)) ? "page" : undefined}
+            onClick={() => {setMenu(false);router.push(href as "/" | "/ask" | "/analyze");}}><Icon className="glyph"/>{name}</button>)}
+          <button className="rail-utility" data-feed-open onClick={() => setMenu(false)}><Radio className="glyph"/>Live feed</button>
+          <button data-open-telemetry onClick={() => setMenu(false)}><Activity className="glyph"/>Telemetry</button>
+          <button aria-label="Settings" onClick={() => {setMenu(false);openSettings();}}><Settings className="glyph"/>Settings</button>
+        </nav>
+        <div className="controls"><WorkspaceAsk runtime={mode} label={labels[mode]} />
+          <button data-theme-open aria-label="Theme and branding">Theme</button><UserMenu bankerName={banker.name} bankerEmail={banker.email}/></div>
+      </header>
+      {children}
       <dialog
         ref={settings}
         className="obs-dialog"
@@ -231,7 +202,7 @@ export function ObservatoryShell({
             aria-label="Profile presentation"
             onChange={(e) => {
               localStorage.setItem("hz-detail-layout", e.target.value);
-              document.documentElement.dataset.detailLayout = e.target.value;
+              document.body.dataset.panelLayout = document.documentElement.dataset.detailLayout = e.target.value;
             }}
             onFocus={(e) => {
               e.target.value =

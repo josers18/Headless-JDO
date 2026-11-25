@@ -23,24 +23,10 @@ export function AskWorkspace({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid min-h-[calc(100vh-120px)] grid-cols-1 gap-6 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_260px]">
-      <aside className="hidden border-r border-border-soft/40 pt-4 lg:block">
-        <div className="sticky top-[96px] h-[calc(100vh-120px)]">
-          <ThreadList />
-        </div>
-      </aside>
-
-      <div className="relative flex min-w-0 flex-col pb-40">
-        <AskMobileSidebar />
-        <VisualResearch />
-        {children}
-      </div>
-
-      <div className="hidden xl:block">
-        <div className="sticky top-[96px] h-[calc(100vh-120px)] overflow-y-auto">
-          <ContextRail />
-        </div>
-      </div>
+    <div className="research">
+      <aside><ThreadList/></aside><section><div className="research-work">{children}</div>
+        <VisualResearch/><details><summary>Data context and usage</summary><ContextRail/></details>
+      </section>
     </div>
   );
 }

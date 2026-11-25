@@ -1,4 +1,5 @@
 "use client";
+import { CalendarDays as SectionIcon } from "lucide-react";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAgentStream } from "@/lib/client/useAgentStream";
@@ -289,13 +290,7 @@ export function TodaysArc() {
   return (
     <div data-horizon-section="arc">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="flex flex-wrap items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.22em] text-text">
-          <span
-            className={cn(
-              "inline-block h-[6px] w-[6px] rounded-full bg-accent-2/80",
-              isLoading && "animate-glow-pulse"
-            )}
-          />
+        <h2><SectionIcon className="glyph"/>
           Today&apos;s arc
           <InferenceModelBadge meta={inferenceMeta} />
         </h2>
@@ -329,6 +324,9 @@ export function TodaysArc() {
       )}
 
       {arc && nowMs && endMs && !isWrappingUp && (
+        <div>
+          {displayNodes.map(n => <div key={n.id} className="row"><div><small>{new Date(n.start).toLocaleTimeString([], {hour:"numeric",minute:"2-digit",timeZone:tz})}</small><p><BriefRichText text={n.title} clientId={arcRowClientId(n)} probeCoListedNames/></p></div><button onClick={() => activateNode(n)}>Open</button></div>)}
+          <details><summary>Full schedule and timeline</summary>
         <div className="mt-6 animate-fade-rise rounded-xl border border-border-soft bg-surface px-5 py-5">
           <div className="overflow-x-auto overscroll-x-contain pb-2 [-webkit-overflow-scrolling:touch] snap-x snap-mandatory md:snap-none md:overflow-visible">
             <div className="relative min-w-[min(100%,520px)] snap-center md:min-w-0">
@@ -446,6 +444,7 @@ export function TodaysArc() {
             </div>
           </div>
         </div>
+        </details></div>
       )}
 
       {/* ISSUE 2 (A) — Wrapping-up state. Replaces the timeline

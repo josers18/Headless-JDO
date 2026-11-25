@@ -96,11 +96,11 @@ export function SectionRail() {
     el.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  return <nav className="obs-index" aria-label="Section navigation" hidden={overlayOpen}>
-    <ol>{SECTIONS.map(({id, label, icon: Icon}) => <li key={id}>
-      <button onClick={() => jumpTo(id)} aria-current={id === active ? "location" : undefined}>
-        <Icon size={16}/>{label}
+  return <nav className="section-rail" aria-label="Section navigation" hidden={overlayOpen}>
+    {SECTIONS.map(({id, label, icon: Icon}) =>
+      <button key={id} onClick={() => jumpTo(id)} aria-current={id === active ? "location" : undefined}>
+        <Icon className="glyph" size={16}/>{label}
       </button>
-    </li>)}</ol>
+    )}
   </nav>;
 }

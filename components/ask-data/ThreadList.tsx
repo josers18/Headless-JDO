@@ -106,7 +106,7 @@ export function ThreadList({ onSelect }: { onSelect?: () => void } = {}) {
 
   return (
     <div className="flex h-full flex-col gap-4 overflow-y-auto pb-8">
-      <button
+      <div className="head"><h3>Saved threads</h3><button
         type="button"
         onClick={createThread}
         className="mx-2 mt-1 flex items-center justify-between gap-2 rounded-lg border border-border-soft bg-surface/60 px-3 py-2.5 text-[13px] text-text-muted transition hover:border-accent/50 hover:text-text"
@@ -115,7 +115,7 @@ export function ThreadList({ onSelect }: { onSelect?: () => void } = {}) {
           <Plus size={14} />
           New thread
         </span>
-      </button>
+      </button></div>
 
       {state.kind === "loading" && (
         <div className="px-4 text-[12px] text-text-muted">Loading…</div>
@@ -163,8 +163,8 @@ export function ThreadList({ onSelect }: { onSelect?: () => void } = {}) {
                   <li
                     key={t.id}
                     className={cn(
-                      "group/tl relative flex items-center gap-1 px-2",
-                      active && "bg-surface-raised"
+                      "thread-item group/tl",
+                      active && "selected"
                     )}
                   >
                     <Link

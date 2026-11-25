@@ -60,7 +60,7 @@ export function ModelList({ onSelect }: { onSelect?: () => void } = {}) {
   }, [state, query]);
 
   return (
-    <div className="flex h-full flex-col gap-3 overflow-y-auto pb-8">
+    <div className="items"><h3>Semantic models</h3>
       <div className="px-2 pt-1">
         <label className="flex items-center gap-2 rounded-lg border border-border-soft bg-surface/60 px-3 py-2 text-[13px] text-text-muted focus-within:border-accent/60 focus-within:text-text">
           <Search size={13} />
@@ -121,7 +121,7 @@ export function ModelList({ onSelect }: { onSelect?: () => void } = {}) {
                       model selection is a URL change, which we want to
                       feel instant even if an analyze turn is running. */}
                   <a
-                    href={`/analyze/${m.id}`}
+                    data-study-model href={`/analyze/${m.id}`}
                     onClick={() => onSelect?.()}
                     className={cn(
                       "flex flex-col gap-0.5 px-4 py-2.5 text-left transition",

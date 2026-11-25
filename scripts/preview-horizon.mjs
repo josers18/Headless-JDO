@@ -65,7 +65,7 @@ const server=http.createServer(async(req,res)=>{
       res.writeHead(200,{'Content-Type':response.headers.get('content-type'),'Cache-Control':'private, max-age=3600'}).end(Buffer.from(await response.arrayBuffer()));return;
     }
     const name=url.pathname.slice(1)||'horizon.html';
-    const path=name==='public/horizon-telemetry.js'?new URL('../public/horizon-telemetry.js',import.meta.url):name==='public/horizon-visuals.js'?new URL('../public/horizon-visuals.js',import.meta.url):name==='app/themes.css'?new URL('../app/themes.css',import.meta.url):assets.has(name)?new URL(name,design):null;
+    const path=name==='public/observatory/design.css'?new URL('../public/observatory/design.css',import.meta.url):name==='public/horizon-telemetry.js'?new URL('../public/horizon-telemetry.js',import.meta.url):name==='public/horizon-visuals.js'?new URL('../public/horizon-visuals.js',import.meta.url):name==='app/themes.css'?new URL('../app/themes.css',import.meta.url):assets.has(name)?new URL(name,design):null;
     if(!path){res.writeHead(404).end();return}
     const data=await readFile(path);res.writeHead(200,{'Content-Type':mime[name.split('.').at(-1)]+'; charset=utf-8'}).end(data);
   }catch{res.writeHead(502).end()}

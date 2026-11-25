@@ -6,6 +6,7 @@ import { useAgentStream } from "@/lib/client/useAgentStream";
 import { tryParseJson } from "@/lib/client/jsonStream";
 import { InferenceModelBadge } from "@/components/horizon/InferenceModelBadge";
 import { ReasoningTrail } from "@/components/horizon/ReasoningTrail";
+import { useDrafts } from "./DraftsContext";
 import { cn } from "@/lib/utils";
 import { PULSE_REFRESH_EVENT } from "@/lib/client/rightNowSnooze";
 import { dispatchAction } from "@/lib/client/actions/registry";
@@ -94,6 +95,8 @@ function temperatureStyles(t: PulseStripTemperature): {
  * UI v2 T0-1 — single-row flight-deck read; sticky wrapper lives in page.tsx.
  */
 export function PulseStrip() {
+  const {drafts,statuses} = useDrafts();
+  const pending = drafts.filter(d=>!statuses[d.id] || statuses[d.id]?.kind==="idle").length;
   const {
     narrative,
     steps,
@@ -178,7 +181,7 @@ export function PulseStrip() {
   const showTrail = steps.length > 0;
 
   return (
-    <div data-trace-source="Book overview" className="rounded-xl border border-border-soft/70 bg-surface/40 px-3 py-2.5 md:border-0 md:bg-transparent md:px-0 md:py-0">
+    <div data-trace-source="Book overview" className="strip">
       {error && (
         <p className="text-[12px] text-danger/90" role="alert">
           {error}
@@ -260,6 +263,8 @@ export function PulseStrip() {
         </>
       )}
 
+      {pending>0 && <button onClick={()=>document.getElementById("drafts")?.scrollIntoView({behavior:"smooth"})}>{pending} pending {pending===1?"draft":"drafts"}</button>}
+      <label>Sections <select aria-label="Jump to section" value="" onChange={e=>document.getElementById(e.target.value)?.scrollIntoView({behavior:"smooth"})}><option value="">Jump to…</option>{Object.entries({brief:"Morning brief",portfolio:"Portfolio pulse",signals:"Live signals",life:"Life events",queue:"Priority queue",arc:"Today’s arc",drafts:"Draft actions",session:"Activity"}).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
       {showTrail && (
         <div className="mt-2 md:mt-3">
           <ReasoningTrail inferenceMeta={inferenceMeta}

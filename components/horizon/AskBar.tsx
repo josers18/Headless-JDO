@@ -374,6 +374,8 @@ export function AskBar() {
     setActionStatus((s) => ({ ...s, [d.id]: { kind: "dismissed" } }));
   }
 
+  const latestQuestionIndex = lastQuestion ? thread.findLastIndex(m => m.role==="user" && m.content===lastQuestion) : -1;
+  const previousMessages = latestQuestionIndex < 0 ? thread : thread.slice(0,latestQuestionIndex);
   const showPanel = Boolean(
     lastQuestion &&
       (prose || actions.length > 0 || steps.length > 0 || error ||
@@ -381,16 +383,13 @@ export function AskBar() {
   );
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 z-40 flex justify-center px-4 bottom-[max(1.5rem,env(safe-area-inset-bottom,0px))]">
-      <div className="pointer-events-auto flex w-full max-w-[760px] flex-col gap-3">
+    <div className="study-ask">
+      <div className="ask-inner">
+        <div id="ask-conversation">
+        {previousMessages.map((m,i) =>
+          (m.role==="user" || m.role==="assistant") && typeof m.content==="string" && m.content.trim() && <div key={i} className={m.role==="user"?"ask-user":"ask-answer"}><MarkdownView source={m.content}/></div>)}
         {showPanel && (
-          <div
-            className="animate-fade-rise overflow-visible rounded-2xl border border-text/15 shadow-[0_28px_60px_-30px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-md"
-            style={{
-              backgroundColor:
-                "color-mix(in oklab, var(--hz-surface-raised) 92%, white 6%)",
-            }}
-          >
+          <div className="ask-pair">
             <div className="flex items-start justify-between gap-3 border-b border-border-soft/80 bg-black/20 px-5 py-3">
               <div className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-text-muted">
                 <span
@@ -425,7 +424,7 @@ export function AskBar() {
               </div>
             </div>
             <div className="px-5 py-4">
-              <div className="text-[14px] font-medium text-text">{lastQuestion}</div>
+              <div className="ask-user">{lastQuestion}</div>
               {error && (
                 <div className="mt-3 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-[13px] text-danger/90">
                   {error}
@@ -508,27 +507,13 @@ export function AskBar() {
           </div>
         )}
 
+        </div>
         <form
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
           }}
-          className={cn(
-            // The Ask Bar must pop above the cards that share `--hz-surface`.
-            // We over-mix surface-raised with a touch of white via
-            // color-mix() and use a brighter border + inset top-line so
-            // the bar reads as a clearly elevated surface on dark themes
-            // without going chalky on light ones.
-            "group relative flex items-center gap-3 overflow-hidden rounded-2xl border border-text/15 px-4 py-3 shadow-ask-lift backdrop-blur-md transition-all duration-med ease-out",
-            focus
-              ? "border-accent/50 shadow-glow"
-              : "hover:border-text/25",
-            speech.listening && "border-accent/60 shadow-glow"
-          )}
-          style={{
-            backgroundColor:
-              "color-mix(in oklab, var(--hz-surface-raised) 92%, white 6%)",
-          }}
+          id="composer"
         >
           {/* Ambient accent gradient on focus — sits underneath the input. */}
           <div

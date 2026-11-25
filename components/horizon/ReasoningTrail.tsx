@@ -110,12 +110,12 @@ export function ReasoningTrail({
 
   return (
     <div className="obs-trace-entry">
-      <button type="button" className="obs-trace-link" aria-haspopup="dialog" onClick={e => {
+      <button type="button" className="trace-link obs-trace-link" aria-haspopup="dialog" onClick={e => {
         const section = e.currentTarget.closest("[data-trace-source],[data-horizon-section]");
         const label = section?.getAttribute("data-trace-source") || section?.querySelector("h2")?.textContent || section?.getAttribute("data-horizon-section");
         setSource(label || document.querySelector("main h1")?.textContent || "Workspace");
         setOpen(true);
-      }}><Activity size={15} />Reasoning trail</button>
+      }}><Activity className="glyph" size={15} />Reasoning trail</button>
       {open && <dialog ref={dialog} className="obs-trace" aria-label="Reasoning trail" onClose={() => setOpen(false)}>
         <header><div><small>{source}</small><h2>Reasoning trail</h2></div>
           <button type="button" aria-label="Close reasoning trail" onClick={() => dialog.current?.close()}><X size={24}/></button></header>

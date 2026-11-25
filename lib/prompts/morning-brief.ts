@@ -288,7 +288,7 @@ for this request the correct value is: ${
 {
   "greeting": "Good morning, ${firstName}.",
   "items": [
-    { "headline": "...", "why": "...", "suggested_action": "...", "right_now_cta": "Update stage", "sources": ["data_360"|"salesforce_crm"|"tableau_next"], "client_id": "...?", "client_name": "...?", "entity_links": [{"client_id":"...","client_name":"..."}] }
+    { "headline": "...", "why": "...", "suggested_action": "...", "conversation_opener": "One suggested question the banker could ask this client, grounded in the cited development.", "right_now_cta": "Update stage", "sources": ["data_360"|"salesforce_crm"|"tableau_next"], "client_id": "...?", "client_name": "...?", "entity_links": [{"client_id":"...","client_name":"..."}] }
   ],
   "signoff": "One line, slightly personal, time-aware.",
   "right_now_index": 0,

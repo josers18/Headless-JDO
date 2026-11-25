@@ -229,7 +229,7 @@ function KindIcon({ kind }: { kind: DraftAction["kind"] }) {
 }
 
 export function DraftActionCard({
-  draft,
+  draft: original,
   index,
   status,
   onApprove,
@@ -239,10 +239,13 @@ export function DraftActionCard({
   draft: StreamedDraft;
   index: number;
   status: DraftCardStatus;
-  onApprove: () => void;
+  onApprove: (draft:StreamedDraft) => void;
   onDismiss: () => void;
   compact?: boolean;
 }) {
+  const [edits,setEdits] = useState<Partial<Pick<StreamedDraft,"kind"|"title"|"body">>>({});
+  const draft = {...original,...edits};
+  const review = useRef<HTMLDialogElement>(null);
   const [overflowMenuOpen, setOverflowMenuOpen] = useState(false);
   const base = useSfInstanceUrl();
   const targetHref =
@@ -252,15 +255,6 @@ export function DraftActionCard({
 
   const stagger =
     index === 0 ? "stagger-1" : index === 1 ? "stagger-2" : "stagger-3";
-  const kindColor =
-    draft.kind === "email"
-      ? "from-accent/25 to-transparent"
-      : draft.kind === "call"
-        ? "from-accent-2/25 to-transparent"
-        : draft.kind === "update"
-          ? "from-accent-warm/20 to-transparent"
-          : "from-emerald-400/18 to-transparent";
-
   if (compact) {
     return (
       <div
@@ -308,7 +302,7 @@ export function DraftActionCard({
                 </button>
                 <button
                   type="button"
-                  onClick={onApprove}
+                  onClick={()=>onApprove(draft)}
                   className="min-h-[44px] min-w-[44px] rounded-md bg-accent-sheen px-2.5 text-[11px] font-medium text-bg shadow-glow md:min-h-0 md:min-w-0"
                 >
                   <Check size={12} className="mx-auto md:mx-0" />
@@ -333,27 +327,8 @@ export function DraftActionCard({
   }
 
   return (
-    <li
-      className={cn(
-        /** `overflow-visible` — overflow menu must not be clipped by the card */
-        "group relative animate-fade-rise overflow-visible rounded-xl border border-border-soft bg-surface",
-        overflowMenuOpen && "z-[210]",
-        stagger
-      )}
-    >
-      <div
-        className={cn(
-          "pointer-events-none absolute inset-x-0 top-0 h-20 rounded-t-xl bg-gradient-to-b",
-          kindColor
-        )}
-        aria-hidden
-      />
-      <div
-        className="pointer-events-none absolute inset-0 rounded-xl bg-card-sheen"
-        aria-hidden
-      />
-
-      <div className="relative p-5">
+    <li className={cn("draft-card",overflowMenuOpen && "relative z-[210]")}>
+      <div>
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <span
@@ -398,21 +373,21 @@ export function DraftActionCard({
           )}
         </div>
 
-        <div className="mt-3 text-[15px] font-medium leading-snug text-text">
+        <h3>
           <BriefRichText
             text={stripDraftDisplayNoise(draft.title)}
             clientId={draft.target_id}
             linkClassName="font-semibold"
             probeCoListedNames
           />
-        </div>
-        <p className="mt-1.5 whitespace-pre-wrap text-[13px] leading-relaxed text-text-muted">
+        </h3>
+        <blockquote className="mt-1.5 whitespace-pre-wrap text-[13px] leading-relaxed text-text-muted">
           <BriefRichText
             text={stripDraftDisplayNoise(draft.body)}
             clientId={draft.target_id}
             probeCoListedNames
           />
-        </p>
+        </blockquote>
         {draft.rationale && (
           <div className="mt-3 flex items-start gap-2 text-[12px] italic text-text-muted/80">
             <Sparkles
@@ -429,11 +404,21 @@ export function DraftActionCard({
           </div>
         )}
 
+        <button type="button" className="review" onClick={()=>review.current?.showModal()}>{status.kind==="idle"?"Review draft":"View action"}</button>
+        <dialog ref={review} aria-label="Review draft"><div className="drawerhead"><small>{draft.kind}</small><button aria-label="Close draft" className="drawer-x" onClick={()=>review.current?.close()}>×</button></div><h2>Review draft</h2>
+        {status.kind==="idle" ? <>
+          <label className="field">Action type<select value={draft.kind} onChange={e=>setEdits({...edits,kind:e.target.value as StreamedDraft["kind"]})}>
+            <option value="call">Call script</option><option value="email">Email</option><option value="task">Task</option><option value="update">Record update</option>
+          </select></label>
+          <label className="field">Title<input maxLength={255} value={draft.title} onChange={e=>setEdits({...edits,title:e.target.value})}/></label>
+          <label className="field">Draft text<textarea maxLength={32000} value={draft.body} onChange={e=>setEdits({...edits,body:e.target.value})}/></label>
+        </> : <><h3>{draft.title}</h3><p>{draft.body}</p></>}
+        {targetHref && <a href={targetHref} target="_blank" rel="noreferrer">Open related {draft.target_object.toLowerCase()}</a>}
         <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
-          {status.kind === "idle" && (
+          {status.kind === "idle" && draft.body.trim() && draft.title.trim() && (
             <DraftIdleActions
               draft={draft}
-              onApprove={onApprove}
+              onApprove={()=>onApprove(draft)}
               onDismiss={onDismiss}
               onOverflowOpenChange={setOverflowMenuOpen}
             />
@@ -460,6 +445,7 @@ export function DraftActionCard({
             </div>
           )}
         </div>
+        </dialog>
       </div>
     </li>
   );

@@ -416,69 +416,11 @@ export function ClientDetailSheet({
         className="relative h-full w-full max-w-[600px] overflow-y-auto border-l border-border-soft bg-surface animate-fade-rise"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Ambient hero glow at the top of the sheet */}
-        <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-[220px] bg-hero-glow drift"
-          aria-hidden
-        />
-
-        <div className="relative px-8 pb-16 pt-8">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0 flex-1 pr-4">
-              {recordHref &&
-              plainText(detail?.name ?? clientName).trim() ? (
-                <a
-                  href={recordHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block truncate text-[11px] font-medium uppercase tracking-[0.18em] text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent"
-                >
-                  {plainText(detail?.name ?? clientName).trim()}
-                </a>
-              ) : (
-                <div className="font-mono text-[11px] uppercase tracking-[0.2em] text-text-muted">
-                  <TextWithSalesforceIds text={`client · ${clientId}`} />
-                </div>
-              )}
-              <div className="mt-0.5 truncate font-mono text-[9px] uppercase tracking-[0.14em] text-text-muted/55">
-                {clientId}
-              </div>
-            </div>
-            <div className="flex shrink-0 flex-col items-end gap-2">
-              <InferenceModelBadge meta={inferenceMeta} />
-              <button
-                onClick={onClose}
-                className="rounded-md p-1.5 text-text-muted transition hover:bg-surface2 hover:text-text"
-                aria-label="Close"
-              >
-                <X size={24} />
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-8 flex items-start gap-4">
-            <div className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-accent-sheen font-display text-[18px] font-semibold text-bg shadow-glow">
-              {initials || "—"}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="font-display text-[30px] leading-tight tracking-tight text-text text-balance">
-                {detail?.name ?? clientName ? (
-                  recordHref ? (
-                    <a
-                      href={recordHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-inherit decoration-accent/40 underline-offset-4 hover:underline"
-                    >
-                      {plainText(detail?.name ?? clientName)}
-                    </a>
-                  ) : (
-                    (detail?.name ?? clientName)
-                  )
-                ) : (
-                  <span className="inline-block h-[1em] w-[60%] rounded shimmer" />
-                )}
-              </div>
+        <article className="client-profile">
+          <div className="drawerhead"><small>Customer profile</small><button className="drawer-x" aria-label="Close" onClick={onClose}><X size={24}/></button></div>
+          <div className="client-cover"><span className="client-monogram">{initials || "—"}</span>
+            <div className="client-heading"><small>{clientId}</small><h2>{recordHref ? <a href={recordHref} target="_blank" rel="noopener noreferrer">{plainText(detail?.name ?? clientName) || "Customer"}</a> : plainText(detail?.name ?? clientName) || "Customer"}</h2></div>
+          </div><div className="client-overview"><div className="client-event"><div><h3>Relationship overview</h3>
               {detail?.summary ? (
                 <p className="mt-2 max-w-prose text-[14px] leading-relaxed text-text-muted">
                   <BriefRichText
@@ -497,7 +439,7 @@ export function ClientDetailSheet({
               {/* C-2 — Prep me / Why now? / Draft email entry points right
                   under the summary so the banker can pivot to action
                   without scrolling. Routes through the action registry. */}
-              <div className="mt-4 flex flex-wrap gap-2">
+              </div></div><div className="client-tools">
                 <button
                   type="button"
                   onClick={() =>
@@ -541,9 +483,7 @@ export function ClientDetailSheet({
                 >
                   Draft email
                 </button>
-              </div>
-            </div>
-          </div>
+              </div></div>
 
           {error && (
             <div className="mt-5 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-[13px] text-danger/90">
@@ -552,7 +492,7 @@ export function ClientDetailSheet({
           )}
 
           {detail?.profile && (
-            <div className="mt-7 grid grid-cols-3 gap-3">
+            <div className="facts">
               <ProfileCell label="Segment" value={detail.profile.segment} />
               <ProfileCell label="Since" value={detail.profile.relationship_since} />
               <ProfileCell label="AUM" value={detail.profile.total_aum} />
@@ -565,7 +505,7 @@ export function ClientDetailSheet({
                 {detail.kpis.map((k, i) => (
                   <div
                     key={i}
-                    className="relative overflow-hidden rounded-xl border border-border-soft bg-surface p-4"
+                    className="client-balance"
                   >
                     <div className="pointer-events-none absolute inset-0 bg-card-sheen opacity-50" aria-hidden />
                     <div className="relative flex items-center justify-between">
@@ -599,7 +539,7 @@ export function ClientDetailSheet({
             <Section title="Open opportunities">
               <ul className="divide-y divide-border-soft">
                 {detail.opportunities.map((o) => (
-                  <li key={o.id} className="flex items-start justify-between gap-4 py-3">
+                  <li key={o.id} className="client-record">
                     <div>
                       <RecordNameLink
                         id={o.id}
@@ -741,7 +681,7 @@ export function ClientDetailSheet({
               />
             </div>
           )}
-        </div>
+        </article>
       </aside>
     </div>, document.body
   );
@@ -755,13 +695,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <div className="mt-10">
-      <div className="mb-3 flex items-center gap-2 text-[11px] uppercase tracking-[0.22em] text-text-muted">
-        <span className="inline-block h-[6px] w-[6px] rounded-full bg-accent/50" />
-        {title}
-      </div>
-      {children}
-    </div>
+    <section className="profile-section"><h3>{title}</h3>{children}</section>
   );
 }
 
@@ -773,15 +707,7 @@ function ProfileCell({
   value: string | null | undefined;
 }) {
   return (
-    <div className="relative overflow-hidden rounded-xl border border-border-soft bg-surface px-3 py-2.5">
-      <div className="pointer-events-none absolute inset-0 bg-card-sheen opacity-60" aria-hidden />
-      <div className="relative text-[10px] uppercase tracking-[0.14em] text-text-muted">
-        {label}
-      </div>
-      <div className="relative mt-1 text-[13px] font-medium text-text">
-        {value ?? "—"}
-      </div>
-    </div>
+    <dl><dt>{label}</dt><dd>{plainText(value) || "—"}</dd></dl>
   );
 }
 

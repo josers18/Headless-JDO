@@ -264,8 +264,6 @@ function LiveTurn({
   const isStreaming = stream.state === "streaming";
   const hasNarrative = stream.narrative.length > 0;
   const hasTrace = stream.trace.length > 0;
-  const hasCharts = stream.charts.length > 0;
-  const hasTables = stream.tables.length > 0;
 
   // Cross-reference metrics against the live narrative. Chips only
   // render once the stream has completed — during streaming the
@@ -307,11 +305,7 @@ function LiveTurn({
         </div>
       )}
 
-      {/* Charts supersede tables when available. */}
-      {hasCharts
-        ? stream.charts.map((c, i) => <ChartRenderer key={i} spec={c} />)
-        : hasTables &&
-          stream.tables.map((t, i) => <AnalyzeTable key={i} table={t} />)}
+      <AnalysisResult charts={stream.charts} tables={stream.tables}/>
 
       {referenced.length > 0 && (
         <MetricChips modelId={modelId} metrics={referenced} />
@@ -360,9 +354,7 @@ function FinishedTurnView({
         </div>
       )}
 
-      {turn.charts.length > 0
-        ? turn.charts.map((c, i) => <ChartRenderer key={i} spec={c} />)
-        : turn.tables.map((t, i) => <AnalyzeTable key={i} table={t} />)}
+      <AnalysisResult charts={turn.charts} tables={turn.tables}/>
 
       {referenced.length > 0 && (
         <MetricChips modelId={modelId} metrics={referenced} />
@@ -417,9 +409,7 @@ function PersistedAnalysis({
         </div>
       )}
 
-      {charts.length > 0
-        ? charts.map((c, i) => <ChartRenderer key={i} spec={c} />)
-        : tables.map((t, i) => <AnalyzeTable key={i} table={t} />)}
+      <AnalysisResult charts={charts} tables={tables}/>
 
       {referenced.length > 0 && (
         <MetricChips modelId={modelId} metrics={referenced} />
@@ -518,3 +508,17 @@ function extractCharts(blocks: PersistedBlock[]): ChartSpec[] {
   return out;
 }
 
+
+function AnalysisResult({ charts, tables }: { charts:ChartSpec[]; tables:AnalyzeTableType[] }) {
+  const [showRows,setShowRows] = useState(false);
+  const sources = tables.length ? tables : charts.filter(chart => chart.props.data?.length).map(chart => ({
+    caption:chart.title,
+    columns:Array.from(new Set(chart.props.data.flatMap(row=>Object.keys(row)))),
+    rows:chart.props.data,
+  }));
+  if (!charts.length && !sources.length) return null;
+  return <section>
+    {charts.length>0 && sources.length>0 && <div className="actions"><button type="button" aria-pressed={showRows} onClick={()=>setShowRows(!showRows)}>{showRows?"Show chart":"Show data table"}</button></div>}
+    {charts.length && !showRows ? charts.map((chart,i)=><ChartRenderer key={i} spec={chart}/>) : sources.map((table,i)=><AnalyzeTable key={i} table={table}/>)}
+  </section>;
+}

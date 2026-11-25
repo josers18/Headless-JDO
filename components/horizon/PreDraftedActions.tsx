@@ -1,4 +1,5 @@
 "use client";
+import { PencilLine as SectionIcon } from "lucide-react";
 
 import { useEffect } from "react";
 import { cn } from "@/lib/utils";
@@ -14,7 +15,7 @@ import { useSectionContentReporter } from "./SectionContentPresence";
 export function PreDraftedActions() {
   const {
     inferenceMeta,
-    orphanDrafts,
+
     drafts,
     steps,
     iterationUsage,
@@ -38,14 +39,7 @@ export function PreDraftedActions() {
   return (
     <div data-horizon-section="drafts">
       <div className="flex items-baseline justify-between">
-        <h2 className="flex flex-wrap items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.22em] text-text">
-          <span
-            className={cn(
-              "inline-block h-[6px] w-[6px] rounded-full bg-accent/80",
-              (state === "streaming" || draftsKickoffPending) &&
-                "animate-glow-pulse"
-            )}
-          />
+        <h2><SectionIcon className="glyph"/>
           Pre-drafted actions
           <InferenceModelBadge meta={inferenceMeta} />
         </h2>
@@ -70,16 +64,6 @@ export function PreDraftedActions() {
       )}
 
       {!isLoading &&
-        orphanDrafts.length === 0 &&
-        state !== "streaming" &&
-        !error &&
-        drafts.length > 0 && (
-          <p className="mt-6 max-w-prose text-[14px] leading-relaxed text-text-muted">
-            Drafts for priority clients appear inline on the queue above.
-          </p>
-        )}
-
-      {!isLoading &&
         drafts.length === 0 &&
         state !== "streaming" &&
         !error && (
@@ -88,9 +72,9 @@ export function PreDraftedActions() {
           </p>
         )}
 
-      {orphanDrafts.length > 0 && (
-        <ul className="mt-6 space-y-3">
-          {orphanDrafts.map((d, idx) => {
+      {drafts.length > 0 && (
+        <ul className="draft-grid">
+          {drafts.map((d, idx) => {
             const st = statuses[d.id] ?? { kind: "idle" as const };
             if (st.kind === "dismissed") return null;
             return (
@@ -99,7 +83,7 @@ export function PreDraftedActions() {
                 draft={d}
                 index={idx}
                 status={st}
-                onApprove={() => void approve(d)}
+                onApprove={approve}
                 onDismiss={() => dismiss(d)}
               />
             );
