@@ -1,8 +1,7 @@
 "use client";
-import { PencilLine as SectionIcon } from "lucide-react";
+import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 
 import { useEffect } from "react";
-import { cn } from "@/lib/utils";
 import { InferenceModelBadge } from "./InferenceModelBadge";
 import { ReasoningTrail } from "./ReasoningTrail";
 import { DraftActionCard } from "./DraftActionCard";
@@ -39,7 +38,7 @@ export function PreDraftedActions() {
   return (
     <div data-horizon-section="drafts">
       <div className="flex items-baseline justify-between">
-        <h2><SectionIcon className="glyph"/>
+        <h2><StudyGlyph kind="write"/>
           Pre-drafted actions
           <InferenceModelBadge meta={inferenceMeta} />
         </h2>

@@ -1,31 +1,34 @@
 "use client";
-import {createPortal} from "react-dom";
+import { StudyGlyph } from "./StudyGlyph";
+import { createPortal } from "react-dom";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { dispatchHorizonFocusClient } from "@/lib/client/horizonEvents";
 import { dispatchAction } from "@/lib/client/actions/registry";
-import { ArrowDownRight, ArrowUpRight, Check, Loader2, Minus, X } from "lucide-react";
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  Check,
+  Loader2,
+  Minus,
+  X,
+} from "lucide-react";
 import { useAgentStream } from "@/lib/client/useAgentStream";
 import { tryParseJson } from "@/lib/client/jsonStream";
-import {
-  readCachedClientDetail,
-  writeCachedClientDetail,
-} from "@/lib/client/clientDetailCache";
+import { readCachedClientDetail, writeCachedClientDetail } from "@/lib/client/clientDetailCache";
 import { cn, plainText } from "@/lib/utils";
-import { InferenceModelBadge } from "./InferenceModelBadge";
 import { ReasoningTrail } from "./ReasoningTrail";
-import { TextWithSalesforceIds } from "./TextWithSalesforceIds";
 import { BriefRichText } from "./BriefRichText";
 import { useSfInstanceUrl } from "./SfInstanceProvider";
-import {
-  inferSalesforceObjectFromId,
-  lightningRecordViewUrl,
-} from "@/lib/salesforce/recordLink";
-import type { DraftAction, McpServerName } from "@/types/horizon";
-import {
-  extractRecordIdFromActionResult,
-  type DraftCardStatus,
-} from "@/components/horizon/DraftActionCard";
+import { inferSalesforceObjectFromId, lightningRecordViewUrl } from "@/lib/salesforce/recordLink";
+import type { DraftAction,McpServerName } from "@/types/horizon";
+import { extractRecordIdFromActionResult, type DraftCardStatus } from "@/components/horizon/DraftActionCard";
 
 function RecordNameLink({
   id,
@@ -414,7 +417,7 @@ export function ClientDetailSheet({
           <div className="drawerhead"><small>Customer profile</small><button className="drawer-x" aria-label="Close" onClick={onClose}><X size={24}/></button></div>
           <div className="client-cover"><span className="client-monogram">{initials || "—"}</span>
             <div className="client-heading"><small>{clientId}</small><h2>{recordHref ? <a href={recordHref} target="_blank" rel="noopener noreferrer">{plainText(detail?.name ?? clientName) || "Customer"}</a> : plainText(detail?.name ?? clientName) || "Customer"}</h2></div>
-          </div><div className="client-overview"><div className="client-event"><div><h3>Relationship overview</h3>
+          </div><div className="client-overview"><div className="client-event"><span className="client-event-icon"><StudyGlyph kind="life"/></span><div><h3>Relationship overview</h3>
               {detail?.summary ? (
                 <p className="mt-2 max-w-prose text-[14px] leading-relaxed text-text-muted">
                   <BriefRichText
@@ -533,7 +536,7 @@ export function ClientDetailSheet({
             <Section title="Open opportunities">
               <ul className="divide-y divide-border-soft">
                 {detail.opportunities.map((o) => (
-                  <li key={o.id} className="client-record">
+                  <li key={o.id} className="client-record"><StudyGlyph kind="pipeline"/>
                     <div>
                       <RecordNameLink
                         id={o.id} fields={{Stage:o.stage,Amount:o.amount,"Close date":o.close_date}}
@@ -563,8 +566,8 @@ export function ClientDetailSheet({
                 {detail.tasks.map((t) => (
                   <li
                     key={t.id}
-                    className="flex items-start justify-between gap-3 text-[13px]"
-                  >
+                    className="client-record"
+                  ><StudyGlyph kind="task"/>
                     <RecordNameLink
                       id={t.id} fields={{Status:t.status,"Due date":t.due_date}}
                       label={t.subject}
@@ -587,8 +590,8 @@ export function ClientDetailSheet({
                 {detail.cases.map((c) => (
                   <li
                     key={c.id}
-                    className="flex items-start justify-between gap-3 text-[13px]"
-                  >
+                    className="client-record"
+                  ><StudyGlyph kind="case"/>
                     <RecordNameLink
                       id={c.id} fields={{Status:c.status,Priority:c.priority}}
                       label={c.subject}

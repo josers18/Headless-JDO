@@ -1,5 +1,6 @@
 "use client";
 
+import { StudyGlyph } from "./StudyGlyph";
 import { useEffect, useRef, useState } from "react";
 import {
   Check,
@@ -16,10 +17,7 @@ import { cn } from "@/lib/utils";
 import { stripDraftDisplayNoise } from "@/lib/client/stripSalesforceIds";
 import { tryParseJson } from "@/lib/client/jsonStream";
 import type { DraftAction } from "@/types/horizon";
-import {
-  inferSalesforceObjectFromId,
-  lightningRecordViewUrl,
-} from "@/lib/salesforce/recordLink";
+import { inferSalesforceObjectFromId, lightningRecordViewUrl } from "@/lib/salesforce/recordLink";
 import { BriefRichText } from "./BriefRichText";
 import { useSfInstanceUrl } from "./SfInstanceProvider";
 import { dispatchAction } from "@/lib/client/actions/registry";
@@ -329,30 +327,8 @@ export function DraftActionCard({
   return (
     <li className={cn("draft-card",overflowMenuOpen && "relative z-[210]")}>
       <div>
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span
-              className={cn(
-                "flex h-7 w-7 items-center justify-center rounded-full",
-                draft.kind === "email" && "bg-accent/15 text-accent",
-                draft.kind === "call" && "bg-accent-2/15 text-accent-2",
-                draft.kind === "update" && "bg-accent-warm/15 text-accent-warm",
-                draft.kind === "task" && "bg-emerald-400/15 text-emerald-300"
-              )}
-            >
-              <KindIcon kind={draft.kind} />
-            </span>
-            <div
-              className="flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-text-muted"
-              title={
-                typeof draft.confidence === "number"
-                  ? `Internal fit estimate: ${Math.round(draft.confidence)}%`
-                  : undefined
-              }
-            >
-              <span>{draft.kind}</span>
-            </div>
-          </div>
+        <div className="head">
+          <span className="draft-kind" title={typeof draft.confidence==="number" ? `Fit estimate: ${Math.round(draft.confidence*100)}%` : undefined}><StudyGlyph kind={draft.kind==="update"?"write":draft.kind}/>{draft.kind==="call"?"Call script":draft.kind}</span>
           {targetHref ? (
             <a
               href={targetHref}
@@ -381,7 +357,7 @@ export function DraftActionCard({
             probeCoListedNames
           />
         </h3>
-        <blockquote className="mt-1.5 whitespace-pre-wrap text-[13px] leading-relaxed text-text-muted">
+        <blockquote>
           <BriefRichText
             text={stripDraftDisplayNoise(draft.body)}
             clientId={draft.target_id}

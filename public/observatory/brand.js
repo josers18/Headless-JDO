@@ -63,7 +63,7 @@ const horizonPalettes = [
 // Standalone design preferences. The catalog shares its tokens with the application.
 const brandKey='horizon.design.preferences.v2';
 const baseThemes=[{id:'observatory-dark',name:'Observatory dark',mode:'dark'},{id:'observatory-light',name:'Observatory light',mode:'light'}];
-let prefs={active:(horizonPalettes.find(t=>t.id===localStorage.getItem("hz-theme"))?.id||'observatory-dark'),disabled:[],brands:[]};
+let prefs={active:'observatory-dark',disabled:[],brands:[]};
 try{const saved=JSON.parse(localStorage.getItem(brandKey));if(saved&&Array.isArray(saved.brands)&&Array.isArray(saved.disabled))prefs=saved}catch{}
 let extraction=null;
 let themeTab=prefs.brands.some(t=>t.id===prefs.active)?'custom':'presets';
@@ -204,7 +204,7 @@ async function fetchWebsiteColors(host){
   return [];
 }
 function brandIdentity(current){
-  return prefs.labels?.[current.id]||{name:current.brandName||'Horizon',show:true};
+  return prefs.labels?.[current.id]||{name:current.brandName||'Cumulus Bank',show:true};
 }
 function applyPalette(preview){
   const activeClient=document.querySelector('[data-horizon-overlay="client-detail"]')?.dataset.customer;
@@ -215,21 +215,31 @@ function applyPalette(preview){
   document.documentElement.style.colorScheme=current.mode;
   document.documentElement.dataset.theme=current.id;
   for(const token of Object.keys(colorRoles))body.style.removeProperty('--'+token);
+  if(current.bg){
+    for(const [token,css,value] of [['paper','bg',current.bg],['surface','surface',current.surface],['violet','accent',current.accent],['ink','text',current.ink||(current.mode==='light'?'#202332':'#f2f3f7')],['muted','text-muted',current.mode==='light'?'#515467':'#bfc2cd'],['rule','border',current.mode==='light'?'#cfcfd7':'#444452']])
+      body.style.setProperty('--'+token,getComputedStyle(document.documentElement).getPropertyValue('--hz-'+css).trim() || value);
+  }
+  let paper=current.bg,surface=current.surface;
+  if(current.brandName){
+    const generated=brandSurfaces(current.accent,current.mode);
+    // Older saved brands used the original preview colors until manually edited.
+    const oldBase=current.mode==='dark'?['#191b29','#232637']:['#f5f3f8','#ffffff'];
+    const dark=current.mode==='dark';
+    const oldAuto=[mixHex(dark?'#101216':'#ffffff',current.accent,dark?.22:.085),mixHex(dark?'#202329':'#ffffff',current.accent,dark?.25:.035)];
+    paper=(current.bg===oldAuto[0]||(!current.structural&&current.bg===oldBase[0]))?generated.bg:current.bg;
+    surface=(current.surface===oldAuto[1]||(!current.structural&&current.surface===oldBase[1]))?generated.surface:current.surface;
+    body.style.setProperty('--paper',paper);body.style.setProperty('--surface',surface);
+  }
+  if(current.accent){
+    const chrome=mixHex(surface,current.accent,.06);
+    const readable=readableAccent(current.accent,[paper,surface,chrome,mixHex(surface,current.accent,.13)],current.mode==='dark');
+    body.style.setProperty('--violet',readable);
+  }
+  if(current.brandName)for(const [key,value] of Object.entries(roleValues({...current,bg:paper,surface})))body.style.setProperty('--'+key,value);
   const root=document.documentElement;
-  const dark=current.mode==='dark';
-  const paper=current.bg||(dark?'#191b29':'#f5f3f8');
-  const surface=current.surface||(dark?'#232637':'#ffffff');
-  const accent=current.accent||(dark?'#d4bdf0':'#67438a');
-  const values=roleValues({...current,bg:paper,surface,accent});
-  const mapping={bg:'paper',surface:'surface',border:'rule','border-soft':'rule',text:'ink','text-muted':'muted','text-dim':'muted',accent:'violet','accent-2':'brand-secondary','accent-warm':'gold',success:'jade',warn:'gold','chart-1':'brand-series'};
-  for(const [k,v] of Object.entries(values))root.style.setProperty('--'+k,v);
-  for(const [k,role] of Object.entries(mapping))root.style.setProperty('--hz-'+k,values[role]);
-  root.style.setProperty('--hz-surface2',values.chrome);
-  root.style.setProperty('--hz-bg-elevated',values.surface);
-  root.style.setProperty('--hz-accent-dim',values.violet);
-  root.style.setProperty('--bg',values.paper);
-  root.style.setProperty('--text',values.ink);
-  root.classList.toggle('dark',dark);
+  root.classList.toggle('dark',current.mode==='dark');
+  const mapping={bg:'paper',surface:'surface',surface2:'chrome','bg-elevated':'surface',border:'rule','border-soft':'rule',text:'ink','text-muted':'muted','text-dim':'muted',accent:'violet','accent-dim':'violet','accent-2':'brand-secondary, var(--violet)','accent-warm':'gold',success:'jade',warn:'gold','chart-1':'brand-series, var(--blue)'};
+  for(const [key,role] of Object.entries(mapping))body.style.setProperty('--hz-'+key,'var(--'+role+')');
   const identity=brandIdentity(current);
   const bank=document.querySelector('.bank');if(!bank)return;bank.replaceChildren();bank.setAttribute('aria-label',identity.name);
   const mark=document.createElement('span');mark.className='customer-mark';bank.append(mark);

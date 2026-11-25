@@ -1,18 +1,10 @@
 "use client";
 
+import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 import { ClientDetailSheet } from "./ClientDetailSheet";
 import Script from "next/script";
 
-import {
-  Activity,
-  ChartNoAxesCombined,
-  MessageSquare,
-  Palette,
-  Settings,
-  Sunrise,
-  X,
-  Radio,
-} from "lucide-react";
+import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { WorkspaceAsk } from "./WorkspaceAsk";
@@ -25,10 +17,10 @@ const labels = {
   models: "Agentforce Models API",
 };
 const pages = [
-  { href: "/", name: "Today", Icon: Sunrise },
-  { href: "/ask", name: "Ask My Data", Icon: MessageSquare },
-  { href: "/analyze", name: "Analyze", Icon: ChartNoAxesCombined },
-];
+  { href: "/", name: "Today", mark: "brief" },
+  { href: "/ask", name: "Ask My Data", mark: "ask" },
+  { href: "/analyze", name: "Analyze", mark: "pipeline" },
+] as const;
 export function ObservatoryShell({
   mode,
   model,
@@ -138,11 +130,11 @@ export function ObservatoryShell({
         <button className="workspace-toggle" aria-label="Open workspace navigation" aria-expanded={menu} aria-controls="workspace-nav" onClick={() => setMenu(!menu)}>☰</button>
         <div className="identity"><span className="bank">Horizon</span><span className="wordmark"><i aria-hidden/>Horizon</span></div>
         <nav id="workspace-nav" aria-label="Workspace" className={menu ? "expanded" : undefined}>
-          {pages.map(({ href,name,Icon }) => <button key={href} aria-current={(href === "/" ? pathname === "/" : pathname.startsWith(href)) ? "page" : undefined}
-            onClick={() => {setMenu(false);router.push(href as "/" | "/ask" | "/analyze");}}><Icon className="glyph"/>{name}</button>)}
-          <button className="rail-utility" data-feed-open onClick={() => setMenu(false)}><Radio className="glyph"/>Live feed</button>
-          <button data-open-telemetry onClick={() => setMenu(false)}><Activity className="glyph"/>Telemetry</button>
-          <button aria-label="Settings" onClick={() => {setMenu(false);openSettings();}}><Settings className="glyph"/>Settings</button>
+          {pages.map(({ href,name,mark }) => <button key={href} aria-current={(href === "/" ? pathname === "/" : pathname.startsWith(href)) ? "page" : undefined}
+            onClick={() => {setMenu(false);router.push(href as "/" | "/ask" | "/analyze");}}><StudyGlyph kind={mark}/>{name}</button>)}
+          <button className="rail-utility" data-feed-open onClick={() => setMenu(false)}><StudyGlyph kind="signals"/>Live feed</button>
+          <button data-open-telemetry onClick={() => setMenu(false)}><StudyGlyph kind="pipeline"/>Telemetry</button>
+          <button aria-label="Settings" onClick={() => {setMenu(false);openSettings();}}><span className="cog" aria-hidden="true">⚙</span>Settings</button>
         </nav>
         <div className="controls"><WorkspaceAsk runtime={mode} label={labels[mode]} />
           <button data-theme-open aria-label="Theme and branding">Theme</button><UserMenu bankerName={banker.name} bankerEmail={banker.email}/></div>

@@ -1,23 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Sunrise, ChartColumn, Activity, Leaf, ListChecks, CalendarDays, PencilLine, History } from "lucide-react";
+import { StudyGlyph, type StudyMark } from "./StudyGlyph";
 
 type Section = {
-  icon: typeof Sunrise;
+  icon: StudyMark;
   id: string;
   label: string;
 };
 
 const SECTIONS: Section[] = [
-  { icon: Sunrise, id: "brief", label: "Morning brief" },
-  { icon: ChartColumn, id: "pulse", label: "Portfolio pulse" },
-  { icon: Activity, id: "signals", label: "Live signals" },
-  { icon: Leaf, id: "life", label: "Recent life events" },
-  { icon: ListChecks, id: "priority", label: "Priority queue" },
-  { icon: CalendarDays, id: "arc", label: "Today's arc" },
-  { icon: PencilLine, id: "drafts", label: "Draft actions" },
-  { icon: History, id: "activity", label: "Activity" },
+  { icon: "brief", id: "brief", label: "Morning brief" },
+  { icon: "pipeline", id: "pulse", label: "Portfolio pulse" },
+  { icon: "signals", id: "signals", label: "Live signals" },
+  { icon: "life", id: "life", label: "Life events" },
+  { icon: "queue", id: "priority", label: "Priority queue" },
+  { icon: "calendar", id: "arc", label: "Today's arc" },
+  { icon: "write", id: "drafts", label: "Draft actions" },
+  { icon: "activity", id: "activity", label: "Activity" },
 ];
 
 export function SectionRail() {
@@ -72,7 +72,8 @@ export function SectionRail() {
           if (r <= 0) continue;
           if (!best || r > best.ratio) best = { id: s.id, ratio: r };
         }
-        if (best) setActive(best.id);
+        if (window.scrollY < 64) setActive("brief");
+        else if (best) setActive(best.id);
       },
       {
         // Bias the "active" zone toward the upper-middle of the
@@ -97,9 +98,9 @@ export function SectionRail() {
   }
 
   return <nav className="section-rail" aria-label="Section navigation" hidden={overlayOpen}>
-    {SECTIONS.map(({id, label, icon: Icon}) =>
+    {SECTIONS.map(({id, label, icon}) =>
       <button key={id} onClick={() => jumpTo(id)} aria-current={id === active ? "location" : undefined}>
-        <Icon className="glyph" size={16}/>{label}
+        <StudyGlyph kind={icon}/>{label}
       </button>
     )}
   </nav>;

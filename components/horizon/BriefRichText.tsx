@@ -1,11 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import {
-  inferSalesforceObjectFromId,
-  lightningRecordViewUrl,
-  segmentTextWithSalesforceIds,
-} from "@/lib/salesforce/recordLink";
+import { inferSalesforceObjectFromId, lightningRecordViewUrl, segmentTextWithSalesforceIds } from "@/lib/salesforce/recordLink";
 import { resolveSfLabels } from "@/lib/client/sfLabelsCache";
 import { extractNamesForProbing } from "@/lib/client/extractNamesForProbing";
 import { lookupEntityLabel } from "@/lib/salesforce/labelLookup";
@@ -331,7 +327,7 @@ export function BriefRichText({
               target="_blank"
               rel="noopener noreferrer"
               className={cn(
-                "text-[0.96em] text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent",
+                "profile-link",
                 linkClassName
               )}
             >
@@ -350,7 +346,7 @@ export function BriefRichText({
                     target="_blank"
                     rel="noopener noreferrer"
                     className={cn(
-                      "text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent",
+                      "profile-link",
                       linkClassName
                     )}
                   >
@@ -394,7 +390,7 @@ export function BriefRichText({
                         target="_blank"
                         rel="noopener noreferrer"
                         className={cn(
-                          "text-[0.96em] text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent",
+                          "profile-link",
                           linkClassName
                         )}
                       >

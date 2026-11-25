@@ -7,15 +7,9 @@ body:has(.study-header) { color:var(--ink);background:var(--paper); }
 @media(max-width:740px) { #workspace-nav.expanded {z-index:8} }
 body .section-rail[hidden] { visibility:hidden;display:none }
 #workspace .strip > :has(.trace-link) { margin:0 0 0 auto }
-#workspace .strip > div:first-child { width:auto;flex:1 }
-.layout .panel h2,.layout .feature .label { text-transform:none;letter-spacing:normal }
-.layout .feature .label {display:inline-flex;align-items:center;gap:7px}
-#portfolio [data-horizon-section=pulse]>div:first-child h2 {font:600 13px/1.4 var(--ui);color:var(--muted)}
 #brief .brief-story>.actions .primary svg {display:inline;width:16px;height:16px;margin-right:5px}
-#brief .brief-story .actions button:not(.primary) {border:0;padding:5px;color:var(--brand-link,var(--violet));background:none}
 #portfolio .bookmetrics {display:flex;flex-wrap:wrap;gap:12px;align-items:start}
 #portfolio .bookmetrics>.obs-metric {flex:1 1 68px;min-width:0;padding:0;border:0}
-#portfolio .bookmetrics .obs-metric-value {display:block;font:24px/1.25 var(--display, Georgia, serif);overflow-wrap:anywhere}
 #portfolio .bookmetrics .obs-metric summary {display:grid;gap:4px;list-style:none;cursor:pointer;font:12px/1.4 var(--ui)}
 #portfolio .obs-metric summary:hover span {text-decoration:underline}
 #portfolio .obs-metric summary::-webkit-details-marker {display:none}
@@ -25,9 +19,6 @@ body .section-rail[hidden] { visibility:hidden;display:none }
 #queue :has(> .obs-action-content) {display:grid;gap:4px;padding:12px 0}
 #queue .priority {align-items:start;padding:0;border:0}
 #queue .priority .truncate {white-space:normal}
-#life .milestone {--mark:var(--jade)}
-#life .milestone:has(.lucide-briefcase-business) {--mark:var(--gold)}
-#life .milestone:has(.lucide-graduation-cap) {--mark:var(--blue)}
 #life .milestone-info small {display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #life>section {padding:0;border:0;background:none}
 #signals [data-horizon-section=signals]>div:first-child {flex-wrap:wrap;gap:6px}
@@ -65,7 +56,6 @@ body [data-detail-layout=center] dialog,.obs-dialog {color:var(--ink)}
 .obs-shell nav.section-rail button {max-width:none;white-space:nowrap}
 #brief .bg-hero-glow {display:none}
 #signals [data-study-signal] time {display:block;color:var(--muted);font-size:12px;margin-bottom:5px}
-.signal-mark {display:grid;place-items:center;flex-shrink:0;border-radius:6px;background:var(--active-bg);width:30px;height:30px;color:var(--amber)}
 .study-header button[aria-haspopup=menu]{border-radius:50%;background:var(--rule);width:35px;height:35px}
 @media(max-width:740px){.layout #brief{width:100%}}
 body:has(.study-activation) {padding-left:0;background:var(--paper);color:var(--ink)}
@@ -79,3 +69,9 @@ body:has(.study-activation) {padding-left:0;background:var(--paper);color:var(--
 .client-profile .client-tools button {background:transparent;border:0;box-shadow:none;padding:6px}
 .draft-card dialog .field {margin:16px 0;gap:5px}
 .draft-card dialog h2 {font:500 30px/1.13 var(--serif);margin:16px 0}
+
+#workspace .strip {min-height:46px}
+#portfolio .bookmetrics .obs-metric-value {display:block;margin:0;font:520 21px/1.3 var(--ui);letter-spacing:normal;white-space:nowrap;color:var(--ink)}
+#portfolio .bookmetrics .obs-metric summary {color:var(--muted);margin:0}
+#signals [data-study-signal] {padding-left:37px}
+.brief-story .actions button:not(.primary) {font:inherit;color:var(--brand-link,var(--violet));padding:5px 0;letter-spacing:normal;border:0;background:none}

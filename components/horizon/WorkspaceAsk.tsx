@@ -1,8 +1,8 @@
 "use client";
 
+import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Cpu, MessagesSquare, Sparkles } from "lucide-react";
 import { HORIZON_ASK_SUBMIT, HORIZON_PREP_SUBMIT } from "@/lib/client/horizonEvents";
 import { AskBar } from "./AskBar";
 import { SalesforceConversation } from "./SalesforceConversation";
@@ -41,11 +41,11 @@ export function WorkspaceAsk({ runtime, label }: { runtime: "horizon" | "models"
     size.observe(node);
     return () => {size.disconnect();node.hidePopover();document.body.classList.remove("ask-pinned");document.body.style.removeProperty("--ask-height")};
   },[mounted,open]);
-  const Icon = runtime === "horizon" ? Cpu : runtime === "models" ? Sparkles : MessagesSquare;
+  const mark = runtime === "horizon" ? "modelChip" : runtime === "models" ? "agentSpark" : "coworkers";
   return <>
     <button id="ask-launch" title={label}
       aria-controls="ask-popout" aria-expanded={open} onClick={() => { if (!open) setPrep(false); setOpen(!open); }}>
-      <Icon className="glyph" size={18} aria-hidden /> Ask
+      <StudyGlyph kind={mark}/><span>Ask</span>
     </button>
     {mounted && createPortal(<section ref={panel} id="ask-popout" popover="manual" aria-label="Ask Horizon"><div className="ask-head"><div><strong>Ask Horizon</strong><small>{label}</small></div></div><div id="workspace-ask">
       <div hidden={runtime !== "horizon" && !prep}><AskBar /></div>

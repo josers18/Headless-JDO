@@ -1,5 +1,5 @@
 "use client";
-import { ListChecks as SectionIcon } from "lucide-react";
+import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -12,21 +12,11 @@ import { ReasoningTrail } from "./ReasoningTrail";
 import { ClientDetailSheet } from "./ClientDetailSheet";
 import { GhostPrompt } from "./GhostPrompt";
 import { BriefRichText } from "./BriefRichText";
-import {
-  inferSalesforceObjectFromId,
-  lightningRecordViewUrl,
-} from "@/lib/salesforce/recordLink";
+import { inferSalesforceObjectFromId, lightningRecordViewUrl } from "@/lib/salesforce/recordLink";
 import { useSfInstanceUrl } from "./SfInstanceProvider";
-import {
-  DraftActionCard,
-  type DraftCardStatus,
-  type StreamedDraft,
-} from "./DraftActionCard";
+import { DraftActionCard, type DraftCardStatus, type StreamedDraft } from "./DraftActionCard";
 import { useDrafts } from "./DraftsContext";
-import {
-  dispatchHorizonFocusClient,
-  HORIZON_REFRESH_PRIORITY,
-} from "@/lib/client/horizonEvents";
+import { dispatchHorizonFocusClient, HORIZON_REFRESH_PRIORITY } from "@/lib/client/horizonEvents";
 import { ActionRow, type ActionSpec } from "./ActionRow";
 import { dispatchAction, isSnoozed } from "@/lib/client/actions/registry";
 import { AGENT_STAGGER_MS } from "@/lib/client/agentStartStagger";
@@ -188,7 +178,7 @@ export function PriorityQueue() {
   return (
     <div data-horizon-section="priority">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-baseline sm:justify-between">
-        <h2><SectionIcon className="glyph"/>
+        <h2><StudyGlyph kind="queue"/>
           Priority queue
           <InferenceModelBadge meta={inferenceMeta} />
         </h2>

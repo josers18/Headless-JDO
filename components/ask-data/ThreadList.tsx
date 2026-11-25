@@ -1,14 +1,12 @@
 "use client";
+import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 import { ASK_THREADS_CHANGED } from "./askDataEvents";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 import { Plus, RefreshCw, Trash2 } from "lucide-react";
-import {
-  groupThreadsByRecency,
-  type ThreadLike,
-} from "@/lib/ask/threadGroups";
+import { groupThreadsByRecency, type ThreadLike } from "@/lib/ask/threadGroups";
 import { cn } from "@/lib/utils";
 
 type FetchState =
@@ -113,7 +111,7 @@ export function ThreadList({ onSelect }: { onSelect?: () => void } = {}) {
 
   return (
     <div className="flex h-full flex-col gap-4 overflow-y-auto pb-8">
-      <div className="head"><h3>Saved threads</h3><button
+      <div className="head"><h3><StudyGlyph kind="ask"/>Saved threads</h3><button
         type="button"
         onClick={createThread}
         className="mx-2 mt-1 flex items-center justify-between gap-2 rounded-lg border border-border-soft bg-surface/60 px-3 py-2.5 text-[13px] text-text-muted transition hover:border-accent/50 hover:text-text"

@@ -1,5 +1,5 @@
 "use client";
-import { CalendarDays as SectionIcon } from "lucide-react";
+import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAgentStream } from "@/lib/client/useAgentStream";
@@ -13,13 +13,9 @@ import { GhostPrompt } from "./GhostPrompt";
 import { BriefRichText } from "./BriefRichText";
 import { extractFirstSalesforceId } from "@/lib/salesforce/recordLink";
 import { sanitizeProseLite } from "@/lib/safety/sanitize";
-import { cn } from "@/lib/utils";
 import { AGENT_STAGGER_MS } from "@/lib/client/agentStartStagger";
-import type { ArcNodePayload, TodaysArcPayload } from "@/types/horizon";
-import {
-  dispatchHorizonFocusClient,
-  HORIZON_REFRESH_ARC,
-} from "@/lib/client/horizonEvents";
+import type { ArcNodePayload,TodaysArcPayload } from "@/types/horizon";
+import { dispatchHorizonFocusClient, HORIZON_REFRESH_ARC } from "@/lib/client/horizonEvents";
 import { vibrateLight } from "@/lib/gestures";
 
 function isArcNodePayload(o: unknown): o is ArcNodePayload {
@@ -290,7 +286,7 @@ export function TodaysArc() {
   return (
     <div data-horizon-section="arc">
       <div className="flex items-baseline justify-between gap-3">
-        <h2><SectionIcon className="glyph"/>
+        <h2><StudyGlyph kind="calendar"/>
           Today&apos;s arc
           <InferenceModelBadge meta={inferenceMeta} />
         </h2>
@@ -325,7 +321,7 @@ export function TodaysArc() {
 
       {arc && nowMs && endMs && !isWrappingUp && (
         <div>
-          {displayNodes.map(n => <div key={n.id} className="row"><div><small>{new Date(n.start).toLocaleTimeString([], {hour:"numeric",minute:"2-digit",timeZone:tz})}</small><p><BriefRichText text={n.title} clientId={arcRowClientId(n)} probeCoListedNames/></p></div><button onClick={() => activateNode(n)}>Open</button></div>)}
+          {displayNodes.map(n => <div key={n.id} className="row"><StudyGlyph kind={n.type==="event"?"calendar":"clock"}/><div><small>{new Date(n.start).toLocaleTimeString([], {hour:"numeric",minute:"2-digit",timeZone:tz})}</small><p><BriefRichText text={n.title} clientId={arcRowClientId(n)} probeCoListedNames/></p></div><button onClick={() => activateNode(n)}>Open</button></div>)}
           <details><summary>Full schedule and timeline</summary>
         <div className="mt-6 animate-fade-rise rounded-xl border border-border-soft bg-surface px-5 py-5">
           <div className="overflow-x-auto overscroll-x-contain pb-2 [-webkit-overflow-scrolling:touch] snap-x snap-mandatory md:snap-none md:overflow-visible">

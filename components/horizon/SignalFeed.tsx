@@ -1,5 +1,6 @@
 "use client";
 
+import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
@@ -8,11 +9,9 @@ import {
   ChevronRight,
   ClipboardList,
   Heart,
-  Loader2,
   Mail,
   MessageSquare,
   Phone,
-  RefreshCw,
   TrendingUp,
   Zap,
 } from "lucide-react";
@@ -21,10 +20,7 @@ import type { Signal } from "@/types/horizon";
 import { cn, plainText, truncateAtWordBoundary } from "@/lib/utils";
 import { BriefRichText } from "./BriefRichText";
 import { ClientDetailSheet } from "./ClientDetailSheet";
-import {
-  inferSalesforceObjectFromId,
-  lightningRecordViewUrl,
-} from "@/lib/salesforce/recordLink";
+import { inferSalesforceObjectFromId, lightningRecordViewUrl } from "@/lib/salesforce/recordLink";
 import { useSfInstanceUrl } from "./SfInstanceProvider";
 import { dispatchHorizonFocusClient } from "@/lib/client/horizonEvents";
 import { dispatchAction } from "@/lib/client/actions/registry";
@@ -33,7 +29,6 @@ import { primaryActionForSignal } from "@/lib/signals/signalRowActions";
 import type { HorizonAction } from "@/lib/client/actions/registry";
 import type { McpServerName } from "@/types/horizon";
 import { useSectionContentReporter } from "./SectionContentPresence";
-import { InferenceModelBadge } from "./InferenceModelBadge";
 import type { InferenceMeta } from "@/lib/client/useAgentStream";
 import type { InferenceBackend } from "@/lib/llm/inferenceClients";
 
@@ -129,34 +124,10 @@ export function SignalFeed() {
 
   return (
     <div data-horizon-section="signals">
-      <div className="flex items-center justify-between">
-        <h2><Activity className="glyph"/>
-          Live signals
-          <InferenceModelBadge meta={inferenceMeta} />
-        </h2>
-        <div className="flex items-center gap-3">
-          {lastUpdated && (
-            <span className="font-mono text-[10px] text-text-muted/70">
-              updated {relativeTime(lastUpdated)}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={() => void fetchOnce()}
-            disabled={loading}
-            className="flex items-center gap-1.5 rounded-md border border-border-soft px-2.5 py-1 text-[10px] uppercase tracking-[0.14em] text-text-muted transition hover:border-border hover:text-text disabled:opacity-50"
-            aria-label="Refresh signals"
-          >
-            {loading ? (
-              <Loader2 size={11} className="animate-spin" />
-            ) : (
-              <RefreshCw size={11} />
-            )}
-            Refresh
-          </button>
-        </div>
+      <div className="head"><h2><StudyGlyph kind="signals"/>Live signals</h2>
+        <button type="button" onClick={()=>void fetchOnce()} disabled={loading} aria-label="Refresh signals">{loading?"Refreshing…":"Refresh"}</button>
       </div>
-
+      {lastUpdated && <small>Updated {relativeTime(lastUpdated)}</small>}
       {error && (
         <div className="mt-4 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-[13px] text-danger/90">
           {error}
@@ -284,7 +255,7 @@ function SignalRow({
     <li data-study-signal
       title={`${signal.summary}${sourceHover ? ` — ${sourceHover}` : ""}`}
       className={cn(
-        "group relative animate-fade-rise flex items-start gap-3 overflow-hidden rounded-lg border border-border-soft bg-surface px-3 py-2.5 transition-colors duration-med hover:border-border",
+        "signal group relative animate-fade-rise flex items-start gap-3 overflow-hidden rounded-lg border border-border-soft bg-surface px-3 py-2.5 transition-colors duration-med hover:border-border",
         interactive && "cursor-pointer",
         glowClass,
         stagger
@@ -302,7 +273,7 @@ function SignalRow({
         }
       }}
     >
-      <span className="signal-mark" aria-hidden><PrimaryIcon className="glyph"/></span>
+      <StudyGlyph kind={({transaction:"deposit",engagement:"ask",life_event:"life",kpi:"pipeline",risk:"alert"} as const)[signal.kind]}/>
       <div className="min-w-0 flex-1"><time>{signal.timestamp ? formatTimestamp(signal.timestamp) : ""}</time>
         <p className="line-clamp-2 text-[13px] leading-snug text-text">
           <BriefRichText

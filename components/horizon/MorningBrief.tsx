@@ -1,19 +1,11 @@
 "use client";
 
+import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 import { createPortal } from "react-dom";
-import { House, GraduationCap, BriefcaseBusiness, Sunrise } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { HORIZON_REFRESH_BRIEF } from "@/lib/client/horizonEvents";
 import { dispatchHorizonFocusClient } from "@/lib/client/horizonEvents";
-import {
-  CalendarHeart,
-  ChevronDown,
-  ChevronRight,
-  Play,
-  Square,
-  Volume2,
-} from "lucide-react";
-import { InferenceModelBadge } from "./InferenceModelBadge";
+import { ChevronDown } from "lucide-react";
 import { ReasoningTrail } from "./ReasoningTrail";
 import { BriefRichText } from "./BriefRichText";
 import { ClientDetailSheet } from "./ClientDetailSheet";
@@ -21,17 +13,13 @@ import { GhostPrompt } from "./GhostPrompt";
 import { useAgentStream } from "@/lib/client/useAgentStream";
 import { useSpokenNarration } from "@/lib/client/useSpokenNarration";
 import { tryParseJson } from "@/lib/client/jsonStream";
-import {
-  briefItemKey,
-  readRightNowSnooze,
-  writeRightNowSnooze,
-} from "@/lib/client/rightNowSnooze";
+import { briefItemKey, readRightNowSnooze, writeRightNowSnooze } from "@/lib/client/rightNowSnooze";
 import { resolveRightNowCta } from "@/lib/client/rightNowCta";
 import { rightNowGhostAskContext } from "@/lib/prompts/right-now-ghost";
 import type {
-  BriefItem,
-  BriefLifeEventRow,
-  MorningBrief as Brief,
+BriefItem,
+BriefLifeEventRow,
+MorningBrief as Brief,
 } from "@/types/horizon";
 import { cn, plainText } from "@/lib/utils";
 import { AGENT_STAGGER_MS } from "@/lib/client/agentStartStagger";
@@ -203,7 +191,6 @@ export function MorningBrief() {
     clientId: string;
     name?: string;
   } | null>(null);
-  const [whyOpen, setWhyOpen] = useState(false);
   const [backlogOpen, setBacklogOpen] = useState(false);
   useEffect(() => {
     let cancelled = false;
@@ -258,13 +245,68 @@ export function MorningBrief() {
   const onSnooze = useCallback(() => {
     if (!heroItem) return;
     writeRightNowSnooze(briefItemKey(heroItem), 3_600_000);
-    setWhyOpen(false);
     setSnoozeTick((n) => n + 1);
   }, [heroItem]);
 
   const greeting = plainText(brief?.greeting);
   const { lead, rest } = splitGreeting(greeting);
   const cta = heroItem ? resolveRightNowCta(heroItem) : null;
+
+  const extraBrief = brief && <details className="obs-context"><summary>More from the brief</summary>
+      {isComplete && heroItem && (
+        <div className="relative mt-4">
+          <GhostPrompt
+            key={briefItemKey(heroItem)}
+            text="Why is this Right Now item the right first move?"
+            context={`The banker is viewing the morning brief.\n${rightNowGhostAskContext(heroItem)}`}
+          />
+        </div>
+      )}
+
+      {brief?.signoff && (
+        <div className="relative mt-8 max-w-prose text-[13px] italic leading-relaxed text-text-muted">
+          {brief.signoff}
+        </div>
+      )}
+
+      {brief?.older_backlog && brief.older_backlog.task_count > 0 && (
+        <div className="relative mt-8 rounded-xl border border-border-soft bg-surface">
+          <button
+            type="button"
+            onClick={() => setBacklogOpen((o) => !o)}
+            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-surface2"
+            aria-expanded={backlogOpen}
+          >
+            <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-text-muted">
+              Older backlog{" "}
+              <span className="tabular-nums text-text/90">
+                ({brief.older_backlog.task_count})
+              </span>
+            </span>
+            <ChevronDown
+              size={16}
+              className={cn(
+                "shrink-0 text-text-muted/70 transition-transform duration-fast",
+                backlogOpen && "rotate-180"
+              )}
+              aria-hidden
+            />
+          </button>
+          {backlogOpen && (
+            <div className="border-t border-border-soft/50 px-4 pb-4 pt-1 animate-fade-in">
+              <p className="max-w-prose text-[13px] leading-relaxed text-text-muted">
+                {brief.older_backlog.summary}
+              </p>
+              <p className="mt-2 text-[11px] text-text-muted/60">
+                Not part of today&apos;s top three — triage when you have
+                bandwidth.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      </details>;
 
   return (
     <div className="relative" data-horizon-section="brief">
@@ -273,28 +315,7 @@ export function MorningBrief() {
         aria-hidden
       />
 
-      <div className="relative flex items-center justify-between gap-3">
-        <div className="label">
-          <Sunrise className="glyph"/> Morning brief / Right now
-          <InferenceModelBadge meta={inferenceMeta} />
-        </div>
-        {voiceSupported && isComplete && spokenText && (
-          <button
-            onClick={toggleVoice}
-            className={cn(
-              "group relative flex items-center gap-2 overflow-hidden rounded-full border border-border/60 px-3.5 py-1.5 text-[11px] uppercase tracking-[0.14em] transition duration-med",
-              speaking
-                ? "border-accent/60 bg-accent text-bg shadow-glow"
-                : "bg-surface/70 text-text-muted hover:border-accent/40 hover:text-text"
-            )}
-            aria-label={speaking ? "Stop narration" : "Play narration"}
-          >
-            {speaking ? <Square size={11} /> : <Play size={11} />}
-            {speaking ? "Stop" : "Listen"}
-            <Volume2 size={11} className="opacity-70" />
-          </button>
-        )}
-      </div>
+      <span className="label"><StudyGlyph kind="brief"/>Morning brief / Right now</span>
 
       <div hidden={Boolean(greeting)} className="relative mt-6 font-display text-[42px] leading-[1.04] tracking-tight text-text text-balance md:text-[56px]">
         {greeting ? (
@@ -349,7 +370,7 @@ export function MorningBrief() {
               probeCoListedNames
             />
           </h2>
-          <p className="mt-3 max-w-[640px] text-[15px] leading-relaxed text-text-muted md:text-[16px]">
+          <p>
             <BriefRichText
               text={heroItem.why}
               clientId={heroItem.client_id}
@@ -385,7 +406,7 @@ export function MorningBrief() {
               className="primary"
               aria-label={`${cta.label} — primary action for this Right Now item`}
             >
-              <cta.Icon className="size-4 shrink-0" aria-hidden />
+
               {cta.label}
             </button>
             <button
@@ -413,14 +434,14 @@ export function MorningBrief() {
               )}
             >
               View context
-              <ChevronRight size={14} className="opacity-60" />
+
             </button>
             <button
               type="button"
               onClick={onSnooze}
               className="inline-flex items-center gap-2 rounded-xl border border-border-soft px-4 py-2.5 text-[13px] text-text-muted transition hover:border-border hover:text-text"
             >
-              Snooze 1hr
+              Snooze 1 hr
             </button>
           </div>
 
@@ -436,24 +457,9 @@ export function MorningBrief() {
             </blockquote>{heroItem.client_id && heroItem.client_name && <div className="brief-record"><small>Related client</small><button onClick={()=>setSheet({clientId:heroItem.client_id!,name:heroItem.client_name})}>{heroItem.client_name}</button></div>}</div>
           )}
 
-          <div className="mt-5 border-t border-border-soft/60 pt-4">
-            <button
-              type="button"
-              onClick={() => setWhyOpen((o) => !o)}
-              className="flex w-full items-center justify-between text-left text-[12px] font-medium uppercase tracking-[0.16em] text-text-muted transition hover:text-text"
-              aria-expanded={whyOpen}
-            >
-              <span>Why this is top priority</span>
-              <ChevronDown
-                size={16}
-                className={cn(
-                  "shrink-0 opacity-60 transition-transform",
-                  whyOpen && "rotate-180"
-                )}
-              />
-            </button>
-            {whyOpen && (
-              <div className="mt-3 space-y-3 rounded-lg border border-border-soft/50 bg-black/20 px-4 py-3 text-[13px] leading-relaxed text-text-muted animate-fade-in">
+          <details key={briefItemKey(heroItem)}>
+            <summary>Why this comes first</summary>
+            <div>
                 <p className="text-text/90">
                   <BriefRichText
                     text={heroItem.why}
@@ -479,20 +485,24 @@ export function MorningBrief() {
                   Full MCP trace for this brief is in the reasoning trail below.
                 </p>
               </div>
-            )}
-          </div>
+            {extraBrief}
+
+
+          </details>
         </section>
       )}
+
+      {!heroItem && extraBrief}
 
       {isComplete && brief && document.getElementById("life") && createPortal(
         <section
           aria-labelledby="recent-life-events-heading">
-          <div className="head"><h2 id="recent-life-events-heading"><CalendarHeart className="glyph"/>Recent life events</h2></div>
+          <div className="head"><h2 id="recent-life-events-heading"><StudyGlyph kind="life"/>Recent life events</h2></div>
           {brief.recent_life_events?.length ? (
             <div className="event-grid">{brief.recent_life_events.map(ev => {
-              const Icon = /home|house|mortgage/i.test(ev.event_type) ? House : /school|graduat|educat/i.test(ev.event_type) ? GraduationCap : /job|employ|career/i.test(ev.event_type) ? BriefcaseBusiness : CalendarHeart;
-              return <article key={ev.client_id+ev.event_date+ev.event_type} className="milestone">
-                <div className="milestone-mark"><Icon className="glyph"/></div>
+              const mark = /home|house|mortgage/i.test(ev.event_type) ? "home" : /school|graduat|educat/i.test(ev.event_type) ? "education" : /job|employ|career/i.test(ev.event_type) ? "career" : "life";
+              return <article key={ev.client_id+ev.event_date+ev.event_type} className={`milestone ${mark==="career"?"gold":mark==="education"?"lilac":"jade"}`}>
+                <div className="milestone-mark"><StudyGlyph kind={mark}/></div>
                 <div className="milestone-info"><time>{ev.event_date}</time><h3>{ev.event_type}</h3><p>                    <button
                       type="button"
                       onClick={() => {
@@ -538,62 +548,6 @@ export function MorningBrief() {
           focused on the single Right-Now hero; everything else lives in
           the Priority Queue. */}
 
-      {brief && <details className="obs-context"><summary>More from the brief</summary>
-      {isComplete && heroItem && (
-        <div className="relative mt-4">
-          <GhostPrompt
-            key={briefItemKey(heroItem)}
-            text="Why is this Right Now item the right first move?"
-            context={`The banker is viewing the morning brief.\n${rightNowGhostAskContext(heroItem)}`}
-          />
-        </div>
-      )}
-
-      {brief?.signoff && (
-        <div className="relative mt-8 max-w-prose text-[13px] italic leading-relaxed text-text-muted">
-          {brief.signoff}
-        </div>
-      )}
-
-      {brief?.older_backlog && brief.older_backlog.task_count > 0 && (
-        <div className="relative mt-8 rounded-xl border border-border-soft bg-surface">
-          <button
-            type="button"
-            onClick={() => setBacklogOpen((o) => !o)}
-            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-surface2"
-            aria-expanded={backlogOpen}
-          >
-            <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-text-muted">
-              Older backlog{" "}
-              <span className="tabular-nums text-text/90">
-                ({brief.older_backlog.task_count})
-              </span>
-            </span>
-            <ChevronDown
-              size={16}
-              className={cn(
-                "shrink-0 text-text-muted/70 transition-transform duration-fast",
-                backlogOpen && "rotate-180"
-              )}
-              aria-hidden
-            />
-          </button>
-          {backlogOpen && (
-            <div className="border-t border-border-soft/50 px-4 pb-4 pt-1 animate-fade-in">
-              <p className="max-w-prose text-[13px] leading-relaxed text-text-muted">
-                {brief.older_backlog.summary}
-              </p>
-              <p className="mt-2 text-[11px] text-text-muted/60">
-                Not part of today&apos;s top three — triage when you have
-                bandwidth.
-              </p>
-            </div>
-          )}
-        </div>
-      )}
-
-      </details>}
-
       {!brief && state === "streaming" && (
         <div className="relative mt-10 space-y-4">
           <div className="h-5 w-[85%] rounded shimmer" />
@@ -602,15 +556,16 @@ export function MorningBrief() {
         </div>
       )}
 
-      {steps.length > 0 && (
-        <div id="morning-brief-trail" className="relative mt-10">
+      <div className="brief-utilities">
+        {voiceSupported && isComplete && spokenText && <button onClick={toggleVoice}>{speaking ? "Stop narration" : "Listen to brief"}</button>}
+        {steps.length > 0 && (<>
           <ReasoningTrail inferenceMeta={inferenceMeta}
             steps={steps}
             iterationUsage={iterationUsage}
             defaultOpen={false}
           />
-        </div>
-      )}
+        </>)}
+      </div>
 
       {sheet && (
         <ClientDetailSheet

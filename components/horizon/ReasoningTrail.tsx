@@ -1,7 +1,8 @@
 "use client";
 
+import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { X, Activity } from "lucide-react";
+import { X } from "lucide-react";
 import { formatToolLeafForDisplay } from "@/lib/utils";
 
 export interface Step {
@@ -115,7 +116,7 @@ export function ReasoningTrail({
         const label = section?.getAttribute("data-trace-source") || section?.querySelector("h2")?.textContent || section?.getAttribute("data-horizon-section");
         setSource(label || document.querySelector("main h1")?.textContent || "Workspace");
         setOpen(true);
-      }}><Activity className="glyph" size={15} />Reasoning trail</button>
+      }}><StudyGlyph kind="activity"/>Reasoning trail</button>
       {open && <dialog ref={dialog} className="obs-trace" aria-label="Reasoning trail" onClose={() => setOpen(false)}>
         <div className="drawerhead"><small>{source}</small>
           <button type="button" className="drawer-x" aria-label="Close reasoning trail" onClick={() => dialog.current?.close()}><X size={24}/></button></div>

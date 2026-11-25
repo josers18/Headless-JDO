@@ -1,3 +1,4 @@
+import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 import { MorningBrief } from "@/components/horizon/MorningBrief";
 import { TodaysArc } from "@/components/horizon/TodaysArc";
 import { PriorityQueue } from "@/components/horizon/PriorityQueue";
@@ -38,7 +39,7 @@ export default async function HorizonHome() {
                 <section id="queue" className="panel"><PriorityQueue/><SectionInsight section="priority" label="Priority queue"/></section>
                 <section id="arc" className="panel"><TodaysArc/></section>
                 <section id="drafts" className="panel"><PreDraftedActions/><SectionInsight section="drafts" label="Pre-drafted actions"/></section>
-                <div id="session" className="panel" data-horizon-section="activity"><h2>Session activity</h2><AgentLog/><TokenSpendPanel/></div>
+                <div id="session" className="panel" data-horizon-section="activity"><h2><StudyGlyph kind="activity"/>Session activity</h2><AgentLog/><TokenSpendPanel/></div>
               </div></div>
             </InsightsBatchProvider>
             </SectionContentPresenceProvider>

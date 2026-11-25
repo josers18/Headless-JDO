@@ -45,8 +45,11 @@ export function PortfolioStages({onCalls}:{onCalls:(steps:Step[])=>void}) {
   const remaining = total-leaders.reduce((sum,row)=>sum+row.total,0);
   const groups = remaining>0 ? [...leaders,{StageName:"Other stages",total:remaining}] : leaders;
   const currencyMark = deal.displayAmount?.match(/^[^\d\s.,+-]+|[^\d\s.,+-]+$/u)?.[0];
+  const leadingAmount = currencyMark && /^[A-Z]{3}$/.test(currencyMark)
+    ? new Intl.NumberFormat("en-US",{style:"currency",currency:currencyMark,notation:"compact",maximumFractionDigits:1}).format(deal.Amount)
+    : (currencyMark || "") + amount.format(deal.Amount);
   return <>
-    <p className="big" title={deal.displayAmount}>{currencyMark}{amount.format(deal.Amount)}</p>
+    <p className="big" title={deal.displayAmount}>{leadingAmount}</p>
     <h3><BriefRichText text={deal.Name} clientId={deal.AccountId ?? undefined} clientName={deal.Account?.Name}/></h3>
     {deal.Account && accountUrl && <a className="profile-link" href={accountUrl}>{deal.Account.Name}</a>}
     <p>{deal.StageName} · Due {deal.CloseDate}</p>

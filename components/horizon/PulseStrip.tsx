@@ -1,19 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useAgentStream } from "@/lib/client/useAgentStream";
 import { tryParseJson } from "@/lib/client/jsonStream";
-import { InferenceModelBadge } from "@/components/horizon/InferenceModelBadge";
 import { ReasoningTrail } from "@/components/horizon/ReasoningTrail";
 import { useDrafts } from "./DraftsContext";
-import { cn } from "@/lib/utils";
 import { PULSE_REFRESH_EVENT } from "@/lib/client/rightNowSnooze";
 import { dispatchAction } from "@/lib/client/actions/registry";
 import { AGENT_STAGGER_MS } from "@/lib/client/agentStartStagger";
 import type {
-  PulseStripPayload,
-  PulseStripTemperature,
+PulseStripPayload
 } from "@/types/horizon";
 
 function isPulseStripPayload(v: unknown): v is PulseStripPayload {
@@ -69,28 +65,6 @@ function fallbackStripLine(p: PulseStripPayload): string {
   return parts.slice(0, 4).join(" · ");
 }
 
-function temperatureStyles(t: PulseStripTemperature): {
-  dot: string;
-  label: string;
-} {
-  if (t === "URGENT") {
-    return {
-      dot: "bg-danger shadow-[0_0_12px_color-mix(in_srgb,var(--hz-danger)_45%,transparent)]",
-      label: "font-medium text-danger",
-    };
-  }
-  if (t === "ATTENTION") {
-    return {
-      dot: "bg-warn shadow-[0_0_10px_color-mix(in_srgb,var(--hz-warn)_40%,transparent)]",
-      label: "font-medium text-warn",
-    };
-  }
-  return {
-    dot: "bg-success shadow-[0_0_8px_color-mix(in_srgb,var(--hz-success)_35%,transparent)]",
-    label: "font-medium text-success",
-  };
-}
-
 /**
  * UI v2 T0-1 — single-row flight-deck read; sticky wrapper lives in page.tsx.
  */
@@ -108,7 +82,6 @@ export function PulseStrip() {
     reset,
     cancel,
   } = useAgentStream();
-  const [mobileOpen, setMobileOpen] = useState(false);
   const lastRefetchRef = useRef(0);
 
   const runFetch = useCallback(() => {
@@ -154,15 +127,6 @@ export function PulseStrip() {
     return () => window.removeEventListener(PULSE_REFRESH_EVENT, onPulse);
   }, [reset, runFetch]);
 
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 768px)");
-    const onChange = () => {
-      if (mq.matches) setMobileOpen(false);
-    };
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-
   const data = useMemo(() => {
     const raw = tryParseJson<unknown>(narrative);
     if (!raw || !isPulseStripPayload(raw)) return null;
@@ -176,7 +140,6 @@ export function PulseStrip() {
     return fallbackStripLine(data);
   }, [data]);
 
-  const styles = data ? temperatureStyles(data.temperature) : null;
   const isLoading = state === "streaming" && !data;
   const showTrail = steps.length > 0;
 
@@ -195,78 +158,15 @@ export function PulseStrip() {
         </div>
       )}
 
-      {data && styles && (
-        <>
-          {/* Desktop / tablet: full strip with tappable segments (A-5). */}
-          <div className="hidden w-full items-center gap-3 md:flex md:gap-4">
-            <span
-              className={cn(
-                "inline-block h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-border/50",
-                styles.dot
-              )}
-              aria-hidden
-            />
-            <TappableStripLine
-              line={displayLine}
-              data={data}
-              labelClass={styles.label}
-            />
-            <InferenceModelBadge
-              meta={inferenceMeta}
-              className="ml-auto shrink-0"
-            />
-          </div>
-
-          {/* Mobile: compact */}
-          <div className="md:hidden">
-            <button
-              type="button"
-              onClick={() => setMobileOpen((o) => !o)}
-              className="flex w-full items-center gap-3 text-left"
-              aria-expanded={mobileOpen}
-              aria-controls="pulse-strip-expanded"
-            >
-              <span
-                className={cn(
-                  "inline-block h-3 w-3 shrink-0 rounded-full ring-1 ring-border/50",
-                  styles.dot
-                )}
-                aria-hidden
-              />
-              <span className="min-w-0 flex-1 font-mono text-[12px] text-text/90">
-                {data.review_count} to review
-              </span>
-              <span className="flex shrink-0 items-center gap-2">
-                <InferenceModelBadge meta={inferenceMeta} />
-                <span className="flex items-center gap-1 text-[10px] uppercase tracking-[0.14em] text-text-muted">
-                  {data.temperature}
-                  {mobileOpen ? (
-                    <ChevronUp size={14} className="opacity-70" />
-                  ) : (
-                    <ChevronDown size={14} className="opacity-70" />
-                  )}
-                </span>
-              </span>
-            </button>
-            {mobileOpen && (
-              <p
-                id="pulse-strip-expanded"
-                className={cn(
-                  "mt-2 border-t border-border-soft/60 pt-2 font-mono text-[12px] leading-snug",
-                  styles.label
-                )}
-              >
-                {displayLine}
-              </p>
-            )}
-          </div>
-        </>
-      )}
-
+      {data && displayLine.split(" · ").map((part,index)=>{
+        const segment=part.trim();
+        const intent=classifyStripSegment(segment,data);
+        return intent ? <button key={index} className={/overdue/i.test(segment)?"alert":undefined} onClick={()=>void dispatchAction(intent.action)}>{segment}</button> : <span key={index}>{segment}</span>;
+      })}
       {pending>0 && <button onClick={()=>document.getElementById("drafts")?.scrollIntoView({behavior:"smooth"})}>{pending} pending {pending===1?"draft":"drafts"}</button>}
       <label>Sections <select aria-label="Jump to section" value="" onChange={e=>document.getElementById(e.target.value)?.scrollIntoView({behavior:"smooth"})}><option value="">Jump to…</option>{Object.entries({brief:"Morning brief",portfolio:"Portfolio pulse",signals:"Live signals",life:"Life events",queue:"Priority queue",arc:"Today’s arc",drafts:"Draft actions",session:"Activity"}).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
       {showTrail && (
-        <div className="mt-2 md:mt-3">
+        <div>
           <ReasoningTrail inferenceMeta={inferenceMeta}
             steps={steps}
             iterationUsage={iterationUsage}
@@ -287,53 +187,6 @@ export function PulseStrip() {
  *   - "X need attention"  → pull the flag list into AskBar
  * Anything unrecognized stays plain text so the line reads cleanly.
  */
-function TappableStripLine({
-  line,
-  data,
-  labelClass,
-}: {
-  line: string;
-  data: PulseStripPayload;
-  labelClass: string;
-}) {
-  const segs = line.split(" · ");
-  return (
-    <p
-      className={cn(
-        "min-w-0 flex-1 font-mono text-[12px] leading-snug tracking-tight md:text-[13px]",
-        labelClass
-      )}
-    >
-      {segs.map((raw, i) => {
-        const trimmed = raw.trim();
-        const intent = classifyStripSegment(trimmed, data);
-        const sep = i > 0 ? <span className="text-text-muted/40"> · </span> : null;
-        if (!intent) {
-          return (
-            <span key={i}>
-              {sep}
-              {trimmed}
-            </span>
-          );
-        }
-        return (
-          <span key={i}>
-            {sep}
-            <button
-              type="button"
-              onClick={() => void dispatchAction(intent.action)}
-              className="rounded px-1 py-[1px] text-left underline decoration-transparent decoration-dotted underline-offset-2 transition hover:bg-surface2/60 hover:decoration-current"
-              title={intent.title}
-            >
-              {trimmed}
-            </button>
-          </span>
-        );
-      })}
-    </p>
-  );
-}
-
 function classifyStripSegment(
   seg: string,
   data: PulseStripPayload
