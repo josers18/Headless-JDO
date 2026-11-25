@@ -17,7 +17,7 @@ import { useSfInstanceUrl } from "./SfInstanceProvider";
 import { DraftActionCard, type DraftCardStatus, type StreamedDraft } from "./DraftActionCard";
 import { useDrafts } from "./DraftsContext";
 import { dispatchHorizonFocusClient, HORIZON_REFRESH_PRIORITY } from "@/lib/client/horizonEvents";
-import { ActionRow, type ActionSpec } from "./ActionRow";
+import { type ActionSpec } from "./ActionRow";
 import { dispatchAction, isSnoozed } from "@/lib/client/actions/registry";
 import { AGENT_STAGGER_MS } from "@/lib/client/agentStartStagger";
 import { useSectionContentReporter } from "./SectionContentPresence";
@@ -455,52 +455,19 @@ function PriorityGroup({
 
               return (
                 <li key={c.client_id} className="animate-fade-rise">
-                  <ActionRow
-                    onRowClick={() => onOpenClient(c)}
-                    primary={primary}
-                    secondary={secondary}
-                    overflow={overflow}
-                  >
-                    <div className="priority">
-                      <div className="rank">
-                        {String(idx + 1).padStart(2, "0")}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate text-[15px] font-medium text-text">
-                            <PriorityClientNameLink
-                              name={c.name}
-                              clientId={c.client_id}
-                            />
-                          </span>
-                          <ChevronRight
-                            size={13}
-                            className="shrink-0 text-text-muted/40 transition-transform duration-fast group-hover:translate-x-0.5 group-hover:text-accent/80"
-                          />
-                        </div>
-                        <div className="mt-1 text-[13px] leading-relaxed text-text-muted">
-                          <BriefRichText
-                            text={c.reason}
-                            clientId={c.client_id}
-                            clientName={c.name}
-                          />
-                        </div>
-                        {c.sources && c.sources.length > 0 && (
-                          <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-text-muted/70">
-                            {c.sources.map((s) => (
-                              <span
-                                key={s}
-                                className="rounded border border-border-soft px-1.5 py-0.5"
-                              >
-                                {s}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                      <ScorePill score={c.score} />
+                  <article className="priority">
+                    <span className="rank">{idx + 1}</span>
+                    <div>
+                      <small><StudyGlyph kind={id==="today"?"alert":id==="week"?"calendar":"clock"}/>{label}</small>
+                      <h3><PriorityClientNameLink name={c.name} clientId={c.client_id} onOpen={()=>onOpenClient(c)}/></h3>
+                      <p><BriefRichText text={c.reason} clientId={c.client_id} clientName={c.name}/></p>
+                      <small>{c.sources?.join(" · ")}</small>
                     </div>
-                  </ActionRow>
+                    <button onClick={()=>void dispatchAction(primary.action)}>Prep</button>
+                  </article>
+                  <details className="priority-options"><summary>More actions</summary>
+                    <small>{hint} · Score {c.score}</small>
+                    <div className="actions">{[secondary,...overflow].map(spec=><button key={spec.label} onClick={()=>void dispatchAction(spec.action)}>{spec.label}</button>)}</div>
                   {drafts
                     .filter((d) => d.target_id === c.client_id)
                     .map((d, j) => {
@@ -518,65 +485,13 @@ function PriorityGroup({
                         />
                       );
                     })}
+                  </details>
                 </li>
               );
             })}
         </ul>
       )}
     </section>
-  );
-}
-
-type TierLabel = "critical" | "important" | "watch";
-
-function scoreTier(score: number): TierLabel {
-  if (score >= 90) return "critical";
-  if (score >= 70) return "important";
-  return "watch";
-}
-
-const TIER_LABEL: Record<TierLabel, string> = {
-  critical: "Critical",
-  important: "Important",
-  watch: "Watch",
-};
-
-const TIER_CLASS: Record<TierLabel, string> = {
-  critical: "text-accent border-accent/40 bg-accent/10",
-  important: "text-text border-border-soft bg-surface/80",
-  watch: "text-text-muted border-border-soft bg-surface/50",
-};
-
-function ScorePill({ score }: { score: number }) {
-  const clamped = Math.max(0, Math.min(100, score));
-  const pct = `${clamped}%`;
-  const tier = scoreTier(clamped);
-  return (
-    <div className="flex shrink-0 items-center gap-3">
-      <div className="relative h-[6px] w-[72px] overflow-hidden rounded-full bg-border-soft">
-        <div
-          className="h-full rounded-full bg-accent-sheen"
-          style={{
-            width: pct,
-            boxShadow:
-              tier === "critical"
-                ? "0 0 14px rgba(91, 141, 239, 0.65)"
-                : tier === "important"
-                  ? "0 0 10px rgba(91, 141, 239, 0.45)"
-                  : "0 0 4px rgba(91, 141, 239, 0.2)",
-          }}
-        />
-      </div>
-      <span
-        className={cn(
-          "rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] font-mono",
-          TIER_CLASS[tier]
-        )}
-        data-score={clamped.toFixed(0)}
-      >
-        {TIER_LABEL[tier]}
-      </span>
-    </div>
   );
 }
 
@@ -588,7 +503,9 @@ interface PriorityPayload {
 function PriorityClientNameLink({
   name,
   clientId,
+  onOpen,
 }: {
+  onOpen: () => void;
   name: string;
   clientId: string;
 }) {
@@ -598,15 +515,15 @@ function PriorityClientNameLink({
       ? lightningRecordViewUrl(base, clientId)
       : null;
   if (!href) {
-    return <span>{name}</span>;
+    return <button className="profile-link" onClick={onOpen}>{name}</button>;
   }
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="hover:text-accent"
-      onClick={(e) => e.stopPropagation()}
+      className="profile-link"
+      onClick={e=>{if(!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey){e.preventDefault();onOpen()}}}
     >
       {name}
     </a>

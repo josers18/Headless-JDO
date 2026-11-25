@@ -17,7 +17,6 @@ body .section-rail[hidden] { visibility:hidden;display:none }
 #portfolio .segments i {min-width:1px}
 #queue section[aria-labelledby^=pq] {background:none;border:0;border-top:1px solid var(--rule);border-radius:0}
 #queue :has(> .obs-action-content) {display:grid;gap:4px;padding:12px 0}
-#queue .priority {align-items:start;padding:0;border:0}
 #queue .priority .truncate {white-space:normal}
 #life .milestone-info small {display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #life>section {padding:0;border:0;background:none}
@@ -75,3 +74,17 @@ body:has(.study-activation) {padding-left:0;background:var(--paper);color:var(--
 #portfolio .bookmetrics .obs-metric summary {color:var(--muted);margin:0}
 #signals [data-study-signal] {padding-left:37px}
 .brief-story .actions button:not(.primary) {font:inherit;color:var(--brand-link,var(--violet));padding:5px 0;letter-spacing:normal;border:0;background:none}
+
+.obs-dialog[open]:not(:modal) {position:fixed;z-index:83}
+.obs-dialog .drawerhead form {display:contents}
+.obs-dialog .drawerhead {justify-content:flex-end}
+.obs-dialog fieldset {margin-block:16px}
+.obs-dialog fieldset label {display:block;margin-top:6px}
+
+.priority-options {margin:0 0 10px 32px;font:12px/1.5 var(--ui);color:var(--muted)}
+body:has(.study-header) {
+  -webkit-font-smoothing:auto;
+  -moz-osx-font-smoothing:auto;
+  text-rendering:auto;
+  font-feature-settings:normal;
+}

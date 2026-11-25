@@ -59,7 +59,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useLayoutEffect(() => {
-    if (!ready) return;
+    if (!ready || document.documentElement.hasAttribute("data-observatory")) return;
     const active = preview ?? theme;
     document.documentElement.setAttribute("data-theme", active);
   }, [theme, preview, ready]);

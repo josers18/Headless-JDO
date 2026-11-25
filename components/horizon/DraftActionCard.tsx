@@ -329,6 +329,26 @@ export function DraftActionCard({
       <div>
         <div className="head">
           <span className="draft-kind" title={typeof draft.confidence==="number" ? `Fit estimate: ${Math.round(draft.confidence*100)}%` : undefined}><StudyGlyph kind={draft.kind==="update"?"write":draft.kind}/>{draft.kind==="call"?"Call script":draft.kind}</span>
+          <small><StudyGlyph kind={status.kind==="done"?"check":status.kind==="error"?"alert":status.kind==="executing"?"clock":"write"}/>{status.kind==="idle"?"Draft":status.kind==="done"?"Confirmed":status.kind==="executing"?"Submitting":"Failed"}</small>
+        </div>
+
+        <h3>
+          <BriefRichText
+            text={stripDraftDisplayNoise(draft.title)}
+            clientId={draft.target_id}
+            linkClassName="font-semibold"
+            probeCoListedNames
+          />
+        </h3>
+        <blockquote>
+          <BriefRichText
+            text={stripDraftDisplayNoise(draft.body)}
+            clientId={draft.target_id}
+            probeCoListedNames
+          />
+        </blockquote>
+        <button type="button" className="review" onClick={()=>review.current?.showModal()}>{status.kind==="idle"?"Review draft":"View action"}</button>
+        <dialog ref={review} aria-label="Review draft"><div className="drawerhead"><small>{draft.kind}</small><button aria-label="Close draft" className="drawer-x" onClick={()=>review.current?.close()}>×</button></div><h2>Review draft</h2>
           {targetHref ? (
             <a
               href={targetHref}
@@ -347,23 +367,6 @@ export function DraftActionCard({
               {draft.target_object}
             </div>
           )}
-        </div>
-
-        <h3>
-          <BriefRichText
-            text={stripDraftDisplayNoise(draft.title)}
-            clientId={draft.target_id}
-            linkClassName="font-semibold"
-            probeCoListedNames
-          />
-        </h3>
-        <blockquote>
-          <BriefRichText
-            text={stripDraftDisplayNoise(draft.body)}
-            clientId={draft.target_id}
-            probeCoListedNames
-          />
-        </blockquote>
         {draft.rationale && (
           <div className="mt-3 flex items-start gap-2 text-[12px] italic text-text-muted/80">
             <Sparkles
@@ -380,8 +383,7 @@ export function DraftActionCard({
           </div>
         )}
 
-        <button type="button" className="review" onClick={()=>review.current?.showModal()}>{status.kind==="idle"?"Review draft":"View action"}</button>
-        <dialog ref={review} aria-label="Review draft"><div className="drawerhead"><small>{draft.kind}</small><button aria-label="Close draft" className="drawer-x" onClick={()=>review.current?.close()}>×</button></div><h2>Review draft</h2>
+
         {status.kind==="idle" ? <>
           <label className="field">Action type<select value={draft.kind} onChange={e=>setEdits({...edits,kind:e.target.value as StreamedDraft["kind"]})}>
             <option value="call">Call script</option><option value="email">Email</option><option value="task">Task</option><option value="update">Record update</option>

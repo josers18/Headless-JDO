@@ -145,11 +145,7 @@ export function ObservatoryShell({
         className="obs-dialog"
         aria-label="Workspace settings"
       >
-        <form method="dialog">
-          <button aria-label="Close settings">
-            <X />
-          </button>
-        </form>
+        <div className="drawerhead"><form method="dialog"><button className="drawer-x" aria-label="Close settings">×</button></form></div>
         <h2>Workspace settings</h2>
         <fieldset>
           <legend>Runtime</legend>
@@ -182,7 +178,7 @@ export function ObservatoryShell({
           </p>
         )}
         <button
-          className="obs-primary"
+          className="primary"
           disabled={chosen === "models" && !models.some((m) => m.id === choice)}
           onClick={apply}
         >
@@ -215,20 +211,13 @@ export function ObservatoryShell({
         className="obs-dialog"
         aria-label="Theme and branding"
       >
-        <form method="dialog">
-          <button aria-label="Close theme panel">
-            <X />
-          </button>
-        </form>
-        <h2>Theme and branding</h2>
+        <div className="drawerhead"><form method="dialog"><button className="drawer-x" aria-label="Close theme panel">×</button></form></div>
+        <h2>Theme library</h2>
         <div id="brand-content" />
         <p id="brand-message" role="status" />
       </dialog>
       <aside id="backend-feed" hidden aria-label="Live feed">
-        <button type="button" data-feed-close aria-label="Close live feed">
-          <X />
-        </button>
-        <h2>Live feed</h2>
+        <div className="feed-head"><h2>Live feed</h2><button type="button" className="drawer-x" data-feed-close aria-label="Close live feed">×</button></div>
         <div id="feed-list" />
       </aside>
       <Script src="/observatory/brand.js" strategy="afterInteractive" />

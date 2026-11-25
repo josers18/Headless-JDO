@@ -30,7 +30,7 @@ export default async function RootLayout({
 }) {
   const sf = await getTokenCookie();
   return (
-    <html lang="en" suppressHydrationWarning className="dark">
+    <html lang="en" suppressHydrationWarning className="dark" data-observatory={sf ? "true" : undefined}>
       <body className="bg-bg text-text min-h-dvh pb-[env(safe-area-inset-bottom,0px)]">
         {/*
           Loads synchronously before interactive hydration so first paint sees
