@@ -1,3 +1,6 @@
+import { workspaceRuntime } from "@/lib/salesforce/workspaceRuntime";
+import { usesBedrock } from "@/lib/inference/bedrock";
+import { inferenceEndpoint } from "@/lib/sse/stream";
 import type { NextRequest } from "next/server";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 
@@ -175,6 +178,8 @@ export async function POST(req: NextRequest) {
       exact: true,
       toolCalls: 0,
     };
+    const backend = (await workspaceRuntime())?.mode ?? (usesBedrock() ? "bedrock" : "onyx");
+    const starts = new Map<string, number>();
     const turnStartedAt = Date.now();
 
     try {
@@ -188,6 +193,7 @@ export async function POST(req: NextRequest) {
         if (ev.type === "token") {
           send({ type: "token", text: ev.text });
         } else if (ev.type === "tool_call") {
+          starts.set(ev.callId,Date.now());
           send({
             type: "tool_call",
             callId: ev.callId,
@@ -200,6 +206,7 @@ export async function POST(req: NextRequest) {
             type: "tool_result",
             callId: ev.callId,
             name: ev.name,
+            durationMs: starts.has(ev.callId) ? Date.now() - starts.get(ev.callId)! : undefined,
             isError: ev.isError,
             preview: ev.preview,
             ...(typeof ev.resultTokens === "number"
@@ -221,6 +228,7 @@ export async function POST(req: NextRequest) {
           send({
             type: "iteration_usage",
             model: ev.model,
+            backend, endpoint: inferenceEndpoint(backend,ev.model),
             durationMs: ev.durationMs,
             iteration: ev.iteration,
             inputTokens: ev.inputTokens,
@@ -234,6 +242,7 @@ export async function POST(req: NextRequest) {
     }
 
     // One row per turn — fire-and-forget; a DB failure must not break the SSE.
+    send({type:"run_latency", durationMs:Date.now()-turnStartedAt});
     if (usageAcc.model) {
       void recordTokenUsage({
         userId,

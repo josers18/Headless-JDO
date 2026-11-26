@@ -39,10 +39,11 @@ export async function coworkerDashboard(
   const toolCalls: RunAgentOutput["toolCalls"] = [];
   const sources = ["salesforce_crm"];
   async function query(soql: string): Promise<Row[]> {
+    const callId = crypto.randomUUID(), startedAt = Date.now();
     const tool = "REST SOQL",
       args = { soql };
     input.onEvent?.({
-      type: "tool_use",
+      type: "tool_use", callId,
       server: "salesforce_crm",
       tool,
       input: args,
@@ -63,7 +64,7 @@ export async function coworkerDashboard(
       preview: preview.slice(0, 1400),
     });
     input.onEvent?.({
-      type: "tool_result",
+      type: "tool_result", callId, durationMs: Date.now() - startedAt,
       server: "salesforce_crm",
       tool,
       is_error: !r.ok,
@@ -116,9 +117,10 @@ export async function coworkerDashboard(
   let question = "",
     answer = "";
   async function ask(q: string) {
+    const callId = crypto.randomUUID(), startedAt = Date.now();
     question = q;
     input.onEvent?.({
-      type: "tool_use",
+      type: "tool_use", callId,
       server: "search_agent",
       tool: "Search Agent conversation",
       input: { question },
@@ -126,7 +128,7 @@ export async function coworkerDashboard(
     answer = await searchAnswer(bearer, instance, q);
     toolCalls.push({server:"search_agent",tool:"Search Agent conversation",input:{question},isError:false,preview:answer.slice(0,1400)});
     input.onEvent?.({
-      type: "tool_result",
+      type: "tool_result", callId, durationMs: Date.now() - startedAt,
       server: "search_agent",
       tool: "Search Agent conversation",
       preview: answer.slice(0, 1400),

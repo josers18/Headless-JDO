@@ -75,7 +75,7 @@ export function SignalFeed() {
         return;
       }
       const calls = json?.calls ?? [];
-      setSteps(calls.map(c=>({server:c.server,tool:c.tool,input:{soql:c.soql},status:c.status,preview:c.rows+" rows · "+c.durationMs+" ms"})));
+      setSteps(calls.map(c=>({server:c.server,tool:c.tool,input:{soql:c.soql},status:c.status,durationMs:c.durationMs,preview:c.rows+" rows"})));
       if (calls.some(c=>c.status==="error")) setError("Some CRM activity could not be loaded.");
       const parsed = tryParseJson<{ signals?: Signal[] }>(json?.result ?? "");
       const incoming = Array.isArray(parsed?.signals)
@@ -185,7 +185,7 @@ export function SignalFeed() {
         </>
       )}
 
-      {steps.length>0 && <ReasoningTrail steps={steps}/>}
+      {steps.length>0 && <ReasoningTrail component="Live signals" steps={steps}/>}
       {sheet && (
         <ClientDetailSheet
           clientId={sheet.clientId}

@@ -11,6 +11,7 @@ export async function GET(req:Request){
   });
   try{
     const reads=await bookQueries(()=>queries);
-    return Response.json(Object.fromEntries(reads.flatMap(r=>r.records.map(row=>[row.Id,row.Name??row.Subject]))),{headers:{"Cache-Control":"private,no-store"}});
+    const labels = Object.fromEntries(reads.flatMap(r=>r.records.map(row=>[row.Id,row.Name??row.Subject])));
+    return Response.json(new URL(req.url).searchParams.has("trace") ? {labels, calls: reads.map(r=>r.call)} : labels,{headers:{"Cache-Control":"private,no-store"}});
   }catch(e){return Response.json({},{status:e instanceof RuntimeAccessError?e.status:502});}
 }

@@ -34,6 +34,7 @@ export function PortfolioPulse() {
     narrative,
     steps,
     iterationUsage,
+    usage,
     state,
     error,
     inferenceMeta,
@@ -143,11 +144,11 @@ export function PortfolioPulse() {
 
       </details>}
 
-      {(steps.length > 0 || stageCalls.length > 0) && (
+      {(steps.length > 0 || iterationUsage.length > 0 || stageCalls.length > 0 || !!usage) && (
         <div>
-          <ReasoningTrail inferenceMeta={inferenceMeta}
+          <ReasoningTrail component="Portfolio pulse" inferenceMeta={inferenceMeta}
             steps={[...stageCalls,...steps]}
-            iterationUsage={iterationUsage}
+            usage={usage} iterationUsage={iterationUsage}
             defaultOpen={false}
           />
         </div>

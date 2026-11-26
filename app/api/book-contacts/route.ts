@@ -6,6 +6,6 @@ export async function GET(req:Request) {
   try {
     const [read]=await bookQueries(()=>["SELECT Id, Name, Title FROM Contact WHERE "+(id.startsWith("001")?"AccountId":"Id")+"='"+id+"' ORDER BY Name LIMIT 25"]);
     if(!read || read.call.status==="error") throw Error("Unavailable");
-    return Response.json({contacts:read.records},{headers:{"Cache-Control":"private,no-store"}});
+    return Response.json({contacts:read.records,call:read.call},{headers:{"Cache-Control":"private,no-store"}});
   } catch(e) {return Response.json({error:"Contacts unavailable."},{status:e instanceof RuntimeAccessError?e.status:502});}
 }

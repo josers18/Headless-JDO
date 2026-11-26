@@ -73,6 +73,7 @@ export function AskBar() {
     narrative,
     steps,
     iterationUsage,
+    usage,
     state,
     error,
     inferenceMeta,
@@ -490,11 +491,11 @@ export function AskBar() {
                 />
               )}
               {showFollowUps && <FollowUpPills suggestions={followUps} />}
-              {steps.length > 0 && (
+              {(steps.length > 0 || iterationUsage.length > 0 || !!usage) && (
                 <div className="mt-4">
-                  <ReasoningTrail inferenceMeta={inferenceMeta}
+                  <ReasoningTrail component={prepSession ? "Prep briefing" : "Ask Horizon"} inferenceMeta={inferenceMeta}
                     steps={steps}
-                    iterationUsage={iterationUsage}
+                    usage={usage} iterationUsage={iterationUsage}
                     defaultOpen={false}
                   />
                 </div>

@@ -19,6 +19,7 @@ export function PreDraftedActions() {
     drafts,
     steps,
     iterationUsage,
+    usage,
     state,
     error,
     draftsKickoffPending,
@@ -29,7 +30,7 @@ export function PreDraftedActions() {
 
   const [showAll,setShowAll]=useState(false);
   const active=drafts.filter(d=>statuses[d.id]?.kind!=="dismissed");
-  const labels=useBookLabels(drafts.map(d=>d.target_id));
+  const {labels,steps:labelSteps}=useBookLabels(drafts.map(d=>d.target_id));
   const isLoading =
     (state === "streaming" || (state === "idle" && draftsKickoffPending)) &&
     drafts.length === 0;
@@ -96,11 +97,11 @@ export function PreDraftedActions() {
       )}
 
       {active.length>2 && <button onClick={()=>setShowAll(!showAll)}>{showAll?"Show fewer":"View all "+active.length+" drafts"}</button>}
-      {steps.length > 0 && (
+      {(steps.length > 0 || labelSteps.length > 0 || iterationUsage.length > 0 || !!usage) && (
         <div className="mt-6">
-          <ReasoningTrail inferenceMeta={inferenceMeta}
-            steps={steps}
-            iterationUsage={iterationUsage}
+          <ReasoningTrail component="Pre-drafted actions" inferenceMeta={inferenceMeta}
+            steps={[...steps,...labelSteps]}
+            usage={usage} iterationUsage={iterationUsage}
             defaultOpen={false}
           />
         </div>

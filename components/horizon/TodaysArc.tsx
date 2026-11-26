@@ -84,6 +84,7 @@ export function TodaysArc() {
     narrative,
     steps,
     iterationUsage,
+    usage,
     state,
     error,
     inferenceMeta,
@@ -200,7 +201,7 @@ export function TodaysArc() {
     return sortArcNodesByStart(base).slice(0, 8);
   }, [arc]);
 
-  const labels=useBookLabels(displayNodes.map(arcRowClientId));
+  const {labels,steps:labelSteps}=useBookLabels(displayNodes.map(arcRowClientId));
   const selected = useMemo(
     () => displayNodes.find((x) => x.id === selectedId) ?? null,
     [displayNodes, selectedId]
@@ -274,7 +275,7 @@ export function TodaysArc() {
           <InferenceModelBadge meta={inferenceMeta} />
         </h2>
         {arc && <button aria-controls="arc-schedule" aria-expanded={full} onClick={()=>setFull(!full)}>{full?"Close schedule":"Full schedule"}</button>}
-        {isLoading && steps.length > 0 && (
+        {isLoading && (steps.length > 0 || iterationUsage.length > 0 || !!usage) && (
           <span className="font-mono text-[10px] text-text-muted/70">
             {steps.length} MCP call{steps.length === 1 ? "" : "s"}
           </span>
@@ -435,11 +436,11 @@ export function TodaysArc() {
           </p>
         )}
 
-      {steps.length > 0 && (
+      {(steps.length > 0 || labelSteps.length > 0 || iterationUsage.length > 0 || !!usage) && (
         <div className="mt-6">
-          <ReasoningTrail inferenceMeta={inferenceMeta}
-            steps={steps}
-            iterationUsage={iterationUsage}
+          <ReasoningTrail component="Today’s arc" inferenceMeta={inferenceMeta}
+            steps={[...steps,...labelSteps]}
+            usage={usage} iterationUsage={iterationUsage}
             defaultOpen={false}
           />
         </div>

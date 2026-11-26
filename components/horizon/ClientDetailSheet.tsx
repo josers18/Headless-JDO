@@ -297,6 +297,7 @@ export function ClientDetailSheet({
   const {
     narrative: liveNarrative,
     steps: liveSteps,
+    usage: liveUsage,
     iterationUsage: liveIterationUsage,
     state: liveState,
     error,
@@ -337,6 +338,8 @@ export function ClientDetailSheet({
       clientId,
       narrative: liveNarrative,
       steps: liveSteps,
+      iterationUsage: liveIterationUsage,
+      usage: liveUsage,
       inferenceMeta: liveInferenceMeta,
       cachedAt: new Date().toISOString(),
     });
@@ -346,6 +349,8 @@ export function ClientDetailSheet({
       clientId,
       narrative: liveNarrative,
       steps: liveSteps,
+      iterationUsage: liveIterationUsage,
+      usage: liveUsage,
       inferenceMeta: liveInferenceMeta,
       cachedAt: new Date().toISOString(),
     });
@@ -354,6 +359,8 @@ export function ClientDetailSheet({
     liveState,
     liveNarrative,
     liveSteps,
+    liveUsage,
+    liveIterationUsage,
     liveInferenceMeta,
     clientId,
   ]);
@@ -362,9 +369,8 @@ export function ClientDetailSheet({
   // the live stream. The rest of the component reads only these values.
   const narrative = cached?.narrative ?? liveNarrative;
   const steps = cached ? cached.steps : liveSteps;
-  // Per-iteration usage isn't persisted in the client-detail cache, so it's
-  // only available on the live stream; cached re-opens render the trail flat.
-  const iterationUsage = cached ? [] : liveIterationUsage;
+  const iterationUsage = cached ? cached.iterationUsage ?? [] : liveIterationUsage;
+  const usage = cached ? cached.usage : liveUsage;
   const state = cached ? ("done" as const) : liveState;
   const inferenceMeta = cached
     ? cached.inferenceMeta
@@ -669,11 +675,11 @@ export function ClientDetailSheet({
             </Section>
           )}
 
-          {steps.length > 0 && (
+          {(steps.length > 0 || iterationUsage.length > 0 || !!usage) && (
             <div className="mt-10">
-              <ReasoningTrail inferenceMeta={inferenceMeta}
+              <ReasoningTrail component="Customer profile" inferenceMeta={inferenceMeta}
                 steps={steps}
-                iterationUsage={iterationUsage}
+                usage={usage} iterationUsage={iterationUsage}
                 defaultOpen={false}
               />
             </div>

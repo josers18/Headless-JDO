@@ -69,6 +69,8 @@ export interface AgentEvent {
   iteration?: number;
   message?: string;
   usage?: {
+    durationMs?: number;
+    turns?: number;
     model: string;
     inputTokens: number;
     outputTokens: number;
@@ -94,6 +96,8 @@ export interface AgentEvent {
    * pulled into context", an estimate of result size, not billed LLM spend.
    */
   resultTokens?: number;
+  callId?: string;
+  durationMs?: number;
 }
 
 export interface AgentRunArgs {
@@ -964,9 +968,9 @@ export async function runAgent(args: AgentRunArgs): Promise<AgentRunResult> {
             instruction:
               "Do NOT retry with a different prefix or suffix. The tool list given to you this turn is authoritative — pick a real tool from that list, or if you need Data Cloud metadata / Tableau semantic models, read the pre-loaded catalogs that were included in the system prompt instead of calling any discovery tool.",
           });
-          onEvent({ type: "tool_use", server, tool, input: {} });
+          onEvent({ type: "tool_use", callId: c.id, server, tool, input: {} });
           onEvent({
-            type: "tool_result",
+            type: "tool_result", callId: c.id,
             server,
             tool,
             preview: rejection,
@@ -1015,10 +1019,10 @@ export async function runAgent(args: AgentRunArgs): Promise<AgentRunResult> {
         // We still emit tool_use/tool_result events so the reasoning trail
         // shows that the call was attempted and silenced.
         if (blockedTools.has(key)) {
-          onEvent({ type: "tool_use", server, tool, input: argObj });
+          onEvent({ type: "tool_use", callId: c.id, server, tool, input: argObj });
           const blockedPreview = blockedToolPayload(server, tool);
           onEvent({
-            type: "tool_result",
+            type: "tool_result", callId: c.id,
             server,
             tool,
             preview: "blocked by schema-mismatch breaker",
@@ -1053,10 +1057,10 @@ export async function runAgent(args: AgentRunArgs): Promise<AgentRunResult> {
           isDataCloudSqlTool(server, tool) &&
           !dataCloudMetadataSeen
         ) {
-          onEvent({ type: "tool_use", server, tool, input: argObj });
+          onEvent({ type: "tool_use", callId: c.id, server, tool, input: argObj });
           const gatePayload = metadataGatePayload(server, tool);
           onEvent({
-            type: "tool_result",
+            type: "tool_result", callId: c.id,
             server,
             tool,
             preview: gatePayload,
@@ -1089,9 +1093,9 @@ export async function runAgent(args: AgentRunArgs): Promise<AgentRunResult> {
           sdmApiNames: preloadedSdmApiNames,
         });
         if (rejection) {
-          onEvent({ type: "tool_use", server, tool, input: argObj });
+          onEvent({ type: "tool_use", callId: c.id, server, tool, input: argObj });
           onEvent({
-            type: "tool_result",
+            type: "tool_result", callId: c.id,
             server,
             tool,
             preview: rejection,
@@ -1114,7 +1118,7 @@ export async function runAgent(args: AgentRunArgs): Promise<AgentRunResult> {
         }
 
         onEvent({
-          type: "tool_use",
+          type: "tool_use", callId: c.id,
           server,
           tool,
           input: argObj,
@@ -1128,7 +1132,7 @@ export async function runAgent(args: AgentRunArgs): Promise<AgentRunResult> {
         const cached = toolResultCache.get(cacheKey);
         if (cached) {
           onEvent({
-            type: "tool_result",
+            type: "tool_result", callId: c.id,
             server: cached.server,
             tool: cached.tool,
             preview: `${cached.textPreview}\n\n[cached — identical tool call earlier in this turn]`,
@@ -1137,9 +1141,11 @@ export async function runAgent(args: AgentRunArgs): Promise<AgentRunResult> {
           return { c, server, tool, argObj, result: cached };
         }
 
+        const started = Date.now();
         const result = await registry.callTool(c.name, argObj);
         onEvent({
-          type: "tool_result",
+          type: "tool_result", callId: c.id,
+          durationMs: Date.now() - started,
           server: result.server,
           tool: result.tool,
           preview: result.textPreview,

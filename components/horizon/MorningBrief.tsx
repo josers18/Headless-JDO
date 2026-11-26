@@ -178,6 +178,7 @@ export function MorningBrief() {
     narrative,
     steps,
     iterationUsage,
+    usage,
     state,
     error,
     inferenceMeta,
@@ -483,7 +484,9 @@ export function MorningBrief() {
             </p>
           )}
           {(brief.recent_life_events?.length ?? 0)>3 && <button onClick={()=>setMoreLife(!moreLife)}>{moreLife?"Show fewer":"View all life events"}</button>}
-          {steps.length>0 && <ReasoningTrail steps={steps} iterationUsage={iterationUsage} inferenceMeta={inferenceMeta}/>}
+          <ReasoningTrail component="Recent life events"
+            steps={steps.filter(step => /life[ _-]?event/i.test(step.tool + " " + JSON.stringify(step.input)))}
+            note="Life-event queries are shown here. Morning brief records model usage for the shared run."/>
         </section>, document.getElementById("life")!
       )}
 
@@ -503,10 +506,10 @@ export function MorningBrief() {
 
       <div className="brief-utilities">
         {voiceSupported && isComplete && spokenText && <button onClick={toggleVoice}>{speaking ? "Stop narration" : "Listen to brief"}</button>}
-        {steps.length > 0 && (<>
-          <ReasoningTrail inferenceMeta={inferenceMeta}
+        {(steps.length > 0 || iterationUsage.length > 0 || usage) && (<>
+          <ReasoningTrail component="Morning brief" inferenceMeta={inferenceMeta}
             steps={steps}
-            iterationUsage={iterationUsage}
+            usage={usage} iterationUsage={iterationUsage}
             defaultOpen={false}
           />
         </>)}

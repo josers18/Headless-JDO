@@ -33,7 +33,8 @@ import { log } from "@/lib/log";
 // unread and TTL out) instead of waiting for local-midnight rollover.
 // v2 (2026-06-19): events now carry iteration_usage + resultTokens for
 // the per-step reasoning-trail token counts; v1 captures lack them.
-const KEY_PREFIX = "horizon:section:v2";
+// v3 adds per-call IDs, server timings and inference endpoints.
+const KEY_PREFIX = "horizon:section:v3";
 /** 36h. Survives one missed local-day boundary so morning loads stay warm. */
 const DEFAULT_TTL_SECONDS = 36 * 3600;
 

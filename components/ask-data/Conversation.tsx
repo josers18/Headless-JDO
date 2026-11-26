@@ -278,7 +278,7 @@ function LiveAssistantTurn({
 }) {
   return (
     <div className="max-w-full">
-      {trace.length > 0 && (
+      {(trace.length > 0 || iterationUsage.length > 0) && (
         <div className="mb-3">
           <AskDataTrace
             steps={trace}

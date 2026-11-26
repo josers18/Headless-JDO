@@ -28,7 +28,7 @@ export function PortfolioStages({onCalls}:{onCalls:(steps:Step[])=>void}) {
         if (!response.ok) throw Error("Salesforce query returned HTTP "+response.status);
         const next:Stages = await response.json();
         setError(false);setData(next);
-        onCalls(next.calls.map(call=>({server:call.server,tool:call.tool,status:call.status,input:{soql:call.soql},preview:call.rows+" rows · "+call.durationMs+" ms"})));
+        onCalls(next.calls.map(call=>({server:call.server,tool:call.tool,status:call.status,input:{soql:call.soql},durationMs:call.durationMs,preview:call.rows+" rows"})));
       } catch (error) {
         if (!ctrl.signal.aborted) {
           setError(true);

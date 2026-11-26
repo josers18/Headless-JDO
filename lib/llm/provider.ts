@@ -103,7 +103,7 @@ export async function runAgentWithMcp(
   const selected=await workspaceRuntime();
   if(selected?.mode==="coworker" && input.route!=="approved-action"){
     const started=Date.now(),out=await coworkerDashboard(input);
-    if(out.iterations){input.onEvent?.({type:"usage_meta",usage:out.usage});void recordTokenUsage({userId:input.userId??"unknown",sessionId:input.sessionId??"unknown",route:input.route??input.routeHint??"coworker",model:out.usage.model,inputTokens:out.usage.inputTokens,outputTokens:out.usage.outputTokens,exact:false,toolCalls:out.toolCalls.length,durationMs:Date.now()-started}).catch(()=>{});}
+    if(out.iterations){input.onEvent?.({type:"usage_meta",usage:{...out.usage,durationMs:Date.now()-started,turns:out.iterations}});void recordTokenUsage({userId:input.userId??"unknown",sessionId:input.sessionId??"unknown",route:input.route??input.routeHint??"coworker",model:out.usage.model,inputTokens:out.usage.inputTokens,outputTokens:out.usage.outputTokens,exact:false,toolCalls:out.toolCalls.length,durationMs:Date.now()-started}).catch(()=>{});}
     return out;
   }
   const requested = resolveInferenceBackend({
@@ -186,7 +186,7 @@ export async function runAgentWithMcp(
     const durationMs = Date.now() - startedAt;
     // Live event for the main SSE stack (Ask Bar + sections) — instant
     // panel feedback before the DB refetch lands.
-    input.onEvent?.({ type: "usage_meta", usage: out.usage });
+    input.onEvent?.({ type: "usage_meta", usage: {...out.usage, durationMs, turns: out.iterations} });
     // Fire-and-forget persistence. A DB failure must never break a run.
     void recordTokenUsage({
       userId: input.userId ?? "unknown",

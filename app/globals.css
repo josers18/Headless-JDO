@@ -474,3 +474,26 @@ body {
   .obs-mast > [data-trace-source] > :has(.obs-trace-link) { margin: 0 0 0 auto; flex-shrink: 0; }
   .obs-mast .obs-trace-entry { margin: 0; }
 }
+
+body dialog.component-trace[open] {
+  position: fixed; inset: 0 0 0 auto; margin: 0; width: min(34rem, 100vw); height: 100dvh;
+  max-width: 100vw; max-height: 100dvh; overflow: auto; padding: clamp(1rem, 3vw, 2rem);
+  background: var(--surface, var(--hz-surface)); color: var(--ink, var(--hz-text));
+  border: 0; border-left: 1px solid var(--rule,var(--hz-border-soft)); border-radius: 0;
+  overflow-wrap: anywhere; box-shadow: -12px 0 48px #0003;
+}
+.component-trace::backdrop {background: #0005}
+.component-trace .trace-heading {position:static;display:flex;justify-content:space-between;align-items:flex-start;background:transparent;padding:0 0 1rem;border-bottom:1px solid var(--rule)}
+.component-trace .trace-heading h2 {margin:.25rem 0;font-size:1.65rem}
+.component-trace .trace-heading button {width:42px;height:42px;display:grid;place-items:center}
+.component-trace .trace-provider {display:flex;align-items:center;gap:1rem;padding:1.2rem 0}
+.component-trace .trace-provider svg {flex-shrink:0;color:var(--violet)}
+.component-trace .trace-provider :is(small,strong,code) {display:block}
+.component-trace .trace-provider code {font-size:.72rem;margin-top:.25rem}
+.component-trace .obs-trace-stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;margin:.75rem 0;padding:.9rem 0}
+.component-trace .obs-trace-stats dd {font-size:1.25rem;margin:0}
+.component-trace .trace-actions {display:flex;align-items:center;gap:.45rem;margin:1rem 0 .35rem}
+.component-trace .trace-call summary {cursor:pointer;padding-block:.45rem}
+.component-trace .trace-call svg {display:inline;vertical-align:middle;color:var(--violet)}
+.component-trace .trace-call summary small {color:var(--muted);margin-left:.35rem}
+.component-trace pre {white-space:pre-wrap;overflow-wrap:anywhere}

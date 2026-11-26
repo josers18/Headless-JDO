@@ -6,6 +6,7 @@
  */
 
 export type AskDataSseEvent =
+  | { type: "run_latency"; durationMs: number }
   | { type: "token"; text: string }
   | {
       type: "tool_call";
@@ -21,10 +22,13 @@ export type AskDataSseEvent =
       preview: string;
       /** Approx token size of the result the model ingested (estimate). */
       resultTokens?: number;
+      durationMs?: number;
     }
   | {
       type: "iteration_usage";
       model?: string;
+      backend?: import("@/lib/llm/inferenceClients").InferenceBackend;
+      endpoint?: string;
       durationMs?: number;
       iteration: number;
       inputTokens: number;

@@ -64,6 +64,7 @@ type FinishedTurn = {
   question: string;
   narrative: string;
   trace: AnalyzeTraceStep[];
+  iterationUsage: import("@/components/horizon/ReasoningTrail").IterationUsage[];
   tables: AnalyzeTableType[];
   charts: ChartSpec[];
 };
@@ -102,6 +103,7 @@ export function AnalyzeWorkbench({
       question: activeQuestion,
       narrative: stream.narrative,
       trace: [...stream.trace],
+      iterationUsage: [...stream.iterationUsage],
       tables: [...stream.tables],
       charts: [...stream.charts],
     };
@@ -263,7 +265,7 @@ function LiveTurn({
 }) {
   const isStreaming = stream.state === "streaming";
   const hasNarrative = stream.narrative.length > 0;
-  const hasTrace = stream.trace.length > 0;
+  const hasTrace = stream.trace.length > 0 || stream.iterationUsage.length > 0;
 
   // Cross-reference metrics against the live narrative. Chips only
   // render once the stream has completed — during streaming the
@@ -279,7 +281,7 @@ function LiveTurn({
       {question && <QuestionEcho question={question} />}
 
       {hasTrace && (
-        <AskDataTrace
+        <AskDataTrace component="Analyze"
           steps={stream.trace as AnalyzeTraceStep[]}
           iterationUsage={stream.iterationUsage}
           defaultOpen={false}
@@ -341,9 +343,9 @@ function FinishedTurnView({
     <div className="flex max-w-full flex-col gap-4">
       <QuestionEcho question={turn.question} />
 
-      {turn.trace.length > 0 && (
-        <AskDataTrace
-          steps={turn.trace as AnalyzeTraceStep[]}
+      {(turn.trace.length > 0 || turn.iterationUsage.length > 0) && (
+        <AskDataTrace component="Analyze"
+          iterationUsage={turn.iterationUsage} steps={turn.trace as AnalyzeTraceStep[]}
           defaultOpen={false}
         />
       )}
@@ -397,7 +399,7 @@ function PersistedAnalysis({
       {latest.question && <QuestionEcho question={latest.question} />}
 
       {trace.length > 0 && (
-        <AskDataTrace
+        <AskDataTrace component="Analyze"
           steps={trace as AnalyzeTraceStep[]}
           defaultOpen={false}
         />

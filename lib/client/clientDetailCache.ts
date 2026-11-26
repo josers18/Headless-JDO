@@ -15,7 +15,7 @@
  * need a size-based eviction policy.
  */
 
-import type { Step } from "@/components/horizon/ReasoningTrail";
+import type { Step, IterationUsage, RunUsage } from "@/components/horizon/ReasoningTrail";
 import type { InferenceMeta } from "@/lib/client/useAgentStream";
 
 const STORAGE_KEY = "horizon:clientDetailCache:v1";
@@ -26,6 +26,8 @@ export interface CachedClientDetail {
   narrative: string;
   /** Snapshot of the reasoning trail at stream completion. */
   steps: Step[];
+  iterationUsage?: IterationUsage[];
+  usage?: RunUsage | null;
   /** Inference meta badge state. */
   inferenceMeta: InferenceMeta | null;
   /** When this entry was written. ISO string. */

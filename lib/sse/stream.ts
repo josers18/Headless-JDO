@@ -1,3 +1,4 @@
+import { bedrockBaseURL } from "@/lib/inference/bedrock";
 import type { ReasoningStep, McpServerName } from "@/types/horizon";
 import type { AskThreadMessage } from "@/types/ask-thread";
 import {
@@ -12,9 +13,11 @@ import {
 export type SseEvent =
   | { type: "cached" }
   | { type: "text_delta"; text: string }
-  | { type: "tool_use"; server: McpServerName; tool: string; input: unknown }
+  | { type: "tool_use"; callId?: string; server: McpServerName; tool: string; input: unknown }
   | {
       type: "tool_result";
+      callId?: string;
+      durationMs?: number;
       server: McpServerName;
       tool: string;
       is_error?: boolean;
@@ -32,6 +35,7 @@ export type SseEvent =
     }
   | {
       type: "inference_meta";
+      endpoint?: string;
       backend: InferenceBackend;
       model: string;
     }
@@ -49,6 +53,18 @@ export type SseEvent =
   | { type: "done" }
   | { type: "error"; message: string };
 
+export function inferenceEndpoint(backend: InferenceBackend, model: string) {
+  const raw = backend === "bedrock" ? bedrockBaseURL() + "/chat/completions"
+    : backend === "models" ? "https://api.salesforce.com/einstein/platform/v1/models/" + encodeURIComponent(model) + "/chat-generations"
+    : backend === "coworker" ? "https://api.salesforce.com/einstein/ai-agent/v1"
+    : (backend === "onyx" ? process.env.HEROKU_INFERENCE_ONYX_URL : process.env.INFERENCE_URL);
+  let endpoint: string | undefined;
+  if (raw) {
+    try { const url = new URL(raw); endpoint = url.origin + url.pathname; } catch { /* Optional metadata. */ }
+  }
+  return endpoint;
+}
+
 /** Emit once after `runAgentWithMcp` so clients can show which stack ran. */
 export function sendInferenceMeta(
   send: (e: SseEvent) => void,
@@ -57,6 +73,7 @@ export function sendInferenceMeta(
 ): void {
   send({
     type: "inference_meta",
+    endpoint: model === "Salesforce CRM" ? undefined : inferenceEndpoint(backend,model),
     backend,
     model,
   });
@@ -92,10 +109,12 @@ export function forwardAgentEvent(
   if (e.type === "text_delta" && e.text) {
     send({ type: "text_delta", text: e.text });
   } else if (e.type === "tool_use" && e.server && e.tool) {
-    send({ type: "tool_use", server: e.server, tool: e.tool, input: e.input });
+    send({ type: "tool_use", callId: e.callId, server: e.server, tool: e.tool, input: e.input });
   } else if (e.type === "tool_result" && e.server && e.tool) {
     send({
       type: "tool_result",
+      callId: e.callId,
+      durationMs: e.durationMs,
       server: e.server,
       tool: e.tool,
       is_error: e.is_error,

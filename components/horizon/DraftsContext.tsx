@@ -33,6 +33,7 @@ type DraftsContextValue = {
   /** Drafts whose `target_id` is not in the current priority queue client ids. */
   orphanDrafts: StreamedDraft[];
   steps: Step[];
+  usage: import("./ReasoningTrail").RunUsage | null;
   iterationUsage: IterationUsage[];
   state: "idle" | "streaming" | "done" | "error";
   error: string | null;
@@ -51,6 +52,7 @@ export function DraftsProvider({ children }: { children: ReactNode }) {
     narrative,
     steps,
     iterationUsage,
+    usage,
     state,
     error,
     inferenceMeta,
@@ -162,6 +164,7 @@ export function DraftsProvider({ children }: { children: ReactNode }) {
       orphanDrafts,
       steps,
       iterationUsage,
+    usage,
       state,
       error,
       draftsKickoffPending,
@@ -183,6 +186,7 @@ export function DraftsProvider({ children }: { children: ReactNode }) {
       statuses,
       steps,
       iterationUsage,
+    usage,
     ]
   );
 

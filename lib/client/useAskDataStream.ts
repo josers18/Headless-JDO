@@ -18,6 +18,7 @@ export type AskDataTraceStep = {
   iteration?: number;
   /** Approx token size of this result the model ingested (estimate). */
   resultTokens?: number;
+  durationMs?: number;
 };
 
 export interface AskDataStream {
@@ -134,12 +135,16 @@ export function useAskDataStream(): AskDataStream {
           case "token":
             setNarrative((n) => n + ev.text);
             break;
+          case "run_latency":
+            setIterationUsage(prev => prev.map(u => ({...u, runDurationMs: ev.durationMs})));
+            break;
           case "iteration_usage":
             currentIterationRef.current = ev.iteration;
             setIterationUsage((prev) => {
               const next = prev.filter((u) => u.iteration !== ev.iteration);
               next.push({
                 iteration: ev.iteration,
+                model: ev.model, backend: ev.backend, endpoint: ev.endpoint, durationMs: ev.durationMs,
                 inputTokens: ev.inputTokens,
                 outputTokens: ev.outputTokens,
                 exact: ev.exact,
@@ -169,6 +174,7 @@ export function useAskDataStream(): AskDataStream {
                       status: ev.isError ? "error" : "done",
                       preview: ev.preview,
                       resultTokens: ev.resultTokens,
+                      durationMs: ev.durationMs,
                     }
                   : s
               )

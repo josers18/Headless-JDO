@@ -21,13 +21,13 @@ export function PulseStrip(){
     return ()=>{ctrl.abort();window.removeEventListener(PULSE_REFRESH_EVENT,load);window.removeEventListener("focus",load)};
   },[]);
   function ask(question:string){void dispatchAction({kind:"investigate",label:"Book overview",question})}
-  const steps:Step[]=data?.calls.map(c=>({server:c.server,tool:c.tool,input:{soql:c.soql},status:c.status,preview:c.rows+" rows · "+c.durationMs+" ms"}))??[];
+  const steps:Step[]=data?.calls.map(c=>({server:c.server,tool:c.tool,input:{soql:c.soql},status:c.status,durationMs:c.durationMs,preview:c.rows+" rows"}))??[];
   return <div className="strip" data-trace-source="Book overview">
     {error && <span>Book overview unavailable</span>}
     {data?.overdue!=null && <button className="alert" onClick={()=>ask("Show my overdue open tasks.")}>{data.overdue} overdue</button>}
     {data?.meeting && <button onClick={()=>ask("Prepare me for "+data.meeting!.Subject+" at "+data.meeting!.StartDateTime)}>{new Date(data.meeting.StartDateTime).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})} next meeting</button>}
     <button onClick={()=>document.getElementById("drafts")?.scrollIntoView({behavior:"smooth"})}>{pending} pending drafts</button>
     {data?.open!=null && <button onClick={()=>ask("Summarize my open CRM tasks in priority order.")}>{data.open} open tasks</button>}
-    {steps.length>0 && <ReasoningTrail steps={steps}/>}
+    {steps.length>0 && <ReasoningTrail component="Book overview" steps={steps}/>}
   </div>;
 }

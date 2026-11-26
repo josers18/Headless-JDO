@@ -17,6 +17,7 @@ export type AnalyzeTraceStep = {
   preview?: string;
   iteration?: number;
   resultTokens?: number;
+  durationMs?: number;
 };
 
 export type AnalyzeTable = {
@@ -154,12 +155,16 @@ export function useAnalyzeStream(): AnalyzeStream {
           case "token":
             setNarrative((n) => n + ev.text);
             return false;
+          case "run_latency":
+            setIterationUsage(prev => prev.map(u => ({...u, runDurationMs: ev.durationMs})));
+            return false;
           case "iteration_usage":
             currentIterationRef.current = ev.iteration;
             setIterationUsage((prev) => {
               const next = prev.filter((u) => u.iteration !== ev.iteration);
               next.push({
                 iteration: ev.iteration,
+                model: ev.model, backend: ev.backend, endpoint: ev.endpoint, durationMs: ev.durationMs,
                 inputTokens: ev.inputTokens,
                 outputTokens: ev.outputTokens,
                 exact: ev.exact,
@@ -189,6 +194,7 @@ export function useAnalyzeStream(): AnalyzeStream {
                       status: ev.isError ? "error" : "done",
                       preview: ev.preview,
                       resultTokens: ev.resultTokens,
+                      durationMs: ev.durationMs,
                     }
                   : s
               )

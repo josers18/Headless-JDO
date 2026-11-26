@@ -11,10 +11,13 @@ export function bedrockModel(): string {
 
 let client: OpenAI | undefined;
 
-export function bedrockClient(): OpenAI {
-  const apiKey = requireEnv("BEDROCK_API_KEY");
+export function bedrockBaseURL(): string {
   const base = (process.env.BEDROCK_BASE_URL || "https://bedrock-runtime.us-east-1.amazonaws.com/openai").replace(/\/+$/, "");
-  return client ??= new OpenAI({ apiKey, baseURL: base.endsWith("/v1") ? base : base + "/v1" });
+  return base.endsWith("/v1") ? base : base + "/v1";
+}
+
+export function bedrockClient(): OpenAI {
+  return client ??= new OpenAI({ apiKey: requireEnv("BEDROCK_API_KEY"), baseURL: bedrockBaseURL() });
 }
 
 /** VDP's Bedrock GPT-5 Chat Completions request rules. */

@@ -3,12 +3,12 @@
 import { observeTurn } from "./turnTelemetry";
 
 import { useCallback, useRef, useState } from "react";
-import type { Step, IterationUsage } from "@/components/horizon/ReasoningTrail";
+import type { Step, IterationUsage, RunUsage } from "@/components/horizon/ReasoningTrail";
 import type { AskThreadMessage } from "@/types/ask-thread";
 import type { InferenceBackend } from "@/lib/llm/inferenceClients";
 
 /** Last inference stack reported by the server for this stream (SSE `inference_meta`). */
-export type InferenceMeta = { backend: InferenceBackend; model: string };
+export type InferenceMeta = { backend: InferenceBackend; model: string; endpoint?: string };
 
 /**
  * Shared client hook for streaming `/api/ask`, `/api/brief`, and
@@ -26,6 +26,7 @@ export type InferenceMeta = { backend: InferenceBackend; model: string };
 export interface AgentStreamState {
   narrative: string;
   steps: Step[];
+  usage: RunUsage | null;
   iterationUsage: IterationUsage[];
   state: "idle" | "streaming" | "done" | "error";
   error: string | null;
@@ -95,9 +96,11 @@ function backoffMs(attemptIndex: number): number {
 
 type IncomingEvent =
   | { type: "text_delta"; text: string }
-  | { type: "tool_use"; server: string; tool: string; input: unknown }
+  | { type: "tool_use"; callId?: string; server: string; tool: string; input: unknown }
   | {
       type: "tool_result";
+      callId?: string;
+      durationMs?: number;
       server: string;
       tool: string;
       is_error?: boolean;
@@ -114,7 +117,7 @@ type IncomingEvent =
     }
   | { type: "error"; message: string }
   | { type: "thread_snapshot"; messages: AskThreadMessage[] }
-  | { type: "inference_meta"; backend: InferenceBackend; model: string }
+  | { type: "inference_meta"; backend: InferenceBackend; model: string; endpoint?: string }
   | {
       type: "usage_meta";
       usage: {
@@ -129,6 +132,7 @@ type IncomingEvent =
 export function useAgentStream(): AgentStreamState {
   const [narrative, setNarrative] = useState("");
   const [steps, setSteps] = useState<Step[]>([]);
+  const [usage, setUsage] = useState<RunUsage | null>(null);
   const [iterationUsage, setIterationUsage] = useState<IterationUsage[]>([]);
   const [state, setState] = useState<AgentStreamState["state"]>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -146,6 +150,7 @@ export function useAgentStream(): AgentStreamState {
     setNarrative("");
     setSteps([]);
     setIterationUsage([]);
+    setUsage(null);
     currentIterationRef.current = 0;
     setError(null);
     setInferenceMeta(null);
@@ -181,6 +186,7 @@ export function useAgentStream(): AgentStreamState {
       setNarrative("");
       setSteps([]);
       setIterationUsage([]);
+      setUsage(null);
       currentIterationRef.current = 0;
       setError(null);
       setInferenceMeta(null);
@@ -281,6 +287,7 @@ export function useAgentStream(): AgentStreamState {
       const streamDeadline = Date.now() + STREAM_READ_DEADLINE_MS;
 
       const applyEvent = (msg: IncomingEvent) => {
+        if (abortRef.current !== ctrl || ctrl.signal.aborted) return;
         if (msg.type === "text_delta") {
           setNarrative((prev) => prev + msg.text);
         } else if (msg.type === "iteration_usage") {
@@ -305,6 +312,7 @@ export function useAgentStream(): AgentStreamState {
             {
               server: msg.server,
               tool: msg.tool,
+              callId: msg.callId,
               input: msg.input,
               status: "running",
               iteration: currentIterationRef.current || undefined,
@@ -316,6 +324,7 @@ export function useAgentStream(): AgentStreamState {
               const s = prev[i];
               if (
                 s &&
+                (!msg.callId || msg.callId === s.callId) &&
                 s.server === msg.server &&
                 s.tool === msg.tool &&
                 s.status === "running"
@@ -324,7 +333,8 @@ export function useAgentStream(): AgentStreamState {
                 next[i] = {
                   ...s,
                   status: msg.is_error ? "error" : "ok",
-                  preview: msg.preview,
+                  durationMs: msg.durationMs,
+                preview: msg.preview,
                   resultTokens: msg.resultTokens,
                 };
                 return next;
@@ -336,6 +346,7 @@ export function useAgentStream(): AgentStreamState {
                 server: msg.server,
                 tool: msg.tool,
                 status: msg.is_error ? "error" : "ok",
+                durationMs: msg.durationMs,
                 preview: msg.preview,
                 resultTokens: msg.resultTokens,
                 iteration: currentIterationRef.current || undefined,
@@ -350,8 +361,9 @@ export function useAgentStream(): AgentStreamState {
         } else if (msg.type === "thread_snapshot" && Array.isArray(msg.messages)) {
           opts?.onThreadSnapshot?.(msg.messages);
         } else if (msg.type === "inference_meta") {
-          setInferenceMeta({ backend: msg.backend, model: msg.model });
+          setInferenceMeta({ backend: msg.backend, model: msg.model, endpoint: msg.endpoint });
         } else if (msg.type === "usage_meta") {
+          setUsage(msg.usage);
           opts?.onUsage?.(msg.usage);
         }
       };
@@ -416,6 +428,7 @@ export function useAgentStream(): AgentStreamState {
     narrative,
     steps,
     iterationUsage,
+    usage,
     state,
     error,
     inferenceMeta,

@@ -1,11 +1,15 @@
 "use client";
 
 import { StudyGlyph } from "@/components/horizon/StudyGlyph";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { useEffect, useRef, useId, useMemo, useState } from "react";
+import { BarChart3, Bot, ChevronRight, Clock3, Database, FileSearch, Layers, Search, Workflow, Wrench, X } from "lucide-react";
+import { ProviderIcon } from "./ProviderIcon";
+import { createPortal } from "react-dom";
 import { formatToolLeafForDisplay } from "@/lib/utils";
 
 export interface Step {
+  callId?: string;
+  durationMs?: number;
   server: string;
   tool: string;
   input?: unknown;
@@ -17,8 +21,14 @@ export interface Step {
   resultTokens?: number;
 }
 
+export type RunUsage = { durationMs?: number; turns?: number; inputTokens: number; outputTokens: number; exact: boolean };
+
 /** Per-iteration exact model usage, keyed by iteration number. */
 export interface IterationUsage {
+  backend?: string;
+  model?: string;
+  endpoint?: string;
+  runDurationMs?: number;
   durationMs?:number;
   iteration: number;
   inputTokens: number;
@@ -50,19 +60,25 @@ type Group =
 // collapsed summary badge by default, with a neatly pretty-printed
 // tool-call log on expand.
 export function ReasoningTrail({
+  component,
+  note,
+  usage,
   steps,
   iterationUsage = [],
   defaultOpen = false,
   inferenceMeta,
 }: {
+  component: string;
+  note?: string;
+  usage?: RunUsage | null;
   steps: Step[];
   iterationUsage?: IterationUsage[];
   defaultOpen?: boolean;
-  inferenceMeta?: { backend: string; model: string } | null;
+  inferenceMeta?: { backend: string; model: string; endpoint?: string } | null;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const panelId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [source, setSource] = useState("Workspace");
   useEffect(() => {
     if (open && dialog.current && !dialog.current.open) dialog.current.showModal();
   }, [open]);
@@ -104,34 +120,47 @@ export function ReasoningTrail({
       outTok += u.outputTokens;
       exact = exact && u.exact;
     }
+    if (usage) { inTok = usage.inputTokens; outTok = usage.outputTokens; exact = usage.exact; }
     return { inTok, outTok, total: inTok + outTok, exact };
-  }, [iterationUsage]);
+  }, [iterationUsage, usage]);
 
-  if (!steps.length && !iterationUsage.length) return null;
-
+  const runLatency = usage?.durationMs ?? iterationUsage.at(-1)?.runDurationMs;
+  const runtime = inferenceMeta && ({bedrock:"Amazon Bedrock", models:"Salesforce Models API", coworker:"Salesforce Agent API", heroku:"Heroku Managed Inference", onyx:"Heroku Managed Inference"}[inferenceMeta.backend] ?? inferenceMeta.backend);
+  const hasUsage = Boolean(usage || iterationUsage.length);
+  const tokenValue = (value: number) => hasUsage ? (totalTokens.exact ? "" : "≈ ") + value.toLocaleString() : "—";
   return (
     <div className="obs-trace-entry">
-      <button type="button" className="trace-link obs-trace-link" aria-haspopup="dialog" onClick={e => {
-        const section = e.currentTarget.closest("[data-trace-source],[data-horizon-section]");
-        const label = section?.getAttribute("data-trace-source") || section?.querySelector("h2")?.textContent || section?.getAttribute("data-horizon-section");
-        setSource(label || document.querySelector("main h1")?.textContent || "Workspace");
-        setOpen(true);
-      }}><StudyGlyph kind="activity"/>Reasoning trail</button>
-      {open && <dialog ref={dialog} className="obs-trace" aria-label="Reasoning trail" onClose={() => setOpen(false)}>
-        <div className="drawerhead"><small>{source}</small>
-          <button type="button" className="drawer-x" aria-label="Close reasoning trail" onClick={() => dialog.current?.close()}><X size={24}/></button></div>
-        <h2>Reasoning trail</h2>
-        {inferenceMeta && <p className="obs-trace-model">{inferenceMeta.backend} · {inferenceMeta.model}</p>}
+      <button type="button" className="trace-link obs-trace-link" aria-expanded={open} aria-haspopup="dialog"
+        aria-controls={panelId} aria-label={component + " reasoning trail"} onClick={() => setOpen(true)}>
+        <StudyGlyph kind="activity"/>Reasoning trail<ChevronRight size={14}/>
+      </button>
+      {open && typeof document !== "undefined" && createPortal(<dialog ref={dialog} id={panelId}
+        onClose={() => setOpen(false)} aria-label={component + " reasoning trail"} className="component-trace">
+        <header className="trace-heading"><div><small>Reasoning trail</small><h2>{component}</h2></div>
+          <button type="button" aria-label="Close reasoning trail" onClick={()=>dialog.current?.close()}><X size={25}/></button>
+        </header>
+        {note && <p>{note}</p>}
+        {inferenceMeta && inferenceMeta.model !== "Salesforce CRM" && <div className="trace-provider">
+          <ProviderIcon model={inferenceMeta.backend==="coworker" ? "Salesforce" : inferenceMeta.model} size={30}/>
+          <div><small>{runtime}</small><strong>{inferenceMeta.model}</strong>
+            {inferenceMeta.endpoint && <code>Inference endpoint · {inferenceMeta.endpoint}</code>}</div>
+        </div>}
+        {inferenceMeta?.model === "Salesforce CRM" && <p>Data source · Salesforce CRM</p>}
         <dl className="obs-trace-stats">
+          <div><dt>Input tokens</dt><dd>{tokenValue(totalTokens.inTok)}</dd></div>
+          <div><dt>Output tokens</dt><dd>{tokenValue(totalTokens.outTok)}</dd></div>
+          <div><dt>Total tokens</dt><dd>{tokenValue(totalTokens.total)}</dd></div>
           <div><dt>Tool calls</dt><dd>{steps.length}</dd></div>
-          {showIterationGroups && <><div><dt>Model turns</dt><dd>{iterationUsage.length}</dd></div>
-          <div><dt>Tokens {totalTokens.exact ? "used" : "(estimated)"}</dt><dd>{totalTokens.total.toLocaleString()}</dd></div></>}
+          <div><dt>{inferenceMeta?.backend==="coworker" ? "Agent turns" : "Model turns"}</dt><dd>{usage?.turns ?? (iterationUsage.length || "—")}</dd></div>
+          <div><dt>Run latency</dt><dd>{runLatency != null ? formatDuration(runLatency) : "—"}</dd></div>
         </dl>
+        {(!hasUsage || !totalTokens.exact || runLatency == null) && <p className="sub">{hasUsage && !totalTokens.exact && "≈ indicates estimated tokens. " }A dash means the run did not report that metric.</p>}
+        <h3 className="trace-actions"><Workflow size={17}/>Execution details</h3>
         <p className="obs-trace-status">{[counts.ok && counts.ok+" completed", counts.running && counts.running+" running", counts.handled && counts.handled+" handled", counts.errors && counts.errors+" failed"].filter(Boolean).join(" · ")}</p>
-        <h3>Execution details</h3><div>{showIterationGroups
+        {!steps.length && <p>No tool calls recorded.</p>}<div>{showIterationGroups
           ? <IterationGroupedTrail groups={groups} iterationUsage={iterationUsage}/>
           : groups.map(g => <GroupBody key={g.originalIndex} group={g}/>)}</div>
-      </dialog>}
+      </dialog>, document.body)}
     </div>
   );
 }
@@ -145,7 +174,7 @@ function GroupBody({ group }: { group: Group }) {
         <TrailRow step={group.step} />
       ) : (
         <details className="trace-call">
-          <summary>{formatToolLeafForDisplay(group.tool)} · {group.count} failed attempts</summary>
+          <summary><Layers size={15}/> {formatToolLeafForDisplay(group.tool)} · {group.count} failed attempts</summary>
           <p>{group.server}</p>
           {group.steps.map((step,index)=><TrailRow key={index} step={step} />)}
         </details>
@@ -166,7 +195,7 @@ function TurnSection({
 }) {
   return (
     <div className="space-y-1.5">
-      <h4>Turn {usage.iteration}</h4>
+      <h4 className="trace-actions"><Bot size={16}/>Model turn {usage.iteration}</h4>
       <p className="sub">{usage.exact ? "" : "≈"}{fmtTok(usage.inputTokens)} tokens in · {fmtTok(usage.outputTokens)} out{usage.durationMs!=null && " · "+(usage.durationMs/1000).toFixed(2)+" s"}</p>
       {groups.map((g, i) => (
         <GroupBody key={`grp-${g.originalIndex}-${i}`} group={g} />
@@ -307,12 +336,31 @@ function errorSignature(step: Step): string | null {
 // header line, and a pretty-printed preview block on expand. Errors get a
 // colored left rail + danger color on the preview so they're instantly
 // legible.
+function formatDuration(ms: number) {
+  return ms < 1000 ? ms + " ms" : (ms / 1000).toFixed(2) + " s";
+}
+
+function actionType(step: Step) {
+  const name = step.tool.toLowerCase();
+  if (/metadata|describe|schema|list/.test(name)) return {icon: FileSearch, label: "Discovery"};
+  if (/query|so?ql/.test(name)) return {icon: Database, label: "Query"};
+  if (/metric|analy|chart|visual/.test(name)) return {icon: BarChart3, label: "Analytics"};
+  if (step.server === "search_agent") return {icon: Bot, label: "Agent request"};
+  if (/search|find/.test(name)) return {icon: Search, label: "Search"};
+  if (/agent|infer|generation/.test(name)) return {icon: Bot, label: "Inference"};
+  return {icon: Wrench, label: "Tool"};
+}
+
 function TrailRow({ step }: { step: Step }) {
   const status = isHandledError(step) && step.status === "error" ? "Handled" :
     step.status === "error" ? "Failed" : step.status === "ok" ? "Completed" :
     step.status === "running" ? "Running" : "Recorded";
+  const {icon: Icon, label} = actionType(step);
   return <details className="trace-call">
-    <summary>{step.server} · {formatToolLeafForDisplay(step.tool)} · {status}</summary>
+    <summary><Icon size={16}/> {label} · {formatToolLeafForDisplay(step.tool)} <small>{status}</small></summary>
+    <p className="sub">{step.server}</p>
+    {step.callId && <p className="sub">Call ID · <code>{step.callId}</code></p>}
+    <p className="sub">{step.tool}{step.durationMs != null && <> · <Clock3 size={13}/> {formatDuration(step.durationMs)}</>}</p>
     {step.resultTokens != null && <p className="sub">Estimated result size · {step.resultTokens.toLocaleString()} tokens</p>}
     {step.input != null && <><h4>Request arguments</h4><pre>{JSON.stringify(step.input,(k,v)=>/authorization|credential|password|secret|access.token|refresh.token|api.key/i.test(k)?"[redacted]":v,2)}</pre></>}
     {step.preview && <><h4>Response preview</h4><pre>{prettyPreview(step.preview)}</pre></>}
