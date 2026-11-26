@@ -79,7 +79,7 @@ export function useAskDataStream(): AskDataStream {
 
       const controller = new AbortController();
       abortRef.current = controller;
-      const report = observeTurn("Ask My Data", controller.signal);
+      const report = observeTurn("Ask My Data", controller.signal, question);
       try {
         const res = await fetch("/api/ask-data", {
           method: "POST",

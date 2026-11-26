@@ -2,17 +2,17 @@ import type { IterationUsage, RunUsage, Step } from "@/components/horizon/Reason
 
 type Meta = {model:string;backend:string;endpoint?:string};
 type Status = "Running"|"Completed"|"Cancelled"|"Error"|"Interrupted";
-export type Run = {id:string;surface:string;started:number;status:Status;cached?:boolean;ended?:number;
+export type Run = {id:string;number:number;description?:string;surface:string;started:number;status:Status;cached?:boolean;ended?:number;
   meta?:Meta;usage?:RunUsage;latency?:number;turns?:number;iterations:IterationUsage[];steps:Step[]};
 type Wire = {id:string;at:number;step:Step};
 type Totals = {runs:number;tools:number;turns:number;input:number;output:number;reported:number;estimated:boolean};
 const emptyTotals = ():Totals => ({runs:0,tools:0,turns:0,input:0,output:0,reported:0,estimated:false});
-type Snapshot = {runs:Run[];wire:Wire[];prior:Totals};
-const initial = ():Snapshot => ({runs:[],wire:[],prior:emptyTotals()});
+type Snapshot = {lastNumber:number;runs:Run[];wire:Wire[];prior:Totals};
+const initial = ():Snapshot => ({lastNumber:0,runs:[],wire:[],prior:emptyTotals()});
 const labels:Record<string,string> = {brief:"Morning brief",ask:"Ask Horizon",priority:"Priority queue",pulse:"Portfolio pulse",
   drafts:"Pre-drafted actions",arc:"Today’s arc",client:"Customer profile",prep:"Call preparation",insights:"Section insights","pulse-strip":"Book overview"};
 function label(surface:string) { return labels[surface.split("/")[2]??""] ?? surface; }
-type Event = {type:string;model?:string;backend?:string;endpoint?:string;usage?:RunUsage & {model?:string};durationMs?:number;
+type Event = {type:string;description?:string;model?:string;backend?:string;endpoint?:string;usage?:RunUsage & {model?:string};durationMs?:number;
   turns?:number;inputTokens?:number;outputTokens?:number;exact?:boolean;iteration?:number;server?:string;tool?:string;name?:string;
   callId?:string;input?:unknown;is_error?:boolean;isError?:boolean;resultTokens?:number;preview?:string};
 type Entry = {at:number} & (
@@ -28,6 +28,28 @@ function safeInput(input:unknown) {
   if(input == null)return;
   const json = JSON.stringify(input,(k,v)=>/authorization|credential|password|secret|access.token|refresh.token|api.key/i.test(k)?"[redacted]":v);
   return json.length>6000 ? json.slice(0,6000)+"…" : JSON.parse(json);
+}
+const purposes:Record<string,string>={
+  "Morning brief":"Identify the most important follow-up for today.",
+  "Portfolio pulse":"Review pipeline stages and highlight deals needing attention.",
+  "Priority queue":"Rank upcoming and overdue client follow-ups.",
+  "Today’s arc":"Prepare the day’s meetings and follow-up schedule.",
+  "Pre-drafted actions":"Draft outreach and tasks for review.",
+  "Customer profile":"Gather relationship details and recent activity.",
+  "Section insights":"Summarize changes across the banker’s dashboard.",
+  "Book overview":"Summarize open tasks and upcoming meetings.",
+  "Call preparation":"Prepare talking points for a client call.",
+  "Thread title":"Name the conversation from its opening question.",
+  "Follow-up suggestions":"Suggest questions based on the current conversation.",
+  "Chart selection":"Choose a chart for the analysis results.",
+  "Chart data extraction":"Extract chart values from the analysis.",
+};
+export function runDescription(r:Run){
+  if(r.description)return r.description;
+  if(purposes[r.surface])return purposes[r.surface];
+  const first=r.steps[0];
+  if(first)return [first.server,first.tool].filter(Boolean).join(" · ");
+  return "Request details unavailable.";
 }
 export function runUsage(r:Run) {
   if(r.usage)return r.usage;
@@ -74,8 +96,9 @@ function receive(entry:Entry) {
     const id=entry.kind==="turn"?entry.detail.id:entry.detail.traceId;
     const previous=state.runs.find(r=>r.id===id);
     const surface=entry.kind==="turn"?label(entry.detail.surface):entry.detail.module;
-    const r:Run={id,surface,started:at,status:"Running",steps:[],iterations:[],...previous};
+    const r:Run={id,surface,number:state.lastNumber+1,started:at,status:"Running",steps:[],iterations:[],...previous};
     if(visual){
+      r.description=visual.operation;
       const u=visual.usage;
       const input=u?.inputTokens??u?.input_tokens??u?.prompt_tokens,output=u?.outputTokens??u?.output_tokens??u?.completion_tokens;
       if(input!=null&&output!=null)r.usage={inputTokens:input,outputTokens:output,exact:true};
@@ -85,6 +108,7 @@ function receive(entry:Entry) {
     }else if(entry.kind==="turn"){
       const e=entry.detail.event;
       if(e.model||e.backend)r.meta={backend:e.backend??r.meta?.backend??"",model:e.model??r.meta?.model??"",endpoint:e.endpoint??r.meta?.endpoint};
+      if(e.type==="start" && e.description)r.description=e.description;
       switch(e.type){
         case "cached": r.cached=true;break;
         case "usage_meta": if(e.usage){r.usage=e.usage;r.latency=e.usage.durationMs??r.latency;
@@ -110,7 +134,7 @@ function receive(entry:Entry) {
     const runs=previous?state.runs.map(item=>item.id===id?r:item):[r,...state.runs];
     let prior=state.prior;
     if(runs.length>100){const last=runs.findLastIndex(item=>item.status!=="Running");if(last>=0)prior=totals(runs.splice(last,1),prior);}
-    state={...state,runs,prior};
+    state={...state,runs,prior,lastNumber:Math.max(state.lastNumber,r.number)};
   }
   if(!frame)frame=requestAnimationFrame(()=>{frame=0;for(const fn of listeners)fn();});
 }
@@ -122,7 +146,7 @@ function save() {
       // Keep the newest details and carry older runs into the session totals.
       if(!snapshot.runs.length && !snapshot.wire.length)return;
       const keep=Math.floor(snapshot.runs.length/2);
-      snapshot={runs:snapshot.runs.slice(0,keep),wire:snapshot.wire.slice(0,Math.floor(snapshot.wire.length/2)),
+      snapshot={lastNumber:snapshot.lastNumber,runs:snapshot.runs.slice(0,keep),wire:snapshot.wire.slice(0,Math.floor(snapshot.wire.length/2)),
         prior:totals(snapshot.runs.slice(keep),snapshot.prior)};
     }
   }
@@ -133,7 +157,12 @@ export function startTelemetry(){
   if(key!==scope){
     scope=key;state=initial();
     try{const saved=JSON.parse(sessionStorage.getItem(storageKey)??"null");
-      if(saved?.scope===scope){state=saved.state;state.runs=state.runs.map(r=>r.status==="Running"?{...r,status:"Interrupted"}:r);}
+      if(saved?.scope===scope){
+        state=saved.state;
+        state.lastNumber??=state.prior.runs+state.runs.length;
+        state.runs=state.runs.map((r,index)=>({...r,number:r.number??state.lastNumber-index,
+          status:r.status==="Running"?"Interrupted":r.status}));
+      }
       else sessionStorage.removeItem(storageKey);
     }catch{/* Start a fresh session. */}
   }

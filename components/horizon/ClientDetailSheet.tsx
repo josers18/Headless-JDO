@@ -321,7 +321,7 @@ export function ClientDetailSheet({
     const url = clientName
       ? `/api/client/${encodeURIComponent(clientId)}?name=${encodeURIComponent(clientName)}`
       : `/api/client/${encodeURIComponent(clientId)}`;
-    start(url, undefined, { method: "GET" }).catch(() => {});
+    start(url, undefined, { method: "GET", description:clientName ? "Review relationship details for "+plainText(clientName) : undefined }).catch(() => {});
   }, [clientId, clientName, start, cached]);
 
   // Snapshot to cache when the live stream completes successfully and we

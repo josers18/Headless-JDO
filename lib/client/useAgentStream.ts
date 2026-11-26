@@ -36,6 +36,7 @@ export interface AgentStreamState {
     url: string,
     body?: unknown,
     opts?: {
+      description?: string;
       method?: "GET" | "POST";
       onThreadSnapshot?: (messages: AskThreadMessage[]) => void;
       onUsage?: (u: {
@@ -169,6 +170,7 @@ export function useAgentStream(): AgentStreamState {
       url: string,
       body?: unknown,
       opts?: {
+        description?: string;
         method?: "GET" | "POST";
         onThreadSnapshot?: (messages: AskThreadMessage[]) => void;
         onUsage?: (u: {
@@ -182,7 +184,7 @@ export function useAgentStream(): AgentStreamState {
       abortRef.current?.abort();
       const ctrl = new AbortController();
       abortRef.current = ctrl;
-      const report = observeTurn(url.split("?")[0] || url, ctrl.signal);
+      const report = observeTurn(url.split("?")[0] || url, ctrl.signal, opts?.description);
       setNarrative("");
       setSteps([]);
       setIterationUsage([]);

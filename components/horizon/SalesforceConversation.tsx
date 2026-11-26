@@ -69,7 +69,7 @@ export function SalesforceConversation({ mode }: { mode: Mode }) {
   async function submit(reset = false, brief = false) {
     const question = brief ? "Prepare my morning brief using my meetings, open tasks, and near-term opportunities. Identify my first priority and explain why." : draft.trim();
     if (busy || loading || connect || !thread || (!question && !reset)) return;
-    const report = reset ? () => {} : observeTurn(title);
+    const report = reset ? () => {} : observeTurn(title,undefined,question);
     const meta = { type: "inference_meta", model: mode === "models" ? model : "Search Agent", backend: mode,
       endpoint:mode==="models" ? "https://api.salesforce.com/einstein/platform/v1/models/"+encodeURIComponent(model)+"/chat-generations" : "https://api.salesforce.com/einstein/ai-agent/v1" };
     report(meta);

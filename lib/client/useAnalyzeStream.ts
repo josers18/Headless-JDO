@@ -88,7 +88,7 @@ export function useAnalyzeStream(): AnalyzeStream {
 
       const controller = new AbortController();
       abortRef.current = controller;
-      const report = observeTurn("Analyze", controller.signal);
+      const report = observeTurn("Analyze", controller.signal, question);
       let hadError = false;
 
       try {

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Activity, Radio, X } from "lucide-react";
 import { ProviderIcon } from "./ProviderIcon";
 import { TraceDetails, TrailRow } from "./ReasoningTrail";
-import { startTelemetry, subscribeTelemetry, telemetrySnapshot, totals } from "@/lib/client/siteTelemetry";
+import { runDescription, runUsage, startTelemetry, subscribeTelemetry, telemetrySnapshot, totals } from "@/lib/client/siteTelemetry";
 
 export function LiveModelTelemetry({open,close}:{open:boolean;close:()=>void}){
   useEffect(startTelemetry,[]);
@@ -47,13 +47,17 @@ function TelemetryBody({view}:{view:"runs"|"wire"}){
     </>:<>
       <h3>Execution history <small>{running} running</small></h3>
       <p className="sub">Totals use reported usage and exclude cache replays. Expand a run to inspect its calls.</p>
-      {runs.map(r=><details className="telemetry-run" key={r.id}><summary>
+      {runs.map(r=>{
+        const usage=runUsage(r);
+        const amount=usage ? (usage.exact?"":"≈ ")+(usage.inputTokens+usage.outputTokens).toLocaleString()+" tokens" : "Tokens unreported";
+        return <details className="telemetry-run" key={r.id}><summary>
         {r.meta?.model?<ProviderIcon model={r.meta.backend==="coworker"?"Salesforce":r.meta.model} size={20}/>:<Activity size={18}/>}
-        <span><strong>{r.surface}</strong><small>{new Date(r.started).toLocaleTimeString()} · {r.meta?.model||(r.status==="Running"?"In progress":"Model unreported")}</small></span>
-        <small>{r.cached?"Cache replay · ":""}{r.status}</small></summary>
+        <span className="run-identity"><strong>#{r.number} · {r.surface}</strong><small>{new Date(r.started).toLocaleTimeString()} · {r.meta?.model||(r.status==="Running"?"In progress":"Model unreported")}</small></span>
+        <span className="run-outcome"><small>{r.cached?"Cache replay · ":""}{r.status}</small><b title={r.cached?"Tokens recorded during the original run":undefined}>{amount}</b></span>
+        <span className="run-description">{runDescription(r)}</span></summary>
         <TraceDetails steps={r.steps} usage={r.usage} iterationUsage={r.iterations} inferenceMeta={r.meta} durationMs={r.latency} turns={r.turns}
           note={r.ended&&!r.cached?"Observed in browser · "+((r.ended-r.started)/1000).toFixed(2)+" s":undefined}/>
-      </details>)}
+      </details>;})}
       {!runs.length&&<p>Waiting for the first run.</p>}
     </>}
   </div>;

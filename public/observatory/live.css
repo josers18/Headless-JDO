@@ -172,3 +172,10 @@ body:has(.study-header) {
 .site-telemetry .trace-call pre,.site-telemetry .trace-provider code {overflow-wrap:anywhere;white-space:pre-wrap}
 @media(min-width:1000px){body.feed-open .site-telemetry:popover-open {right:340px}}
 @media(max-width:999px){body.feed-open .site-telemetry:popover-open {bottom:32dvh;height:68dvh}}
+.telemetry-run>summary {display:grid;grid-template-columns:auto minmax(0,1fr) minmax(6rem,35%);gap:.25rem .6rem}
+.telemetry-run>summary .run-outcome {align-self:start;text-align:end;font-variant-numeric:tabular-nums}
+.run-outcome b {display:block;font-size:.79rem;font-weight:600;color:var(--ink)}
+.telemetry-run>summary .run-description {grid-column:2/-1;font-size:.84rem;line-height:1.4;overflow-wrap:anywhere}
+
+#ask-popout .ask-close {display:grid;place-items:center;flex:none;width:36px;height:36px;padding:0;border-radius:6px}
+#ask-popout .ask-close:hover,#ask-popout .ask-close:focus-visible {background:var(--paper);color:var(--ink)}

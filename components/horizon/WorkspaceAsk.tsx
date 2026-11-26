@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 import { useEffect, useState, useRef } from "react";
 import { usePathname } from "next/navigation";
@@ -10,6 +11,8 @@ import { SalesforceConversation } from "./SalesforceConversation";
 
 export function WorkspaceAsk({ runtime, label }: { runtime: "horizon" | "models" | "coworker"; label: string }) {
   const research = /^\/ask(?:\/|$)/.test(usePathname() ?? "");
+  const launcher=useRef<HTMLButtonElement>(null);
+  const [conversationStarted,setConversationStarted]=useState(false);
   const panel = useRef<HTMLElement>(null);
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
@@ -35,6 +38,7 @@ export function WorkspaceAsk({ runtime, label }: { runtime: "horizon" | "models"
   }, []);
   useEffect(() => {if(mounted)sessionStorage.setItem("hz-ask-open",String(open));},[mounted,open]);
   useEffect(() => {
+    if (open) setConversationStarted(true);
     if (open) document.querySelector<HTMLElement>("#workspace-ask input, #workspace-ask textarea")?.focus({ preventScroll: true });
   }, [open]);
   useEffect(() => {
@@ -48,14 +52,19 @@ export function WorkspaceAsk({ runtime, label }: { runtime: "horizon" | "models"
   },[mounted,open]);
   const mark = runtime === "horizon" ? "modelChip" : runtime === "models" ? "agentSpark" : "coworkers";
   return <>
-    <button id="ask-launch" title={label}
+    <button ref={launcher} id="ask-launch" title={label}
       aria-controls="ask-popout" aria-expanded={open} onClick={() => { if (!open) setPrep(false); setOpen(!open); }}>
       <StudyGlyph kind={mark}/><span>Ask</span>
     </button>
-    {mounted && createPortal(<section ref={panel} id="ask-popout" popover="manual" aria-label="Ask Horizon"><div className="ask-head"><div><strong>Ask Horizon</strong><small>{label}</small></div></div><div id="workspace-ask">
+    {mounted && createPortal(<section ref={panel} id="ask-popout" popover="manual" aria-label="Ask Horizon"><div className="ask-head"><div><strong>Ask Horizon</strong><small>{label}</small></div>
+      <button type="button" className="ask-close" aria-label="Close Ask Horizon" onClick={()=>{
+        setOpen(false);
+        launcher.current?.focus({preventScroll:true});
+      }}><X size={20} aria-hidden="true"/></button>
+    </div><div id="workspace-ask">
       {research && <div id="ask-data-composer-slot" hidden={prep}/>}
       <div hidden={(research && !prep) || runtime !== "horizon" && !prep}><AskBar /></div>
-      {!research && runtime !== "horizon" && open && !prep && <div className="workspace-conversation"><SalesforceConversation mode={runtime} /></div>}
+      {!research && runtime !== "horizon" && conversationStarted && !prep && <div className="workspace-conversation"><SalesforceConversation mode={runtime} /></div>}
     </div></section>, document.body)}
   </>;
 }

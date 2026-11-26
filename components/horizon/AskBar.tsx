@@ -214,6 +214,7 @@ export function AskBar() {
       const body =
         fromGhost === true ? { ...base, source: "ghost" as const } : base;
       await start("/api/ask", body, {
+        description:q,
         onThreadSnapshot: persistThreadFromServer,
         onUsage: bumpLive,
       });
@@ -240,7 +241,7 @@ export function AskBar() {
           clientName: detail.clientName,
           reason: detail.reason,
         },
-        { onUsage: bumpLive }
+        { onUsage: bumpLive, description:detail.clientName ? "Prepare a call with "+detail.clientName : undefined }
       );
     },
     [bumpLive, speech, start, state]
