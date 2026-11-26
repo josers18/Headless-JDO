@@ -65,6 +65,7 @@ export async function POST(req: NextRequest) {
   const lock = randomUUID();
   if (!await ctx.redis.set(key + ":lock", lock, "EX", 150, "NX")) return error("A turn is already in progress.", 409);
   try {
+    const started=Date.now();
     const raw = await ctx.redis.get(key);
     const state = raw ? JSON.parse(raw) : {};
     if (data.reset) {
@@ -98,7 +99,7 @@ export async function POST(req: NextRequest) {
       if (!text) return error("Search Agent did not return a text response.", 502);
       state.messages = [...(state.messages ?? []), { role: "user", content: question }, { role: "assistant", content: text }].slice(-24);
       await ctx.redis.set(key, JSON.stringify(state), "EX", 1800);
-      return NextResponse.json({ text });
+      return NextResponse.json({ text, durationMs:Date.now()-started });
     }
 
     const catalog = await loadModelCatalog(ctx.instance, ctx.bearer);
@@ -129,7 +130,7 @@ export async function POST(req: NextRequest) {
     const usage = Number.isFinite(inputTokens) && Number.isFinite(outputTokens)
       ? { model: data.model, inputTokens, outputTokens, exact: true }
       : undefined;
-    return NextResponse.json({ text, usage });
+    return NextResponse.json({ text, usage, durationMs:Date.now()-started });
   } catch (e) {
     if (e instanceof ModelCatalogError) return error(e.message, e.status);
     return error("Salesforce did not complete this request. Check the conversation before retrying.", 502);

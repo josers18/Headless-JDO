@@ -4,8 +4,9 @@ import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 import { ClientDetailSheet } from "./ClientDetailSheet";
 import Script from "next/script";
 
+import { LiveModelTelemetry } from "./LiveModelTelemetry";
 import { X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { WorkspaceAsk } from "./WorkspaceAsk";
 import { UserMenu } from "./UserMenu";
@@ -34,6 +35,8 @@ export function ObservatoryShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const [telemetry,setTelemetry] = useState(false);
+  const closeTelemetry=useCallback(()=>setTelemetry(false),[]);
   const [menu,setMenu] = useState(false);
   const [profile, setProfile] = useState<{ id: string; name: string } | null>(
     null,
@@ -133,7 +136,7 @@ export function ObservatoryShell({
           {pages.map(({ href,name,mark }) => <button key={href} aria-current={(href === "/" ? pathname === "/" : pathname.startsWith(href)) ? "page" : undefined}
             onClick={() => {setMenu(false);router.push(href as "/" | "/ask" | "/analyze");}}><StudyGlyph kind={mark}/>{name}</button>)}
           <button className="rail-utility" data-feed-open onClick={() => setMenu(false)}><StudyGlyph kind="signals"/>Live feed</button>
-          <button data-open-telemetry onClick={() => setMenu(false)}><StudyGlyph kind="pipeline"/>Telemetry</button>
+          <button data-open-telemetry aria-expanded={telemetry} aria-controls="site-telemetry" onClick={() => {setMenu(false);setTelemetry(v=>!v);}}><StudyGlyph kind="pipeline"/>Telemetry</button>
           <button aria-label="Settings" onClick={() => {setMenu(false);openSettings();}}><span className="cog" aria-hidden="true">⚙</span>Settings</button>
         </nav>
         <div className="controls"><WorkspaceAsk runtime={mode} label={labels[mode]} />
@@ -216,6 +219,7 @@ export function ObservatoryShell({
         <div id="brand-content" />
         <p id="brand-message" role="status" />
       </dialog>
+      <LiveModelTelemetry open={telemetry} close={closeTelemetry}/>
       <aside id="backend-feed" hidden aria-label="Live feed">
         <div className="feed-head"><h2>Live feed</h2><button type="button" className="drawer-x" data-feed-close aria-label="Close live feed">×</button></div>
         <div id="feed-list" />

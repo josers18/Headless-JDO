@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import "./globals.css";
-import { getTokenCookie } from "@/lib/salesforce/token";
+import { createHash } from "node:crypto";
+import { getSessionId, getTokenCookie } from "@/lib/salesforce/token";
 import { SfInstanceProvider } from "@/components/horizon/SfInstanceProvider";
 import { ThemeProvider } from "@/lib/client/ThemeProvider";
 
@@ -29,8 +30,9 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const sf = await getTokenCookie();
+  const telemetryScope = sf ? createHash("sha256").update(JSON.stringify([sf.user_id,await getSessionId()])).digest("hex") : undefined;
   return (
-    <html lang="en" suppressHydrationWarning className="dark" data-observatory={sf ? "true" : undefined}>
+    <html data-telemetry-scope={telemetryScope} lang="en" suppressHydrationWarning className="dark" data-observatory={sf ? "true" : undefined}>
       <body className="bg-bg text-text min-h-dvh pb-[env(safe-area-inset-bottom,0px)]">
         {/*
           Loads synchronously before interactive hydration so first paint sees
@@ -38,7 +40,6 @@ export default async function RootLayout({
           satisfy eslint (no raw sync script tags in JSX).
         */}
         <Script src="/observatory/feed.js" strategy="beforeInteractive" />
-        <Script src="/horizon-telemetry.js" strategy="beforeInteractive" />
         <Script src="/hz-theme-boot.js" strategy="beforeInteractive" />
         <ThemeProvider>
           <SfInstanceProvider instanceUrl={sf?.instance_url ?? null}>

@@ -70,7 +70,8 @@ export function SalesforceConversation({ mode }: { mode: Mode }) {
     const question = brief ? "Prepare my morning brief using my meetings, open tasks, and near-term opportunities. Identify my first priority and explain why." : draft.trim();
     if (busy || loading || connect || !thread || (!question && !reset)) return;
     const report = reset ? () => {} : observeTurn(title);
-    const meta = { type: "inference_meta", model: mode === "models" ? model : undefined, backend: mode === "coworker" ? "Search Agent" : title };
+    const meta = { type: "inference_meta", model: mode === "models" ? model : "Search Agent", backend: mode,
+      endpoint:mode==="models" ? "https://api.salesforce.com/einstein/platform/v1/models/"+encodeURIComponent(model)+"/chat-generations" : "https://api.salesforce.com/einstein/ai-agent/v1" };
     report(meta);
     setBusy(true);
     setError("");
@@ -82,6 +83,7 @@ export function SalesforceConversation({ mode }: { mode: Mode }) {
       const data = await res.json();
       if (res.status === 401) setConnect(true);
       if (!res.ok) throw new Error(data.error);
+      report({type:"run_latency",durationMs:data.durationMs,turns:1});
       if (data.usage) report({ type: "usage_meta", usage: data.usage });
       report({ type: "done" });
       if (reset) setMessages([]);

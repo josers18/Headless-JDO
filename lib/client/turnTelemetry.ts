@@ -9,6 +9,6 @@ export function observeTurn(surface: string, signal?: AbortSignal) {
   signal?.addEventListener("abort", cancel, { once: true });
   return <T extends { type: string }>(event: T) => {
     if (["done", "error", "cancelled"].includes(event.type)) signal?.removeEventListener("abort", cancel);
-    if (["done", "error", "cancelled", "inference_meta", "usage_meta", "iteration_usage", "tool_result", "tool_use", "tool_call", "cached"].includes(event.type)) send(event);
+    if (["done", "error", "cancelled", "inference_meta", "usage_meta", "iteration_usage", "tool_result", "tool_use", "tool_call", "run_latency", "cached"].includes(event.type)) send(event);
   };
 }

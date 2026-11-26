@@ -83,6 +83,28 @@ export function ReasoningTrail({
     if (open && dialog.current && !dialog.current.open) dialog.current.showModal();
   }, [open]);
 
+  return (
+    <div className="obs-trace-entry">
+      <button type="button" className="trace-link obs-trace-link" aria-expanded={open} aria-haspopup="dialog"
+        aria-controls={panelId} aria-label={component + " reasoning trail"} onClick={() => setOpen(true)}>
+        <StudyGlyph kind="activity"/>Reasoning trail<ChevronRight size={14}/>
+      </button>
+      {open && typeof document !== "undefined" && createPortal(<dialog ref={dialog} id={panelId}
+        onClose={() => setOpen(false)} aria-label={component + " reasoning trail"} className="component-trace">
+        <header className="trace-heading"><div><small>Reasoning trail</small><h2>{component}</h2></div>
+          <button type="button" aria-label="Close reasoning trail" onClick={()=>dialog.current?.close()}><X size={25}/></button>
+        </header>
+        <TraceDetails steps={steps} usage={usage} iterationUsage={iterationUsage} inferenceMeta={inferenceMeta} note={note}/>
+      </dialog>, document.body)}
+    </div>
+  );
+}
+
+export function TraceDetails({steps, usage, iterationUsage = [], inferenceMeta, note, durationMs, turns}: {
+  durationMs?: number; turns?: number;
+  steps: Step[]; usage?: RunUsage | null; iterationUsage?: IterationUsage[];
+  inferenceMeta?: {backend:string;model:string;endpoint?:string} | null; note?: string;
+}) {
   // Do we have any per-iteration usage to show? If not (e.g. an old cached
   // section without iteration_usage events), fall back to the flat layout.
   const showIterationGroups = iterationUsage.length > 0;
@@ -124,21 +146,11 @@ export function ReasoningTrail({
     return { inTok, outTok, total: inTok + outTok, exact };
   }, [iterationUsage, usage]);
 
-  const runLatency = usage?.durationMs ?? iterationUsage.at(-1)?.runDurationMs;
+  const runLatency = durationMs ?? usage?.durationMs ?? iterationUsage.at(-1)?.runDurationMs;
   const runtime = inferenceMeta && ({bedrock:"Amazon Bedrock", models:"Salesforce Models API", coworker:"Salesforce Agent API", heroku:"Heroku Managed Inference", onyx:"Heroku Managed Inference"}[inferenceMeta.backend] ?? inferenceMeta.backend);
   const hasUsage = Boolean(usage || iterationUsage.length);
   const tokenValue = (value: number) => hasUsage ? (totalTokens.exact ? "" : "≈ ") + value.toLocaleString() : "—";
-  return (
-    <div className="obs-trace-entry">
-      <button type="button" className="trace-link obs-trace-link" aria-expanded={open} aria-haspopup="dialog"
-        aria-controls={panelId} aria-label={component + " reasoning trail"} onClick={() => setOpen(true)}>
-        <StudyGlyph kind="activity"/>Reasoning trail<ChevronRight size={14}/>
-      </button>
-      {open && typeof document !== "undefined" && createPortal(<dialog ref={dialog} id={panelId}
-        onClose={() => setOpen(false)} aria-label={component + " reasoning trail"} className="component-trace">
-        <header className="trace-heading"><div><small>Reasoning trail</small><h2>{component}</h2></div>
-          <button type="button" aria-label="Close reasoning trail" onClick={()=>dialog.current?.close()}><X size={25}/></button>
-        </header>
+  return <>
         {note && <p>{note}</p>}
         {inferenceMeta && inferenceMeta.model !== "Salesforce CRM" && <div className="trace-provider">
           <ProviderIcon model={inferenceMeta.backend==="coworker" ? "Salesforce" : inferenceMeta.model} size={30}/>
@@ -151,7 +163,7 @@ export function ReasoningTrail({
           <div><dt>Output tokens</dt><dd>{tokenValue(totalTokens.outTok)}</dd></div>
           <div><dt>Total tokens</dt><dd>{tokenValue(totalTokens.total)}</dd></div>
           <div><dt>Tool calls</dt><dd>{steps.length}</dd></div>
-          <div><dt>{inferenceMeta?.backend==="coworker" ? "Agent turns" : "Model turns"}</dt><dd>{usage?.turns ?? (iterationUsage.length || "—")}</dd></div>
+          <div><dt>{inferenceMeta?.backend==="coworker" ? "Agent turns" : "Model turns"}</dt><dd>{usage?.turns ?? turns ?? (iterationUsage.length || "—")}</dd></div>
           <div><dt>Run latency</dt><dd>{runLatency != null ? formatDuration(runLatency) : "—"}</dd></div>
         </dl>
         {(!hasUsage || !totalTokens.exact || runLatency == null) && <p className="sub">{hasUsage && !totalTokens.exact && "≈ indicates estimated tokens. " }A dash means the run did not report that metric.</p>}
@@ -160,9 +172,7 @@ export function ReasoningTrail({
         {!steps.length && <p>No tool calls recorded.</p>}<div>{showIterationGroups
           ? <IterationGroupedTrail groups={groups} iterationUsage={iterationUsage}/>
           : groups.map(g => <GroupBody key={g.originalIndex} group={g}/>)}</div>
-      </dialog>, document.body)}
-    </div>
-  );
+  </>;
 }
 
 // Renders the body of one render group (a single tool row or a collapsed
@@ -351,7 +361,7 @@ function actionType(step: Step) {
   return {icon: Wrench, label: "Tool"};
 }
 
-function TrailRow({ step }: { step: Step }) {
+export function TrailRow({ step }: { step: Step }) {
   const status = isHandledError(step) && step.status === "error" ? "Handled" :
     step.status === "error" ? "Failed" : step.status === "ok" ? "Completed" :
     step.status === "running" ? "Running" : "Recorded";

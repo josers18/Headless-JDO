@@ -68,6 +68,7 @@ export async function generateFollowUps(input: {
       .join("\n\n");
 
     const res = await inferHeroku({
+      surface:"Follow-up suggestions",
       tier: "short",
       system: FOLLOWUP_SYSTEM_PROMPT,
       messages: [{ role: "user", content: userContent }],

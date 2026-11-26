@@ -27,7 +27,7 @@ class HorizonVisuals extends HTMLElement {
   dispose(){if(this.themeListener)document.removeEventListener('horizon-theme-change',this.themeListener);this.controller?.abort();if(this.listener)window.removeEventListener('message',this.listener);clearTimeout(this.timer)}
   async readOperation(payload,signal){
     const start=performance.now(),started=new Date().toISOString(),traceId=crypto.randomUUID();
-    const module=this.getAttribute('trace-module');
+    const module=this.getAttribute('trace-module') || 'Visual research';
     if(module)document.dispatchEvent(new CustomEvent('horizon-visual-trace',{detail:{module,traceId,started,operation:payload.op,request:payload,status:'Running'}}));
     let body,httpStatus,error;
     try{

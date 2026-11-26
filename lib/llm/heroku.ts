@@ -51,10 +51,12 @@ import { salesforceModelClient } from "@/lib/inference/salesforceClient";
 import { workspaceRuntime } from "@/lib/salesforce/workspaceRuntime";
 
 export interface AgentEvent {
+  inference?: {backend:InferenceBackend; model:string};
   type:
     | "text_delta"
     | "tool_use"
     | "tool_result"
+    | "inference_meta"
     | "iteration_start"
     | "iteration_usage"
     | "final"

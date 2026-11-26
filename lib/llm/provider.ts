@@ -162,8 +162,9 @@ export async function runAgentWithMcp(
       ? `${input.system}\n\n${extraSections.join("\n\n")}`
       : input.system;
 
-  const runOnce = (backend: InferenceBackend) =>
-    runAgent({
+  const runOnce = (backend: InferenceBackend) => {
+    input.onEvent?.({type:"inference_meta",inference:{backend,model:selected?.model??modelIdFor(backend)}});
+    return runAgent({
       system: systemWithCatalog,
       messages: input.messages,
       registry,
@@ -178,6 +179,8 @@ export async function runAgentWithMcp(
       preloadedTableauSdms: Boolean(cachedSdms),
       preloadedSdmApiNames: cachedSdms?.sdms.map((s) => s.apiName),
     });
+
+  };
 
   // Wall-clock start for the run's duration metric (last-turn latency).
   const startedAt = Date.now();

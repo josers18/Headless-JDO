@@ -24,6 +24,7 @@ export async function generateThreadTitle(
   try {
     if((await workspaceRuntime())?.mode==="coworker")return firstUserMessage.trim().split(/\s+/).slice(0,9).join(" ").slice(0,100);
     const res = await inferHeroku({
+      surface:"Thread title",
       tier: "short",
       system: TITLE_SYSTEM_PROMPT,
       messages: [

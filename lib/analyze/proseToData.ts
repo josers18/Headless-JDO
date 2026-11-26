@@ -57,6 +57,7 @@ export async function extractStructuredFromProse(input: {
 
   try {
     const res = await inferHeroku({
+      surface:"Chart data extraction",
       tier: "short",
       system: SYSTEM_PROMPT,
       messages: [

@@ -106,7 +106,9 @@ export function forwardAgentEvent(
   send: (e: SseEvent) => void,
   e: import("@/lib/llm/heroku").AgentEvent
 ): void {
-  if (e.type === "text_delta" && e.text) {
+  if (e.type === "inference_meta" && e.inference) {
+    sendInferenceMeta(send,e.inference.backend,e.inference.model);
+  } else if (e.type === "text_delta" && e.text) {
     send({ type: "text_delta", text: e.text });
   } else if (e.type === "tool_use" && e.server && e.tool) {
     send({ type: "tool_use", callId: e.callId, server: e.server, tool: e.tool, input: e.input });

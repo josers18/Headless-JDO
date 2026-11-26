@@ -1,3 +1,5 @@
+import { inferenceEndpoint } from "@/lib/sse/stream";
+import { observeBackend } from "@/lib/serverActivity";
 /**
  * Isolated Heroku Managed Inference client for the v1.1 expansion.
  *
@@ -61,6 +63,7 @@ export type HerokuInferenceEvent =
     };
 
 export type HerokuInferenceParams = {
+  surface?: string;
   tier: HerokuInferenceTier;
   system?: string;
   messages: ChatCompletionMessageParam[];
@@ -158,52 +161,58 @@ export function isTierConfigured(tier: HerokuInferenceTier): boolean {
 export async function inferHeroku(
   params: HerokuInferenceParams
 ): Promise<HerokuInferenceResult> {
-  let text = "";
-  const tools = new Map<
-    number,
-    { id: string; name: string; argsJson: string }
-  >();
-  let stopReason: string | null = null;
-
-  for await (const ev of streamHeroku(params)) {
-    if (ev.type === "token") {
-      text += ev.text;
-    } else if (ev.type === "tool_call") {
-      const prev = tools.get(ev.index) ?? { id: "", name: "", argsJson: "" };
-      if (ev.id) prev.id = ev.id;
-      if (ev.name) prev.name = ev.name;
-      if (ev.inputDelta) prev.argsJson += ev.inputDelta;
-      tools.set(ev.index, prev);
-    } else if (ev.type === "tool_call_complete") {
-      tools.set(ev.index, {
-        id: ev.id,
-        name: ev.name,
-        argsJson: JSON.stringify(ev.input ?? {}),
-      });
-    } else if (ev.type === "done") {
-      stopReason = ev.stopReason;
-    }
-  }
-
-  const toolCalls = [...tools.entries()]
-    .sort(([a], [b]) => a - b)
-    .map(([, v]) => v)
-    .filter((v) => v.name)
-    .map((v) => ({
-      id: v.id,
-      name: v.name,
-      input: safeParseJson(v.argsJson),
-    }));
-
   const selected=await workspaceRuntime();
   const modelId=selected?.model??clientFor(params.tier).modelId;
-  return {
-    text,
-    toolCalls,
-    stopReason,
-    tier: params.tier,
-    modelId,
-  };
+  const backend=selected?.mode??(usesBedrock()?"bedrock":"heroku");
+  const fields:Record<string,unknown>={model:modelId,backend,endpoint:selected || usesBedrock() ? inferenceEndpoint(backend,modelId) : undefined};
+  return observeBackend("Background inference",params.surface??"Model completion",fields,async()=>{
+    let text = "";
+    const tools = new Map<
+      number,
+      { id: string; name: string; argsJson: string }
+    >();
+    let stopReason: string | null = null;
+
+    for await (const ev of streamHeroku(params)) {
+      if (ev.type === "token") {
+        text += ev.text;
+      } else if (ev.type === "tool_call") {
+        const prev = tools.get(ev.index) ?? { id: "", name: "", argsJson: "" };
+        if (ev.id) prev.id = ev.id;
+        if (ev.name) prev.name = ev.name;
+        if (ev.inputDelta) prev.argsJson += ev.inputDelta;
+        tools.set(ev.index, prev);
+      } else if (ev.type === "tool_call_complete") {
+        tools.set(ev.index, {
+          id: ev.id,
+          name: ev.name,
+          argsJson: JSON.stringify(ev.input ?? {}),
+        });
+      } else if (ev.type === "usage") {
+        fields.usage={inputTokens:ev.inputTokens,outputTokens:ev.outputTokens,exact:ev.exact,turns:1};
+      } else if (ev.type === "done") {
+        stopReason = ev.stopReason;
+      }
+    }
+
+    const toolCalls = [...tools.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([, v]) => v)
+      .filter((v) => v.name)
+      .map((v) => ({
+        id: v.id,
+        name: v.name,
+        input: safeParseJson(v.argsJson),
+      }));
+
+    return {
+      text,
+      toolCalls,
+      stopReason,
+      tier: params.tier,
+      modelId,
+    };
+  });
 }
 
 /**

@@ -1,5 +1,15 @@
 // Buffer page-local events from the first navigation, including turns emitted before the panel opens.
 (()=>{
+  // Capture before hydration; the workspace takes over this queue when it mounts.
+  const pending = window.horizonTelemetryQueue = [];
+  function capture(kind, detail) {
+    if (!document.documentElement.dataset.telemetryScope) return;
+    const entry = {kind, detail, at:Date.now()};
+    if (window.horizonTelemetryReceive) window.horizonTelemetryReceive(entry);
+    else { pending.push(entry); if (pending.length > 1200) pending.shift(); }
+  }
+  document.addEventListener("horizon-turn",e=>capture("turn",e.detail));
+  document.addEventListener("horizon-visual-trace",e=>capture("visual",e.detail));
   const rows=new Map();
   let open=false;
   const redact=(key,value)=>/authorization|credential|password|secret|access.token|refresh.token|api.key/i.test(key)?"[redacted]":value;
@@ -52,7 +62,7 @@
     if(!document.querySelector(".obs-shell")||socket)return;
     socket=new EventSource("/api/activity");
     socket.onopen=()=>record("Event stream","Backend connected");
-    socket.onmessage=e=>{try{const r=JSON.parse(e.data);record(r.source,r.title,r,r.id)}catch{}};
+    socket.onmessage=e=>{try{const r=JSON.parse(e.data);capture("backend",r);record(r.source,r.title,r,r.id)}catch{}};
     socket.onerror=()=>record("Event stream","Backend disconnected");
   }
   document.addEventListener("DOMContentLoaded",stream,{once:true});window.addEventListener("pageshow",stream);

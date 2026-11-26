@@ -136,6 +136,7 @@ export async function selectChartSpec(input: {
   let raw: unknown;
   try {
     const res = await inferHeroku({
+      surface:"Chart selection",
       tier: "short",
       system: SELECTOR_PROMPT,
       messages: [{ role: "user", content: userMsg }],
