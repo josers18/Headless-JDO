@@ -11,7 +11,7 @@ import {
   type HorizonAskSubmitDetail,
   type HorizonPrepSubmitDetail,
 } from "@/lib/client/horizonEvents";
-import { validateAskThreadMessages } from "@/lib/ask/thread";
+import { restoreAskHistory, validateAskThreadMessages } from "@/lib/ask/thread";
 import {
   ArrowUp,
   Check,
@@ -96,7 +96,9 @@ export function AskBar() {
       if (raw) {
         const parsed = JSON.parse(raw) as unknown;
         if (Array.isArray(parsed)) {
-          setThread(parsed as AskThreadMessage[]);
+          const restored = restoreAskHistory(parsed as AskThreadMessage[]);
+          setThread(restored);
+          if (restored.some((message,i)=>message!==parsed[i])) sessionStorage.setItem(ASK_THREAD_STORAGE_KEY,JSON.stringify(restored));
         }
       }
     } catch {
@@ -387,7 +389,7 @@ export function AskBar() {
       <div className="ask-inner">
         <div id="ask-conversation">
         {previousMessages.map((m,i) =>
-          (m.role==="user" || m.role==="assistant") && typeof m.content==="string" && m.content.trim() && <div key={i} className={m.role==="user"?"ask-user":"ask-answer"}><MarkdownView source={m.content}/></div>)}
+          (m.role==="user" || (m.role==="assistant" && !m.tool_calls?.length)) && typeof m.content==="string" && m.content.trim() && <div key={i} className={m.role==="user"?"ask-user":"ask-answer"}><MarkdownView source={m.role==="user"?m.content:stripActionsTail(extractFollowUps(extractActions(sanitizeNarrative(m.content)).prose).prose)}/></div>)}
         {showPanel && (
           <div className="ask-pair">
             <div className="flex items-start justify-between gap-3 border-b border-border-soft/80 bg-black/20 px-5 py-3">

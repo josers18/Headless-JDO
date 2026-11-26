@@ -99,3 +99,22 @@ export function validateAskThreadMessages(
   }
   return { ok: true, messages: out };
 }
+
+// Releases through v234 stored the inference prompt as the banker's message.
+// Recover the quoted question from those sessions before rendering or replaying them.
+export function restoreAskHistory(messages: ChatCompletionMessageParam[]): ChatCompletionMessageParam[] {
+  return messages.map(message => {
+    if (message.role !== "user" || typeof message.content !== "string") return message;
+    const text = message.content;
+    if (!/^Your job: answer the (?:following banker question|banker's question) using /.test(text) ||
+        !text.includes("\nBANKER CONTEXT (pre-resolved — DO NOT call getUserInfo):")) return message;
+    const question = text.match(/\nQUESTION:\n"([\s\S]*?)"\n+(?:UI FOCUS \(internal|BANKER CONTEXT \(pre-resolved)/);
+    return {role:"user",content:question?.[1] ?? "Previous question"};
+  });
+}
+
+// The provider echoes its input at the start of its transcript. Only its new
+// assistant and tool messages belong after the original conversation.
+export function askThreadSnapshot(original: ChatCompletionMessageParam[], transcript: ChatCompletionMessageParam[]): ChatCompletionMessageParam[] {
+  return [...original, ...transcript.slice(original.length).filter(m => m.role === "assistant" || m.role === "tool")];
+}

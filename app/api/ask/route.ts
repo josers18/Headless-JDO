@@ -7,7 +7,7 @@ import { askAnythingPrompt } from "@/lib/prompts/ask-anything";
 import { makeSseStream, sendInferenceMeta, forwardAgentEvent } from "@/lib/sse/stream";
 import { log, correlationId } from "@/lib/log";
 import { optionalEnv } from "@/lib/utils";
-import { validateAskThreadMessages } from "@/lib/ask/thread";
+import { askThreadSnapshot, restoreAskHistory, validateAskThreadMessages } from "@/lib/ask/thread";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
     if (!v.ok) {
       return new Response(v.error, { status: 400 });
     }
-    seedMessages = v.messages;
+    seedMessages = [...restoreAskHistory(v.messages.slice(0, -1)), v.messages[v.messages.length - 1]!];
   } else {
     const q = (typeof body.q === "string" ? body.q : "").trim();
     if (!q) return new Response("missing messages or q", { status: 400 });
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
       onEvent: (e) => forwardAgentEvent(send, e),
     });
     sendInferenceMeta(send, result.inferenceBackend, result.usage.model);
-    send({ type: "thread_snapshot", messages: result.transcript });
+    send({ type: "thread_snapshot", messages: askThreadSnapshot(seedMessages, result.transcript) });
     log.info("ask.done", {
       cid,
       iterations: result.iterations,
