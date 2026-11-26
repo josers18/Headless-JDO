@@ -3,24 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useViewportSection } from "@/hooks/useViewportSection";
 import {
-  HORIZON_ASK_SUBMIT,
   HORIZON_FOCUS_CLIENT,
-  HORIZON_PREP_SUBMIT,
   HORIZON_SIGN_OUT,
   dispatchHorizonAskSubmit,
-  type HorizonAskSubmitDetail,
-  type HorizonPrepSubmitDetail,
 } from "@/lib/client/horizonEvents";
 import { restoreAskHistory, validateAskThreadMessages } from "@/lib/ask/thread";
 import {
   ArrowUp,
-  Check,
-  Loader2,
-  Mail,
   Mic,
-  Pencil,
-  Phone,
-  ListTodo,
   Square,
   X,
 } from "lucide-react";
@@ -35,16 +25,10 @@ import {
 } from "@/lib/client/sanitizeNarrative";
 import { extractActions } from "@/lib/client/extractActions";
 import { extractFollowUps } from "@/lib/client/extractFollowUps";
-import { stripDraftDisplayNoise } from "@/lib/client/stripSalesforceIds";
 import { MarkdownView } from "./MarkdownView";
-import { PrepBriefingPanel } from "./PrepBriefingPanel";
-import { tryParseJson } from "@/lib/client/jsonStream";
 import { useSessionUsage } from "@/components/horizon/SessionUsageProvider";
-import {
-  isValidPrepPayload,
-  type PrepBriefingPayload,
-} from "@/lib/client/prepDraft";
-import type { DraftAction } from "@/types/horizon";
+import { InlineActions,useInlineActions } from "./InlineActions";
+import { useFollowOutput } from "./useFollowOutput";
 import type { AskThreadMessage } from "@/types/ask-thread";
 import { ASK_THREAD_STORAGE_KEY } from "@/types/ask-thread";
 
@@ -58,14 +42,7 @@ export function AskBar() {
   const [value, setValue] = useState("");
   const [lastQuestion, setLastQuestion] = useState("");
   const [thread, setThread] = useState<AskThreadMessage[]>([]);
-  const [actionStatus, setActionStatus] = useState<
-    Record<string, InlineActionStatus>
-  >({});
-  /** When set, floating panel renders prep JSON as PrepBriefingPanel (not raw prose). */
-  const [prepSession, setPrepSession] = useState<{
-    clientId: string;
-    clientName?: string;
-  } | null>(null);
+  const {actionStatus,setActionStatus,approveAction,dismissAction}=useInlineActions();
   const [focusLine, setFocusLine] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const { placeholder: scrollPlaceholder, contextLine } = useViewportSection();
@@ -127,7 +104,6 @@ export function AskBar() {
     setLastQuestion("");
     setValue("");
     setActionStatus({});
-    setPrepSession(null);
   }, [reset]);
 
   useEffect(() => {
@@ -169,6 +145,7 @@ export function AskBar() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if(document.querySelector("dialog:modal"))return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         inputRef.current?.focus();
@@ -183,11 +160,10 @@ export function AskBar() {
   }, [state, cancel]);
 
   const submitWithQuestion = useCallback(
-    async (qRaw: string, ghostContext?: string, fromGhost?: boolean) => {
+    async (qRaw: string) => {
       const q = qRaw.trim();
       if (!q || state === "streaming") return;
       if (speech.listening) speech.stop();
-      setPrepSession(null);
       setLastQuestion(q);
       setValue("");
       setActionStatus({});
@@ -195,10 +171,6 @@ export function AskBar() {
         ...thread,
         { role: "user", content: q },
       ];
-      const merged =
-        [askContext, ghostContext]
-          .filter((x) => x && String(x).trim().length > 0)
-          .join("\n") || undefined;
       const check = validateAskThreadMessages(messages);
       if (!check.ok) {
         /** Session thread can drift from strict OpenAI shape → POST /api/ask 400. */
@@ -210,9 +182,7 @@ export function AskBar() {
           /* ignore */
         }
       }
-      const base = merged ? { messages, context: merged } : { messages };
-      const body =
-        fromGhost === true ? { ...base, source: "ghost" as const } : base;
+      const body = {messages, context:askContext};
       await start("/api/ask", body, {
         description:q,
         onThreadSnapshot: persistThreadFromServer,
@@ -222,64 +192,12 @@ export function AskBar() {
     [askContext, bumpLive, persistThreadFromServer, speech, start, state, thread]
   );
 
-  const submitPrep = useCallback(
-    async (detail: HorizonPrepSubmitDetail) => {
-      const id = detail.clientId?.trim();
-      if (!id || state === "streaming") return;
-      if (speech.listening) speech.stop();
-      const label = detail.clientName?.trim() ?? id;
-      setPrepSession({ clientId: id, clientName: detail.clientName });
-      setLastQuestion(
-        `Prep briefing · ${label}${detail.reason ? ` (${detail.reason})` : ""}`
-      );
-      setValue("");
-      setActionStatus({});
-      await start(
-        "/api/prep",
-        {
-          clientId: id,
-          clientName: detail.clientName,
-          reason: detail.reason,
-        },
-        { onUsage: bumpLive, description:detail.clientName ? "Prepare a call with "+detail.clientName : undefined }
-      );
-    },
-    [bumpLive, speech, start, state]
-  );
-
-  useEffect(() => {
-    const onAsk = (e: Event) => {
-      const ce = e as CustomEvent<HorizonAskSubmitDetail>;
-      const q = ce.detail?.q?.trim();
-      if (!q || state === "streaming") return;
-      void submitWithQuestion(
-        q,
-        ce.detail?.context,
-        Boolean(ce.detail?.fromGhost)
-      );
-    };
-    window.addEventListener(HORIZON_ASK_SUBMIT, onAsk as EventListener);
-    return () =>
-      window.removeEventListener(HORIZON_ASK_SUBMIT, onAsk as EventListener);
-  }, [state, submitWithQuestion]);
-
-  useEffect(() => {
-    const onPrep = (e: Event) => {
-      const ce = e as CustomEvent<HorizonPrepSubmitDetail>;
-      if (!ce.detail?.clientId?.trim()) return;
-      void submitPrep(ce.detail);
-    };
-    window.addEventListener(HORIZON_PREP_SUBMIT, onPrep as EventListener);
-    return () =>
-      window.removeEventListener(HORIZON_PREP_SUBMIT, onPrep as EventListener);
-  }, [submitPrep]);
-
   useEffect(() => {
     if (state === "done") refresh();
   }, [state, refresh]);
 
   async function submit() {
-    await submitWithQuestion(value, undefined);
+    await submitWithQuestion(value);
   }
 
   function toggleMic() {
@@ -323,63 +241,11 @@ export function AskBar() {
   const showFollowUps =
     state !== "streaming" &&
     followUps.length > 0 &&
-    assistantTurnCount < 3 &&
-    !prepSession;
-
-  const prepPayload = useMemo((): PrepBriefingPayload | null => {
-    if (!prepSession) return null;
-    const parsed = tryParseJson<unknown>(cleanNarrative);
-    if (!parsed || !isValidPrepPayload(parsed)) return null;
-    return parsed;
-  }, [prepSession, cleanNarrative]);
-
-  const showPrepStructured = Boolean(prepSession && prepPayload);
-  const showPrepPlaceholder =
-    Boolean(prepSession) && !prepPayload && state === "streaming";
-
-  async function approveAction(d: DraftAction) {
-    setActionStatus((s) => ({ ...s, [d.id]: { kind: "executing" } }));
-    try {
-      const res = await fetch("/api/actions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: d }),
-      });
-      const json = (await res.json().catch(() => null)) as {
-        result?: string;
-        error?: string;
-      } | null;
-      if (!res.ok) {
-        setActionStatus((s) => ({
-          ...s,
-          [d.id]: {
-            kind: "error",
-            message: json?.error ?? `Execute failed (${res.status})`,
-          },
-        }));
-        return;
-      }
-      setActionStatus((s) => ({
-        ...s,
-        [d.id]: { kind: "done", recordId: extractRecordId(json?.result ?? "") },
-      }));
-    } catch (e) {
-      setActionStatus((s) => ({
-        ...s,
-        [d.id]: {
-          kind: "error",
-          message: e instanceof Error ? e.message : String(e),
-        },
-      }));
-    }
-  }
-
-  function dismissAction(d: DraftAction) {
-    setActionStatus((s) => ({ ...s, [d.id]: { kind: "dismissed" } }));
-  }
+    assistantTurnCount < 3;
 
   const latestQuestionIndex = lastQuestion ? thread.findLastIndex(m => m.role==="user" && m.content===lastQuestion) : -1;
   const previousMessages = latestQuestionIndex < 0 ? thread : thread.slice(0,latestQuestionIndex);
+  const transcript=useFollowOutput(state==="streaming");
   const showPanel = Boolean(
     lastQuestion &&
       (prose || actions.length > 0 || steps.length > 0 || error ||
@@ -389,7 +255,7 @@ export function AskBar() {
   return (
     <div className="study-ask">
       <div className="ask-inner">
-        <div id="ask-conversation">
+        <div id="ask-conversation" ref={transcript}>
         {previousMessages.map((m,i) =>
           (m.role==="user" || (m.role==="assistant" && !m.tool_calls?.length)) && typeof m.content==="string" && m.content.trim() && <div key={i} className={m.role==="user"?"ask-user":"ask-answer"}><MarkdownView source={m.role==="user"?m.content:stripActionsTail(extractFollowUps(extractActions(sanitizeNarrative(m.content)).prose).prose)}/></div>)}
         {showPanel && (
@@ -402,7 +268,7 @@ export function AskBar() {
                     state === "streaming" && "animate-glow-pulse"
                   )}
                 />
-                {prepSession ? "Prep briefing" : "Asked"}
+                Asked
                 <InferenceModelBadge meta={inferenceMeta} />
               </div>
               <div className="flex items-center gap-1">
@@ -418,7 +284,6 @@ export function AskBar() {
                   onClick={() => {
                     reset();
                     setLastQuestion("");
-                    setPrepSession(null);
                   }}
                   className="rounded-md p-1 text-text-muted hover:bg-surface2 hover:text-text"
                   aria-label="Dismiss"
@@ -434,26 +299,7 @@ export function AskBar() {
                   {error}
                 </div>
               )}
-              {showPrepStructured && prepSession && prepPayload && (
-                <PrepBriefingPanel
-                  payload={prepPayload}
-                  clientId={prepSession.clientId}
-                  actionStatus={actionStatus}
-                  onExecute={approveAction}
-                />
-              )}
-              {showPrepPlaceholder && (
-                <div className="mt-4 space-y-3 text-left">
-                  <p className="text-[13px] text-text-muted">
-                    Generating briefing…
-                  </p>
-                  <div className="h-16 w-full max-w-md rounded-lg shimmer" />
-                  <div className="h-10 w-full max-w-sm rounded-lg shimmer" />
-                </div>
-              )}
-              {!showPrepStructured &&
-                prose &&
-                !(prepSession && !prepPayload && state === "streaming") && (
+              {prose && (
                   <div className="mt-3 max-w-full overflow-x-auto">
                     <MarkdownView source={prose} />
                     {state === "streaming" && (
@@ -461,29 +307,12 @@ export function AskBar() {
                     )}
                   </div>
                 )}
-              {!showPrepStructured &&
-                prepSession &&
-                !prepPayload &&
-                state !== "streaming" &&
-                prose && (
-                  <>
-                    <div className="mt-3 rounded-md border border-border-soft/80 bg-surface2/40 px-3 py-2 text-[12px] text-text-muted">
-                      Briefing did not parse as structured JSON. Showing raw
-                      response below.
-                    </div>
-                    <div className="mt-2">
-                      <MarkdownView source={prose} />
-                    </div>
-                  </>
-                )}
               {!prose &&
-                !showPrepStructured &&
-                !showPrepPlaceholder &&
                 state === "streaming" &&
                 steps.length === 0 && (
                   <div className="mt-3 h-4 w-32 rounded shimmer" />
                 )}
-              {!showPrepStructured && actions.length > 0 && (
+              {actions.length > 0 && (
                 <InlineActions
                   actions={actions}
                   status={actionStatus}
@@ -491,10 +320,10 @@ export function AskBar() {
                   onDismiss={dismissAction}
                 />
               )}
-              {showFollowUps && <FollowUpPills suggestions={followUps} />}
+              {showFollowUps && <FollowUpPills suggestions={followUps} messages={thread} />}
               {(steps.length > 0 || iterationUsage.length > 0 || !!usage) && (
                 <div className="mt-4">
-                  <ReasoningTrail component={prepSession ? "Prep briefing" : "Ask Horizon"} inferenceMeta={inferenceMeta}
+                  <ReasoningTrail component="Ask Horizon" inferenceMeta={inferenceMeta}
                     steps={steps}
                     usage={usage} iterationUsage={iterationUsage}
                     defaultOpen={false}
@@ -615,7 +444,7 @@ export function AskBar() {
 // Visual treatment is deliberately dimmer than InlineActions or
 // GhostPrompt: transparent bg, italic, text-muted. These read as
 // "thoughts the agent has" rather than buttons.
-function FollowUpPills({ suggestions }: { suggestions: string[] }) {
+function FollowUpPills({ suggestions,messages }: { suggestions: string[];messages:AskThreadMessage[] }) {
   return (
     <div
       className="mt-4 flex flex-wrap items-center gap-2"
@@ -627,7 +456,7 @@ function FollowUpPills({ suggestions }: { suggestions: string[] }) {
           key={`${i}:${s}`}
           type="button"
           title={s}
-          onClick={() => dispatchHorizonAskSubmit({ q: s })}
+          onClick={() => dispatchHorizonAskSubmit({ q: s, messages, title:"Follow-up" })}
           style={{ animationDelay: `${i * 80}ms` }}
           className="animate-fade-rise inline-flex max-w-full items-center gap-1.5 rounded-full border border-border-soft/60 bg-transparent px-3 py-1.5 text-left text-[12px] italic leading-snug text-text-muted/90 transition-colors duration-fast hover:border-accent/40 hover:bg-surface2/40 hover:text-text"
         >
@@ -659,140 +488,3 @@ function VoiceWaveform() {
 }
 
 // ---------- Inline action chips (compact approval UI for Ask responses) ----------
-
-type InlineActionStatus =
-  | { kind: "idle" }
-  | { kind: "executing" }
-  | { kind: "done"; recordId?: string }
-  | { kind: "dismissed" }
-  | { kind: "error"; message: string };
-
-function InlineActions({
-  actions,
-  status,
-  onApprove,
-  onDismiss,
-}: {
-  actions: DraftAction[];
-  status: Record<string, InlineActionStatus>;
-  onApprove: (d: DraftAction) => void;
-  onDismiss: (d: DraftAction) => void;
-}) {
-  return (
-    <div className="mt-4">
-      <div className="mb-2 flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.18em] text-text-muted">
-        <span className="inline-block h-[5px] w-[5px] rounded-full bg-accent/80" />
-        Drafted actions · {actions.length}
-      </div>
-      <ul className="space-y-2">
-        {actions.map((a) => {
-          const st = status[a.id] ?? { kind: "idle" as const };
-          if (st.kind === "dismissed") return null;
-          return (
-            <li
-              key={a.id}
-              className={cn(
-                "group relative flex items-start gap-3 overflow-visible rounded-lg border border-border-soft bg-surface2/60 px-3 py-2.5 transition",
-                st.kind === "done" &&
-                  "border-emerald-400/40 bg-emerald-400/5",
-                st.kind === "error" &&
-                  "border-danger/40 bg-danger/5"
-              )}
-            >
-              <span
-                className={cn(
-                  "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md",
-                  a.kind === "email" && "bg-accent/15 text-accent",
-                  a.kind === "call" && "bg-accent-2/15 text-accent-2",
-                  a.kind === "update" && "bg-accent-warm/15 text-accent-warm",
-                  a.kind === "task" && "bg-emerald-400/15 text-emerald-300"
-                )}
-                aria-hidden
-              >
-                <KindIcon kind={a.kind} />
-              </span>
-              <div
-                className="min-w-0 flex-1"
-                data-target-object={a.target_object}
-                data-target-id={a.target_id}
-              >
-                <div className="flex items-center gap-2">
-                  <span className="text-[13.5px] font-medium text-text">
-                    {a.title}
-                  </span>
-                  <span className="text-[10px] uppercase tracking-[0.14em] text-text-muted">
-                    {a.kind}
-                  </span>
-                </div>
-                {a.body && (
-                  <p className="mt-1 line-clamp-2 text-[12.5px] leading-snug text-text-muted">
-                    {stripDraftDisplayNoise(a.body)}
-                  </p>
-                )}
-                {st.kind === "error" && (
-                  <p className="mt-1 text-[11.5px] text-danger/90">
-                    {st.message}
-                  </p>
-                )}
-                {st.kind === "done" && (
-                  <p
-                    className="mt-1 text-[11.5px] text-emerald-300/90"
-                    data-sf-record-id={st.recordId ?? undefined}
-                  >
-                    Sent to Salesforce
-                  </p>
-                )}
-              </div>
-              {st.kind === "idle" && (
-                <div className="flex shrink-0 items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => onApprove(a)}
-                    className="relative overflow-hidden rounded-md bg-accent-sheen px-2.5 py-1 text-[11.5px] font-medium text-bg shadow-glow transition hover:brightness-110"
-                  >
-                    Approve
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onDismiss(a)}
-                    className="rounded-md px-2 py-1 text-[11.5px] text-text-muted transition hover:bg-surface hover:text-text"
-                  >
-                    Dismiss
-                  </button>
-                </div>
-              )}
-              {st.kind === "executing" && (
-                <div className="flex shrink-0 items-center gap-1.5 text-[11.5px] text-text-muted">
-                  <Loader2 size={12} className="animate-spin" />
-                  Sending
-                </div>
-              )}
-              {st.kind === "done" && (
-                <div className="flex shrink-0 items-center gap-1.5 text-[11.5px] text-emerald-300/90">
-                  <Check size={14} />
-                  Done
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
-function KindIcon({ kind }: { kind: DraftAction["kind"] }) {
-  if (kind === "email") return <Mail size={13} />;
-  if (kind === "call") return <Phone size={13} />;
-  if (kind === "update") return <Pencil size={13} />;
-  return <ListTodo size={13} />;
-}
-
-// /api/actions returns a free-form string (usually `{"status":"ok","id":"..."}`
-// but sometimes just prose). Extract a likely Salesforce Id if present.
-function extractRecordId(text: string): string | undefined {
-  const m = text.match(/"id"\s*:\s*"([a-zA-Z0-9]{15,18})"/);
-  if (m && m[1]) return m[1];
-  const bare = text.match(/\b([a-zA-Z0-9]{15,18})\b/);
-  return bare && bare[1] ? bare[1] : undefined;
-}

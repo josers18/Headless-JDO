@@ -373,6 +373,7 @@ async function runAction(
         .filter(Boolean)
         .join("\n");
       dispatchHorizonAskSubmit({
+        title: action.label,
         q: action.question,
         context: context.trim() || undefined,
       });
@@ -380,6 +381,7 @@ async function runAction(
     }
     case "investigate": {
       dispatchHorizonAskSubmit({
+        title: action.label,
         q: action.question,
         context: action.context,
       });
@@ -414,6 +416,7 @@ async function runAction(
     case "draft_email": {
       const target = action.clientName ?? "this client";
       dispatchHorizonAskSubmit({
+        title: action.label,
         q: `Draft an email to ${target}. Reason: ${action.reason}. Keep it under 120 words, warm but professional, with one clear next step.`,
         context: action.clientId ? `Client id: ${action.clientId}` : undefined,
       });
@@ -422,6 +425,7 @@ async function runAction(
     case "draft_call": {
       const target = action.clientName ?? "this client";
       dispatchHorizonAskSubmit({
+        title: action.label,
         q: `Draft a 3-bullet call script for ${target}. Reason: ${action.reason}. Open, ask, close.`,
         context: action.clientId ? `Client id: ${action.clientId}` : undefined,
       });
@@ -431,6 +435,7 @@ async function runAction(
       const who = action.clientName ?? "the related client";
       const due = action.dueHint ? ` due ${action.dueHint}` : "";
       dispatchHorizonAskSubmit({
+        title: action.label,
         q: `Create a Salesforce Task for ${who}${due}: "${action.subject}". Draft only — I'll approve before it commits.`,
         context: action.clientId ? `Client id: ${action.clientId}` : undefined,
       });
@@ -463,6 +468,7 @@ async function runAction(
         // Fall back to approval path via AskBar — the banker reviews the
         // drafted plan and approves before anything commits.
         dispatchHorizonAskSubmit({
+        title: action.label,
           q: `Plan and draft (do not execute): ${action.reason}. I'll review before anything commits.`,
           context: JSON.stringify(action.plan),
         });

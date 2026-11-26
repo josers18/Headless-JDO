@@ -15,15 +15,15 @@ export function LiveModelTelemetry({open,close}:{open:boolean;close:()=>void}){
     const panel=ref.current;
     if(!open || !panel)return;
     const trigger=document.activeElement;
-    panel.showPopover();closer.current?.focus();
+    closer.current?.focus({preventScroll:true});
     document.body.classList.add("telemetry-open");
     const esc=(e:KeyboardEvent)=>{if(e.key==="Escape"&&!document.querySelector("dialog:modal"))close();};
     document.addEventListener("keydown",esc);
-    return ()=>{panel.hidePopover();document.body.classList.remove("telemetry-open");document.removeEventListener("keydown",esc);
+    return ()=>{document.body.classList.remove("telemetry-open");document.removeEventListener("keydown",esc);
       if(trigger instanceof HTMLElement && trigger.isConnected && panel.contains(document.activeElement))trigger.focus();};
   },[open,close]);
   if(!open)return null;
-  return <aside ref={ref} id="site-telemetry" popover="manual" aria-label="Live model telemetry" className="site-telemetry component-trace">
+  return <aside ref={ref} id="site-telemetry" aria-label="Live model telemetry" className="site-telemetry component-trace">
     <div className="site-telemetry-head"><div><small><Radio size={14}/> Live · This session</small><h2>Model telemetry</h2></div>
       <button ref={closer} aria-label="Close telemetry" className="drawer-x" onClick={close}><X size={24}/></button></div>
     <nav aria-label="Telemetry views">{(["runs","wire"] as const).map(key=><button key={key} aria-pressed={view===key}

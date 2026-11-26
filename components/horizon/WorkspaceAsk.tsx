@@ -5,7 +5,7 @@ import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 import { useEffect, useState, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
-import { HORIZON_ASK_SUBMIT, HORIZON_PREP_SUBMIT } from "@/lib/client/horizonEvents";
+import { GenerativeActionDialog } from "./GenerativeActionDialog";
 import { AskBar } from "./AskBar";
 import { SalesforceConversation } from "./SalesforceConversation";
 
@@ -16,23 +16,17 @@ export function WorkspaceAsk({ runtime, label }: { runtime: "horizon" | "models"
   const panel = useRef<HTMLElement>(null);
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
-  const [prep, setPrep] = useState(false);
   useEffect(() => {
     setMounted(true);
     setOpen(sessionStorage.getItem("hz-ask-open")==="true");
-    const show = () => { setPrep(true); setOpen(true); };
-    const showData = () => {setPrep(false);setOpen(true);};
+    const showData = () => {setOpen(true);};
     window.addEventListener("horizon:open-data-ask",showData);
     const shortcut = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setOpen(true); }
     };
-    window.addEventListener(HORIZON_ASK_SUBMIT, show);
-    window.addEventListener(HORIZON_PREP_SUBMIT, show);
     window.addEventListener("keydown", shortcut);
     return () => {
       window.removeEventListener("horizon:open-data-ask",showData);
-      window.removeEventListener(HORIZON_ASK_SUBMIT, show);
-      window.removeEventListener(HORIZON_PREP_SUBMIT, show);
       window.removeEventListener("keydown", shortcut);
     };
   }, []);
@@ -52,8 +46,9 @@ export function WorkspaceAsk({ runtime, label }: { runtime: "horizon" | "models"
   },[mounted,open]);
   const mark = runtime === "horizon" ? "modelChip" : runtime === "models" ? "agentSpark" : "coworkers";
   return <>
+    <GenerativeActionDialog/>
     <button ref={launcher} id="ask-launch" title={label}
-      aria-controls="ask-popout" aria-expanded={open} onClick={() => { if (!open) setPrep(false); setOpen(!open); }}>
+      aria-controls="ask-popout" aria-expanded={open} onClick={() => { setOpen(!open); }}>
       <StudyGlyph kind={mark}/><span>Ask</span>
     </button>
     {mounted && createPortal(<section ref={panel} id="ask-popout" popover="manual" aria-label="Ask Horizon"><div className="ask-head"><div><strong>Ask Horizon</strong><small>{label}</small></div>
@@ -62,9 +57,9 @@ export function WorkspaceAsk({ runtime, label }: { runtime: "horizon" | "models"
         launcher.current?.focus({preventScroll:true});
       }}><X size={20} aria-hidden="true"/></button>
     </div><div id="workspace-ask">
-      {research && <div id="ask-data-composer-slot" hidden={prep}/>}
-      <div hidden={(research && !prep) || runtime !== "horizon" && !prep}><AskBar /></div>
-      {!research && runtime !== "horizon" && conversationStarted && !prep && <div className="workspace-conversation"><SalesforceConversation mode={runtime} /></div>}
+      {research && <div id="ask-data-composer-slot"/>}
+      <div hidden={research || runtime !== "horizon"}><AskBar /></div>
+      {!research && runtime !== "horizon" && conversationStarted && <div className="workspace-conversation"><SalesforceConversation mode={runtime} /></div>}
     </div></section>, document.body)}
   </>;
 }

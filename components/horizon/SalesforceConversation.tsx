@@ -1,5 +1,7 @@
 "use client";
 
+import { dispatchHorizonAskSubmit } from "@/lib/client/horizonEvents";
+import { useFollowOutput } from "./useFollowOutput";
 import {BriefRichText} from "./BriefRichText";
 import { observeTurn } from "@/lib/client/turnTelemetry";
 import { useEffect, useState } from "react";
@@ -18,6 +20,7 @@ export function SalesforceConversation({ mode }: { mode: Mode }) {
   const [error, setError] = useState("");
   const [connect, setConnect] = useState(false);
   const thread = mode === "coworker" ? mode : model;
+  const transcript=useFollowOutput(busy);
   const title = mode === "coworker" ? "Coworker" : "Agentforce Models API";
 
   useEffect(() => {
@@ -66,8 +69,8 @@ export function SalesforceConversation({ mode }: { mode: Mode }) {
     return () => controller.abort();
   }, [thread]);
 
-  async function submit(reset = false, brief = false) {
-    const question = brief ? "Prepare my morning brief using my meetings, open tasks, and near-term opportunities. Identify my first priority and explain why." : draft.trim();
+  async function submit(reset = false) {
+    const question = draft.trim();
     if (busy || loading || connect || !thread || (!question && !reset)) return;
     const report = reset ? () => {} : observeTurn(title,undefined,question);
     const meta = { type: "inference_meta", model: mode === "models" ? model : "Search Agent", backend: mode,
@@ -78,7 +81,7 @@ export function SalesforceConversation({ mode }: { mode: Mode }) {
     try {
       const res = await fetch("/api/agent/conversation", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode, model, question, reset, brief }),
+        body: JSON.stringify({ mode, model, question, reset }),
       });
       const data = await res.json();
       if (res.status === 401) setConnect(true);
@@ -101,8 +104,8 @@ export function SalesforceConversation({ mode }: { mode: Mode }) {
 
   return <section className="salesforce-ask">
     {!connect && thread && <button type="button" className="rounded-lg border border-border-soft px-4 py-2" disabled={busy || loading}
-      onClick={() => void submit(false, true)}>Prepare my morning brief</button>}
-    <div className="salesforce-transcript">{messages.map((m, i) => <article key={i} className="border-t border-border-soft py-3">
+      onClick={() => dispatchHorizonAskSubmit({title:"Prepare my morning brief",q:"Prepare my morning brief using my meetings, open tasks, and near-term opportunities. Identify my first priority and explain why."})}>Prepare my morning brief</button>}
+    <div className="salesforce-transcript" ref={transcript}>{messages.map((m, i) => <article key={i} className="border-t border-border-soft py-3">
       <h2 className="mb-2 text-sm font-semibold">{m.role === "user" ? "You" : title}</h2>
       <p className="whitespace-pre-wrap">{m.role==="assistant"?<BriefRichText text={m.content} probeCoListedNames/>:m.content}</p>
     </article>)}</div>

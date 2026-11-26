@@ -15,6 +15,8 @@ export const HORIZON_SIGN_OUT = "horizon:sign-out";
 
 export type HorizonAskSubmitDetail = {
   q: string;
+  title?: string;
+  messages?: import("@/types/ask-thread").AskThreadMessage[];
   context?: string;
   /** True when the ask was launched from a GhostPrompt click (routes to Onyx when configured). */
   fromGhost?: boolean;

@@ -482,7 +482,7 @@ body dialog.component-trace[open] {
   border: 0; border-left: 1px solid var(--rule,var(--hz-border-soft)); border-radius: 0;
   overflow-wrap: anywhere; box-shadow: -12px 0 48px #0003;
 }
-.component-trace::backdrop {background: #0005}
+dialog.component-trace::backdrop {background: #0005}
 .component-trace .trace-heading {position:static;display:flex;justify-content:space-between;align-items:flex-start;background:transparent;padding:0 0 1rem;border-bottom:1px solid var(--rule)}
 .component-trace .trace-heading h2 {margin:.25rem 0;font-size:1.65rem}
 .component-trace .trace-heading button {width:42px;height:42px;display:grid;place-items:center}
