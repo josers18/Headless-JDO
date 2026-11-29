@@ -2,13 +2,13 @@ import type { IterationUsage, RunUsage, Step } from "@/components/horizon/Reason
 
 type Meta = {model:string;backend:string;endpoint?:string};
 type Status = "Running"|"Completed"|"Cancelled"|"Error"|"Interrupted";
-export type Run = {id:string;number:number;description?:string;lookup?:string;surface:string;started:number;status:Status;cached?:boolean;ended?:number;
+export type Run = {id:string;number:number;description?:string;lookup?:string;checkedAt?:number;firstReport?:number;toolCount?:number;surface:string;started:number;status:Status;cached?:boolean;ended?:number;
   meta?:Meta;usage?:RunUsage;latency?:number;turns?:number;iterations:IterationUsage[];steps:Step[]};
 type Wire = {id:string;at:number;step:Step};
 type Totals = {runs:number;tools:number;turns:number;input:number;output:number;reported:number;estimated:boolean};
 const emptyTotals = ():Totals => ({runs:0,tools:0,turns:0,input:0,output:0,reported:0,estimated:false});
-type Snapshot = {lastNumber:number;runs:Run[];wire:Wire[];prior:Totals};
-const initial = ():Snapshot => ({lastNumber:0,runs:[],wire:[],prior:emptyTotals()});
+type Snapshot = {archived:Run[];lastNumber:number;runs:Run[];wire:Wire[];prior:Totals};
+const initial = ():Snapshot => ({lastNumber:0,runs:[],wire:[],archived:[],prior:emptyTotals()});
 const labels:Record<string,string> = {brief:"Morning brief",ask:"Ask Horizon",priority:"Priority queue",pulse:"Portfolio pulse",
   drafts:"Pre-drafted actions",arc:"Today’s arc",client:"Customer profile",prep:"Call preparation",insights:"Section insights","pulse-strip":"Book overview"};
 function label(surface:string) { return labels[surface.split("/")[2]??""] ?? surface; }
@@ -61,11 +61,47 @@ export function totals(runs:Run[], prior:Totals) {
   const sum={...prior};
   for(const r of runs){
     if(r.cached)continue;
-    sum.runs++;sum.tools+=r.steps.length;sum.turns+=r.usage?.turns??r.turns??r.iterations.length;
+    sum.runs++;sum.tools+=r.toolCount??r.steps.length;sum.turns+=r.usage?.turns??r.turns??r.iterations.length;
     const u=runUsage(r);
     if(u){sum.reported++;sum.input+=u.inputTokens;sum.output+=u.outputTokens;sum.estimated ||= !u.exact;}
   }
   return sum;
+}
+type ModelStats = Totals & {model:string;latencyMs:number;timed:number;errors:number;replays:number;pending:number};
+export function modelStats(runs:Run[], prior:Totals): ModelStats[] {
+  const groups = new Map<string,ModelStats>();
+  function group(model:string) {
+    const row=groups.get(model) ?? {...emptyTotals(),model,latencyMs:0,timed:0,errors:0,replays:0,pending:0};
+    groups.set(model,row);return row;
+  }
+  if(prior.runs) Object.assign(group("Earlier runs · model unreported"),prior);
+  for(const r of runs) {
+    const usage=runUsage(r);
+    const parts=r.usage?.models;
+    const attributed=parts?.length && usage &&
+      parts.reduce((n,p)=>n+p.inputTokens+p.outputTokens,0)===usage.inputTokens+usage.outputTokens ? parts : undefined;
+    const row=group(attributed?.length===1 ? attributed[0]!.model : r.meta?.model || "Model unreported");
+    if(r.cached){row.replays++;continue;}
+    const sum=totals([r],emptyTotals());
+    row.runs++;row.tools+=sum.tools;row.turns+=sum.turns;row.errors+=Number(r.status==="Error");
+    if(!usage)row.pending++;
+    const ms=r.latency ?? (r.ended!==undefined ? r.ended-r.started : undefined);
+    if(r.status!=="Running" && ms!==undefined){row.latencyMs+=ms;row.timed++;}
+    if(attributed) for(const part of attributed) {
+      const target=group(part.model);target.input+=part.inputTokens;target.output+=part.outputTokens;target.reported++;
+    } else {
+      row.input+=sum.input;row.output+=sum.output;row.reported+=sum.reported;row.estimated ||= sum.estimated;
+    }
+  }
+  return [...groups.values()].sort((a,b)=>(b.input+b.output)-(a.input+a.output) || b.runs-a.runs);
+}
+function compact(r:Run):Run {
+  return {...r,description:undefined,toolCount:r.toolCount??r.steps.length,steps:[],turns:r.turns??r.iterations.length,
+    usage:runUsage(r),iterations:[]};
+}
+let wakeLookup:(()=>void)|undefined;
+export function refreshModelUsage() {
+  wakeLookup?.();
 }
 function parseRequest(value?: string) {
   if(!value)return;
@@ -95,7 +131,8 @@ function receive(entry:Entry) {
   }else{
     const visual=entry.kind==="visual" ? entry.detail : null;
     const id=entry.kind==="turn"?entry.detail.id:entry.detail.traceId;
-    const previous=state.runs.find(r=>r.id===id);
+    const retained=state.runs.find(r=>r.id===id);
+    const previous=retained ?? state.archived.find(r=>r.id===id);
     const surface=entry.kind==="turn"?label(entry.detail.surface):entry.detail.module;
     const r:Run={id,surface,number:state.lastNumber+1,started:at,status:"Running",steps:[],iterations:[],...previous};
     if(visual){
@@ -133,9 +170,9 @@ function receive(entry:Entry) {
     }
     if(r.status!=="Running")r.ended??=at;
     const runs=previous?state.runs.map(item=>item.id===id?r:item):[r,...state.runs];
-    let prior=state.prior;
-    if(runs.length>100){const last=runs.findLastIndex(item=>item.status!=="Running");if(last>=0)prior=totals(runs.splice(last,1),prior);}
-    state={...state,runs,prior,lastNumber:Math.max(state.lastNumber,r.number)};
+    let archived=previous && !retained ? state.archived.map(item=>item.id===id?compact(r):item) : state.archived;
+    if(runs.length>100){const last=runs.findLastIndex(item=>item.status!=="Running");if(last>=0)archived=[...archived,compact(runs.splice(last,1)[0]!)];}
+    state={...state,runs,archived,lastNumber:Math.max(state.lastNumber,r.number)};
   }
   if(!frame)frame=requestAnimationFrame(()=>{frame=0;for(const fn of listeners)fn();});
 }
@@ -145,39 +182,52 @@ function save() {
     try{sessionStorage.setItem(storageKey,JSON.stringify({scope,state:snapshot}));return;}
     catch{
       // Keep the newest details and carry older runs into the session totals.
-      if(!snapshot.runs.length && !snapshot.wire.length)return;
+      if(!snapshot.runs.length && !snapshot.wire.length){
+        if(!snapshot.archived.length)return;
+        const drop=Math.ceil(snapshot.archived.length/2);
+        snapshot={...snapshot,prior:totals(snapshot.archived.slice(0,drop),snapshot.prior),archived:snapshot.archived.slice(drop)};
+        continue;
+      }
       const keep=Math.floor(snapshot.runs.length/2);
-      snapshot={lastNumber:snapshot.lastNumber,runs:snapshot.runs.slice(0,keep),wire:snapshot.wire.slice(0,Math.floor(snapshot.wire.length/2)),
-        prior:totals(snapshot.runs.slice(keep),snapshot.prior)};
+      snapshot={...snapshot,archived:[...snapshot.archived,...snapshot.runs.slice(keep).map(compact)],lastNumber:snapshot.lastNumber,runs:snapshot.runs.slice(0,keep),wire:snapshot.wire.slice(0,Math.floor(snapshot.wire.length/2)),
+        prior:snapshot.prior};
     }
   }
 }
 // Usage audit rows arrive after the answer. Replace the run's estimate only once
 // all of its provider calls have matching rows in this runtime session.
-async function reconcileUsage(signal: AbortSignal) {
-  const activeScope = scope;
-  for (const run of state.runs) {
-    if (signal.aborted || activeScope !== scope) return;
-    if (run.cached || run.status === "Running" || runUsage(run)?.exact || run.meta?.model === "Salesforce CRM" ||
-        !["coworker","models"].includes(run.meta?.backend ?? "") || ["unavailable","expired"].includes(run.lookup ?? "")) continue;
-    let lookup = "pending", usage: RunUsage | undefined;
-    if (Date.now() - (run.ended ?? run.started) > 60 * 60_000) lookup = "expired";
-    else {
-      try {
-        const response = await fetch("/api/telemetry/usage?run=" + encodeURIComponent(run.id), {signal, cache:"no-store"});
-        if (!response.ok) throw Error();
-        const result = await response.json();
-        lookup = result.status;
-        usage = result.usage;
-      } catch { lookup = "retry"; }
-    }
-    if (signal.aborted || activeScope !== scope) return;
-    state = {...state, runs:state.runs.map(r => r.id === run.id ? {...r,lookup,
-      usage:usage ? {...r.usage,...usage} : r.usage} : r)};
-    for (const notify of listeners) notify();
-  }
+const day = 24*60*60_000;
+function needsAudit(r:Run) {
+  return !r.cached && r.status!=="Running" && r.meta?.model!=="Salesforce CRM" &&
+    ["models","coworker"].includes(r.meta?.backend??"") && (!runUsage(r)?.exact || !!r.firstReport);
 }
-
+function retryDelay(r:Run, now:number) {
+  if(r.firstReport) return 60_000;
+  const age=now-(r.ended??r.started);
+  return age<60_000 ? 5_000 : age<10*60_000 ? 15_000 : age<60*60_000 ? 60_000 : 5*60_000;
+}
+async function reconcileUsage(signal:AbortSignal,force:boolean) {
+  const activeScope=scope,now=Date.now();
+  const due=[...state.runs,...state.archived].filter(r=>needsAudit(r) && now-(r.ended??r.started)<day &&
+    (!r.firstReport || now-r.firstReport<10*60_000 || force) && (force || !r.checkedAt || now-r.checkedAt>=retryDelay(r,now)));
+  async function check(run:Run) {
+    if(signal.aborted || activeScope!==scope)return;
+    let lookup="pending", usage:RunUsage|undefined;
+    try {
+      const response=await fetch("/api/telemetry/usage?run="+encodeURIComponent(run.id),{signal,cache:"no-store"});
+      if(!response.ok)throw Error();
+      const result=await response.json();usage=result.usage??undefined;
+      lookup=usage?"reported":"pending";
+    } catch { lookup="retry"; }
+    if(signal.aborted || activeScope!==scope)return;
+    const update=(r:Run):Run=>r.id!==run.id?r:{...r,lookup:r.firstReport&&!usage?"reported":lookup,checkedAt:Date.now(),
+      firstReport:usage?(r.firstReport??Date.now()):r.firstReport,usage:usage?{...r.usage,...usage}:r.usage};
+    state={...state,runs:state.runs.map(update),archived:state.archived.map(update)};
+    for(const notify of listeners)notify();
+  }
+  // Limit concurrent Data 360 queries when multiple dashboard sections finish together.
+  for(let i=0;i<due.length && !signal.aborted;i+=3) await Promise.all(due.slice(i,i+3).map(check));
+}
 export function startTelemetry(){
   const key=document.documentElement.dataset.telemetryScope;
   if(!key)return;
@@ -185,7 +235,7 @@ export function startTelemetry(){
     scope=key;state=initial();
     try{const saved=JSON.parse(sessionStorage.getItem(storageKey)??"null");
       if(saved?.scope===scope){
-        state=saved.state;
+        state=saved.state;state.archived??=[];
         state.lastNumber??=state.prior.runs+state.runs.length;
         state.runs=state.runs.map((r,index)=>({...r,number:r.number??state.lastNumber-index,
           status:r.status==="Running"?"Interrupted":r.status}));
@@ -197,11 +247,24 @@ export function startTelemetry(){
   for(const e of window.horizonTelemetryQueue?.splice(0)??[])receive(e);
   window.addEventListener("pagehide",save);
   const controller = new AbortController();
-  let polling = false;
-  const poll = async () => { if (polling) return; polling = true; try { await reconcileUsage(controller.signal); } finally { polling = false; } };
-  const first = window.setTimeout(poll, 4000);
-  const timer = window.setInterval(poll, 30000);
-  return ()=>{clearTimeout(first);clearInterval(timer);controller.abort();window.removeEventListener("pagehide",save);delete window.horizonTelemetryReceive;};
+  let polling=false, again=false;
+  const poll=async(force=false)=>{
+    if(polling){again ||= force;return;}
+    polling=true;
+    try{await reconcileUsage(controller.signal,force);}finally{
+      polling=false;
+      if(again&&!controller.signal.aborted){again=false;void poll(true);}
+    }
+  };
+  wakeLookup=()=>void poll(true);
+  const visible=()=>{if(document.visibilityState==="visible")void poll();};
+  document.addEventListener("visibilitychange",visible);
+  const completed=()=>{if(state.runs.some(r=>needsAudit(r)&&!r.checkedAt))void poll();};
+  listeners.add(completed);
+  void poll();
+  const timer=window.setInterval(()=>void poll(),5000);
+  return ()=>{clearInterval(timer);wakeLookup=undefined;listeners.delete(completed);document.removeEventListener("visibilitychange",visible);
+    controller.abort();window.removeEventListener("pagehide",save);delete window.horizonTelemetryReceive;};
 }
 export const telemetrySnapshot=()=>state;
 export const subscribeTelemetry=(fn:()=>void)=>{listeners.add(fn);return ()=>{listeners.delete(fn);};};

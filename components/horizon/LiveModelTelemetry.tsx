@@ -4,13 +4,13 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Activity, Radio, X } from "lucide-react";
 import { ProviderIcon } from "./ProviderIcon";
 import { TraceDetails, TrailRow } from "./ReasoningTrail";
-import { runDescription, runUsage, startTelemetry, subscribeTelemetry, telemetrySnapshot, totals } from "@/lib/client/siteTelemetry";
+import { modelStats, refreshModelUsage, runDescription, runUsage, startTelemetry, subscribeTelemetry, telemetrySnapshot, totals } from "@/lib/client/siteTelemetry";
 
 export function LiveModelTelemetry({open,close}:{open:boolean;close:()=>void}){
   useEffect(startTelemetry,[]);
   const ref=useRef<HTMLElement>(null);
   const closer=useRef<HTMLButtonElement>(null);
-  const [view,setView]=useState<"runs"|"wire">("runs");
+  const [view,setView]=useState<"runs"|"models"|"wire">("runs");
   useEffect(()=>{
     const panel=ref.current;
     if(!open || !panel)return;
@@ -26,40 +26,59 @@ export function LiveModelTelemetry({open,close}:{open:boolean;close:()=>void}){
   return <aside ref={ref} id="site-telemetry" aria-label="Live model telemetry" className="site-telemetry component-trace">
     <div className="site-telemetry-head"><div><small><Radio size={14}/> Live · This session</small><h2>Model telemetry</h2></div>
       <button ref={closer} aria-label="Close telemetry" className="drawer-x" onClick={close}><X size={24}/></button></div>
-    <nav aria-label="Telemetry views">{(["runs","wire"] as const).map(key=><button key={key} aria-pressed={view===key}
-      onClick={()=>setView(key)}>{key==="runs"?"Runs":"Backend calls"}</button>)}</nav>
+    <nav aria-label="Telemetry views">{(["runs","models","wire"] as const).map(key=><button key={key} aria-pressed={view===key}
+      onClick={()=>setView(key)}>{key==="runs"?"Runs":key==="models"?"Models":"Backend calls"}</button>)}</nav>
     <TelemetryBody view={view}/>
   </aside>;
 }
 
-function TelemetryBody({view}:{view:"runs"|"wire"}){
-  const {runs,wire,prior}=useSyncExternalStore(subscribeTelemetry,telemetrySnapshot,telemetrySnapshot);
-  const sum=totals(runs,prior), running=runs.filter(r=>r.status==="Running").length;
-  const replays=runs.filter(r=>r.cached).length;
+function TelemetryBody({view}:{view:"runs"|"models"|"wire"}){
+  const {runs,wire,prior,archived}=useSyncExternalStore(subscribeTelemetry,telemetrySnapshot,telemetrySnapshot);
+  const all=[...runs,...archived];
+  const salesforceRuns=all.filter(r=>!r.cached && r.meta?.model!=="Salesforce CRM" && ["models","coworker"].includes(r.meta?.backend??""));
+  const latestCheck=salesforceRuns.reduce((latest,r)=>Math.max(latest,r.checkedAt??0),0);
+  const sum=totals(all,prior), running=runs.filter(r=>r.status==="Running").length;
+  const replays=all.filter(r=>r.cached).length;
   const replayOnly=!sum.runs && replays>0;
   const token=(n:number)=>sum.reported||replayOnly?(sum.estimated?"≈ ":"")+n.toLocaleString():"—";
   const metrics=[["Live runs",sum.runs],["Model / agent turns",sum.turns],["Tool calls",sum.tools],
     ["Input tokens",token(sum.input)],["Output tokens",token(sum.output)],["Session tokens",token(sum.input+sum.output)]];
   return <div className="telemetry-scroll">
     <dl className="obs-trace-stats">{metrics.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-    {view==="wire"?<>
+    {salesforceRuns.length>0 && view!=="wire" && <div className="usage-refresh"><small>Data 360 usage{latestCheck?" · Checked "+new Date(latestCheck).toLocaleTimeString():" · Waiting for first check"}</small>
+      <button onClick={refreshModelUsage}>Refresh usage</button></div>}
+    {view==="models"?<>
+      <h3>Usage by model</h3>
+      {modelStats(all,prior).map(m=>{
+        const count=(n:number)=>m.reported?(m.estimated?"≈ ":"")+n.toLocaleString():m.replays&&!m.runs?"0":"—";
+        return <section key={m.model} className="telemetry-model">
+          <header><ProviderIcon model={m.model} size={26}/><strong>{m.model}</strong></header>
+          <dl>{[["Total tokens",count(m.input+m.output)],["Input",count(m.input)],["Output",count(m.output)],
+            ["Live runs",m.runs],["Turns",m.turns],["Tool calls",m.tools],
+            ["Avg. run time",m.timed?(m.latencyMs/m.timed/1000).toFixed(2)+" s":"—"],["Failed runs",m.errors],["Cache replays",m.replays]].map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
+          {m.pending>0 && <small>{m.pending} {m.pending===1?"run has":"runs have"} no token count yet.</small>}
+        </section>;
+      })}
+      {!all.length && !prior.runs && <p>Model usage appears when the first run starts.</p>}
+    </>:view==="wire"?<>
       <h3>Backend calls</h3><p className="sub">Server requests as they arrive. A request can also appear under its originating run.</p>
       {wire.map(w=><div key={w.id}><small>{new Date(w.at).toLocaleTimeString()}</small><TrailRow step={w.step}/></div>)}
       {!wire.length&&<p>Waiting for a backend call.</p>}
     </>:<>
       <h3>Execution history <small>{running} running · {replays} cache {replays===1?"replay":"replays"}</small></h3>
       <p className="sub">Each row shows tokens used in this session. Expand a cache replay to inspect the original run.</p>
-      {prior.runs>0 && <p className="sub">Session totals include {prior.runs} earlier live {prior.runs===1?"run":"runs"} outside the displayed history.</p>}
+      {(prior.runs+archived.length)>0 && <p className="sub">Session totals include {prior.runs+archived.length} earlier runs outside the displayed history.</p>}
       {runs.map(r=>{
         const usage=runUsage(r);
         const crmOnly = r.meta?.model === "Salesforce CRM";
+        const expired=Date.now()-(r.ended??r.started)>=24*60*60_000;
         const awaiting = ["models","coworker"].includes(r.meta?.backend ?? "") && !usage?.exact && !crmOnly && !r.cached;
         const amount=crmOnly ? "0 model tokens" : r.cached ? "0 session tokens" : usage ? (usage.exact?"":"≈ ")+(usage.inputTokens+usage.outputTokens).toLocaleString()+" tokens" : awaiting ? "Usage pending" : "Tokens unreported";
         return <details className="telemetry-run" key={r.id}><summary>
         {r.meta?.model?<ProviderIcon model={r.meta.backend==="coworker"?"Salesforce":r.meta.model} size={20}/>:<Activity size={18}/>}
         <span className="run-identity"><strong>#{r.number} · {r.surface}</strong><small>{new Date(r.started).toLocaleTimeString()} · {r.meta?.model||(r.status==="Running"?"In progress":"Model unreported")}</small></span>
         <span className="run-outcome"><small>{r.cached?"Cache replay · ":""}{r.status}</small><b>{amount}</b></span>
-        <span className="run-description">{runDescription(r)}{awaiting && <small>{r.lookup === "expired" || r.lookup === "unavailable" ? " · Salesforce usage unavailable" : r.lookup === "retry" ? " · Retrying Data 360" : " · Awaiting Data 360 usage"}</small>}{r.lookup === "reported" && <small> · Reported by Data 360</small>}</span></summary>
+        <span className="run-description">{runDescription(r)}{awaiting && <small>{expired ? " · Salesforce usage unavailable" : r.lookup === "retry" ? " · Retrying Data 360" : " · Awaiting Data 360 usage"}</small>}{r.lookup === "reported" && <small> · Reported by Data 360</small>}</span></summary>
         <TraceDetails steps={r.steps} usage={r.usage} iterationUsage={r.iterations} inferenceMeta={r.meta} durationMs={r.latency} turns={r.turns}
           note={r.cached?"Original run telemetry. Replaying this result used 0 session tokens.":r.ended?"Observed in browser · "+((r.ended-r.started)/1000).toFixed(2)+" s":undefined}/>
       </details>;})}

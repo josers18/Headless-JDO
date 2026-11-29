@@ -21,7 +21,7 @@ export interface Step {
   resultTokens?: number;
 }
 
-export type RunUsage = { durationMs?: number; turns?: number; inputTokens: number; outputTokens: number; exact: boolean };
+export type RunUsage = { models?: {model:string;inputTokens:number;outputTokens:number}[]; durationMs?: number; turns?: number; inputTokens: number; outputTokens: number; exact: boolean };
 
 /** Per-iteration exact model usage, keyed by iteration number. */
 export interface IterationUsage {
@@ -155,6 +155,9 @@ export function TraceDetails({steps, usage, iterationUsage = [], inferenceMeta, 
           <div><small>{runtime}</small><strong>{inferenceMeta.model}</strong>
             {inferenceMeta.endpoint && <code>Inference endpoint · {inferenceMeta.endpoint}</code>}</div>
         </div>}
+        {!!usage?.models?.length && <div className="trace-audit-models"><small>Models reported by Data 360</small>
+          {usage.models.map(m=><div key={m.model}><ProviderIcon model={m.model} size={18}/><span>{m.model}</span>
+            <span>{(m.inputTokens+m.outputTokens).toLocaleString()} tokens</span></div>)}</div>}
         {inferenceMeta?.model === "Salesforce CRM" && <p>Data source · Salesforce CRM</p>}
         <dl className="obs-trace-stats">
           <div><dt>Input tokens</dt><dd>{tokenValue(totalTokens.inTok)}</dd></div>

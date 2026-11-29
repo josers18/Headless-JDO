@@ -203,3 +203,13 @@ body dialog.generation-result:modal {position:fixed;inset:0;margin:auto;width:mi
 .obs-dialog .section-models{display:grid;gap:.7rem;min-width:0}
 .obs-dialog .section-models label:has(select){display:grid;grid-template-columns:minmax(8rem,1fr) minmax(0,1.6fr);align-items:center;gap:.8rem}
 .obs-dialog .section-models select{width:100%;min-width:0}
+
+.telemetry-model {padding:1rem 0;border-block-start:1px solid var(--rule)}
+.telemetry-model header,.usage-refresh {display:flex;align-items:center;gap:.6rem}
+.telemetry-model strong {overflow-wrap:anywhere}
+.telemetry-model dl {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem .5rem;margin:.85rem 0 0}
+.telemetry-model dt,.telemetry-model small,.usage-refresh small {font-size:.77rem;color:var(--muted)}
+.telemetry-model dd {margin:.12rem 0 0;font-variant-numeric:tabular-nums}
+.usage-refresh {justify-content:space-between;margin:.65rem 0}
+.trace-audit-models>div {display:flex;align-items:center;gap:.5rem;margin:.35rem 0;overflow-wrap:anywhere}
+.trace-audit-models>div span:last-child {margin-inline-start:auto;white-space:nowrap}

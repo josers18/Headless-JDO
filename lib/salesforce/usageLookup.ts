@@ -24,8 +24,14 @@ export async function rememberUsage(source: Source, value: unknown) {
   } catch { /* Telemetry must not interrupt generation. */ }
 }
 
-export async function lookupUsage(refs: string[], instance: string, bearer: string): Promise<{inputTokens:number;outputTokens:number;exact:true}|null> {
+export async function lookupUsage(refs: string[], instance: string, bearer: string): Promise<{inputTokens:number;outputTokens:number;exact:true;models:{model:string;inputTokens:number;outputTokens:number}[]}|null> {
   let inputTokens = 0, outputTokens = 0;
+  const models=new Map<string,{model:string;inputTokens:number;outputTokens:number}>();
+  function addModel(name:unknown,input:number,output:number) {
+    if (typeof name !== "string" || !name) return;
+    const row=models.get(name) ?? {model:name,inputTokens:0,outputTokens:0};
+    row.inputTokens+=input;row.outputTokens+=output;models.set(name,row);
+  }
   async function rows(sql:string) {
     const response = await fetch(new URL("/services/data/v68.0/ssot/query-sql", instance), {
       method:"POST", cache:"no-store", signal:AbortSignal.timeout(12000),
@@ -38,14 +44,14 @@ export async function lookupUsage(refs: string[], instance: string, bearer: stri
     const ids = ref.slice(10).split(",");
     if(!ids.every(id=>identifier.test(id)))return null;
     const values = ids.map(id=>"'"+id+"'").join(",");
-    const data=await rows("SELECT PromptInputTokenCount__c, PromptCompletionTokenCount__c FROM AiAgentGenerativeAiUsage_std__dlm WHERE FeatureDescriptorName__c = 'AIPlatformModelsConnectedApp' AND ModelProviderModelName__c IS NOT NULL AND (TelemetryTraceIdentifier__c IN ("+values+") OR RequestIdentifier__c IN ("+values+"))");
+    const data=await rows("SELECT PromptInputTokenCount__c, PromptCompletionTokenCount__c, ModelProviderModelName__c FROM AiAgentGenerativeAiUsage_std__dlm WHERE FeatureDescriptorName__c = 'AIPlatformModelsConnectedApp' AND ModelProviderModelName__c IS NOT NULL AND (TelemetryTraceIdentifier__c IN ("+values+") OR RequestIdentifier__c IN ("+values+"))");
     if(!data?.length) {
       const fallback=await lookupUsage(["generation:"+ids[0]],instance,bearer);
       if(!fallback)return null;
       inputTokens+=fallback.inputTokens;outputTokens+=fallback.outputTokens;
-    } else for(const [i,o] of data) {
+    } else for(const [i,o,name] of data) {
       if(i==null || o==null || !Number.isFinite(Number(i)) || !Number.isFinite(Number(o))) return null;
-      inputTokens+=Number(i);outputTokens+=Number(o);
+      inputTokens+=Number(i);outputTokens+=Number(o);addModel(name,Number(i),Number(o));
     }
   }
   for (const source of ["session", "trace", "generation"] as const) {
@@ -56,15 +62,15 @@ export async function lookupUsage(refs: string[], instance: string, bearer: stri
     const column = source === "trace" ? "TelemetryTraceIdentifier__c" : "AiAgentSessionId__c";
     const sql = source === "generation"
       ? "SELECT g.Id__c, q.PromptTokenCount__c, q.CompletionTokenCount__c FROM GenAiResponseGeneration_std__dlm g JOIN GenAiGatewayResponse_std__dlm r ON r.Id__c = g.AiGatewayResponseId__c JOIN GenAiGatewayRequest_std__dlm q ON q.Id__c = r.AiGatewayRequestId__c WHERE g.Id__c IN (" + values + ")"
-      : "SELECT " + column + ", PromptInputTokenCount__c, PromptCompletionTokenCount__c FROM AiAgentGenerativeAiUsage_std__dlm WHERE " + column + " IN (" + values + ") AND ModelProviderModelName__c IS NOT NULL";
+      : "SELECT " + column + ", PromptInputTokenCount__c, PromptCompletionTokenCount__c, ModelProviderModelName__c FROM AiAgentGenerativeAiUsage_std__dlm WHERE " + column + " IN (" + values + ") AND ModelProviderModelName__c IS NOT NULL";
     const data=await rows(sql);
     const seen = new Set<string>();
-    for (const [id,i,o] of data ?? []) {
+    for (const [id,i,o,name] of data ?? []) {
       if (i == null || o == null || !Number.isFinite(Number(i)) || !Number.isFinite(Number(o))) return null;
-      seen.add(String(id));
+      seen.add(String(id));addModel(name,Number(i),Number(o));
       inputTokens += Number(i); outputTokens += Number(o);
     }
     if (!ids.every(id => seen.has(id))) return null;
   }
-  return refs.length ? {inputTokens, outputTokens, exact:true} : null;
+  return refs.length ? {inputTokens, outputTokens, exact:true,models:[...models.values()]} : null;
 }
