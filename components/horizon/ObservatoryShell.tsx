@@ -1,5 +1,6 @@
 "use client";
 
+import { telemetryRuntime } from "@/lib/telemetryRuntime";
 import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 import { ClientDetailSheet } from "./ClientDetailSheet";
 import Script from "next/script";
@@ -106,7 +107,9 @@ export function ObservatoryShell({
   }, [chosen]);
   function apply() {
     if (chosen === "models" && !choice) return;
+    const switched = telemetryRuntime(mode,model) !== telemetryRuntime(chosen,choice || model);
     for (const [key, val] of [
+      ...(switched ? [["hz-telemetry-run", crypto.randomUUID()]] : []),
       ["hz-runtime", chosen],
       ["hz-model", choice || model],
     ] as const)

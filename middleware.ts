@@ -1,3 +1,4 @@
+import { telemetryRuntime } from "./lib/telemetryRuntime";
 import { NextRequest, NextResponse } from "next/server";
 
 // Preserve bookmarked runtime links from the initial rollout.
@@ -10,6 +11,11 @@ export function middleware(req: NextRequest) {
   target.search = req.nextUrl.search;
   target.searchParams.delete("runtime");
   const response = NextResponse.redirect(target);
+  const model = req.cookies.get("hz-model")?.value;
+  if (telemetryRuntime(req.cookies.get("hz-runtime")?.value, model) !== telemetryRuntime(mode, model || "sfdc_ai__DefaultGPT41"))
+    response.cookies.set("hz-telemetry-run", crypto.randomUUID(), {
+      path: "/", sameSite: "lax", secure: target.protocol === "https:", maxAge: 2592000,
+    });
   response.cookies.set("hz-runtime", mode, {
     path: "/",
     sameSite: "lax",

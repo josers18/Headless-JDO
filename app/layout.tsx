@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { telemetryRunScope } from "@/lib/telemetryRuntime";
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import "./globals.css";
@@ -30,7 +32,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const sf = await getTokenCookie();
-  const telemetryScope = sf ? createHash("sha256").update(JSON.stringify([sf.user_id,await getSessionId()])).digest("hex") : undefined;
+  const telemetryScope = sf ? createHash("sha256").update(JSON.stringify([sf.user_id,await getSessionId(), ...telemetryRunScope(await cookies())])).digest("hex") : undefined;
   return (
     <html data-telemetry-scope={telemetryScope} lang="en" suppressHydrationWarning className="dark" data-observatory={sf ? "true" : undefined}>
       <body className="bg-bg text-text min-h-dvh pb-[env(safe-area-inset-bottom,0px)]">

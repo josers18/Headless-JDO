@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { telemetryRunScope } from "@/lib/telemetryRuntime";
 import { createHash, randomUUID } from "node:crypto";
 import { getRedis } from "./redis";
 import { getSessionId, getTokenCookie } from "./salesforce/token";
@@ -8,7 +10,7 @@ export async function activityChannel() {
   return (
     "horizon:activity:" +
     createHash("sha256")
-      .update(JSON.stringify([token.access_token, await getSessionId()]))
+      .update(JSON.stringify([token.access_token, await getSessionId(), ...telemetryRunScope(await cookies())]))
       .digest("hex")
   );
 }
