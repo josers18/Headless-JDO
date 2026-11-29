@@ -19,7 +19,7 @@ export function isValidPrepPayload(
   for (const s of o.next_steps) {
     if (!s || typeof s !== "object") return false;
     const st = s as Record<string, unknown>;
-    if (typeof st.label !== "string" || typeof st.detail !== "string")
+    if (typeof st.label !== "string" || typeof st.detail !== "string" || typeof st.kind !== "string")
       return false;
   }
   return true;

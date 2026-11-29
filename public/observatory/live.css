@@ -221,3 +221,8 @@ body dialog.generation-result:modal {position:fixed;inset:0;margin:auto;width:mi
 .model-mark .model-mark-color,body[data-model-marks=color] .model-mark .model-mark-white {display:none}
 body[data-model-marks=color] .model-mark .model-mark-color {display:block}
 .telemetry-run>summary .model-mark {flex:none}
+
+.generation-progress {margin:.75rem 0;padding:.7rem .9rem;border-inline-start:2px solid var(--accent);color:var(--muted)}
+.generation-progress p {display:flex;align-items:center;gap:.5rem;margin:0}
+.generation-progress p small {margin-inline-start:auto;font-variant-numeric:tabular-nums}
+.generation-progress>small {display:block;margin-top:.35rem;overflow-wrap:anywhere}

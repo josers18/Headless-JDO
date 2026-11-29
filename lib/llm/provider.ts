@@ -115,6 +115,7 @@ export async function runAgentWithMcp(
     routeHint: input.routeHint,
   });
 
+  if (input.route === "prep") input.onEvent?.({type:"provider_progress",text:"Connecting to Salesforce tools…"});
   const registry = await connectMcpClients({
     salesforceToken: input.salesforceToken,
     includeHerokuToolkit: !selected,

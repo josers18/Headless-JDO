@@ -1,11 +1,12 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
-import {X} from "lucide-react";
+import {Loader2,X} from "lucide-react";
 import {HORIZON_ASK_SUBMIT,HORIZON_PREP_SUBMIT,dispatchHorizonAskSubmit,type HorizonAskSubmitDetail,type HorizonPrepSubmitDetail} from "@/lib/client/horizonEvents";
 import {useAgentStream} from "@/lib/client/useAgentStream";
 import {useSessionUsage} from "./SessionUsageProvider";
 import {isValidPrepPayload} from "@/lib/client/prepDraft";
+import {partialStringField} from "@/lib/partialStringField";
 import {tryParseJson} from "@/lib/client/jsonStream";
 import {sanitizeNarrative,stripActionsTail} from "@/lib/client/sanitizeNarrative";
 import {extractActions} from "@/lib/client/extractActions";
@@ -38,6 +39,8 @@ export function GenerativeActionDialog(){
 }
 
 function ActionResult({request,close}:{request:Request;close:()=>void}){
+  const [attempt,retry]=useState(0);
+  const [elapsed,setElapsed]=useState(0);
   const dialog=useRef<HTMLDialogElement>(null);
   const {start,cancel,state,progress,partial,narrative,steps,inferenceMeta,iterationUsage,usage,error}=useAgentStream();
   const {bumpLive}=useSessionUsage();
@@ -51,22 +54,40 @@ function ActionResult({request,close}:{request:Request;close:()=>void}){
     const body=prep?detail:{messages:[...(detail.messages??[]),{role:"user",content:detail.q}],context:detail.context,source:detail.fromGhost?"ghost":undefined};
     void start(prep?"/api/prep":"/api/ask",body,{description:prep?title+" · "+(detail.clientName||detail.clientId):detail.q,onUsage:bumpLive,onThreadSnapshot:messages=>{history.current=messages;}});
     return ()=>{cancel();};
-  },[request,start,cancel,bumpLive,detail,title]);
+  },[attempt,request,start,cancel,bumpLive,detail,title]);
   const prep="clientId" in detail;
+  useEffect(()=>{
+    if(state!=="streaming")return;
+    const began=Date.now();
+    setElapsed(0);
+    const timer=setInterval(()=>setElapsed(Math.floor((Date.now()-began)/1000)),1000);
+    return ()=>clearInterval(timer);
+  },[state,attempt]);
   const clean=sanitizeNarrative(narrative);
   const parsed=prep?tryParseJson<unknown>(clean):null;
   const {actions,prose}=extractActions(clean);
   const followUps=extractFollowUps(prose);
   const text=stripActionsTail(followUps.prose);
+  const structured=/^(?:```(?:json)?\s*)?\{/.test(clean.trim());
+  const situation=prep && structured ? partialStringField(clean,"situation") : "";
+  const why=prep && structured ? partialStringField(clean,"why_it_matters") : "";
+  const valid=prep && isValidPrepPayload(parsed) && Boolean(parsed.situation.trim() || parsed.why_it_matters.trim() || parsed.next_steps.length);
+  const empty=state==="done" && !valid && (!text.trim() || (prep && structured));
+  const taskRead=steps.find(step=>step.tool==="Read open call-prep tasks" && step.status==="ok");
+  const running=steps.filter(step=>step.status==="running");
   return <dialog className="generation-result" ref={dialog} aria-labelledby="generation-title" onClose={close} onKeyDown={e=>{if(e.key==="Escape")e.stopPropagation();}}>
     <header><h2 id="generation-title">{title}</h2><button aria-label="Close action" onClick={()=>dialog.current?.close()}><X size={24}/></button></header>
     <div className="generation-body">
       <p className="sub">{prep?[detail.clientName,detail.reason].filter(Boolean).join(" · "):detail.q}</p>
-      {error && <p role="alert">{error}</p>}
-      {(!text||prep) && state!=="done" && !error && <p role="status">{progress || (steps.at(-1)?.status === "running" ? "Running " + steps.at(-1)?.tool + "…" : "Generating " + (prep?"briefing":"response")+"…")}</p>}
-      {state==="streaming" && partial && <MarkdownView source={partial}/>}
-      {prep && isValidPrepPayload(parsed)?<PrepBriefingPanel clientId={detail.clientId} payload={parsed} actionStatus={actionStatus} onExecute={approveAction}/>:
-        (!prep || state==="done") && text && <MarkdownView source={text}/>}
+      {(state==="streaming" || state==="idle") && <div className="generation-progress">
+        <p role="status"><Loader2 size={16} className="animate-spin"/>{progress || "Sending request…"} <small>{elapsed}s</small></p>
+        {(running.length ? running : steps.slice(-2)).map((step,i)=><small key={step.callId||i}>{step.server} · {step.tool} · {step.status==="ok"?"completed":step.status}</small>)}
+      </div>}
+      {prep && taskRead?.preview && <details className="prep-task-summary" open={!valid || undefined}><summary>Open Salesforce tasks</summary><ul>{taskRead.preview.split("\n").map((line,i)=><li key={i}>{line}</li>)}</ul></details>}
+      {(error || empty) && <div role="alert"><p>{error || "The response contained no usable briefing."}</p><button className="chip" onClick={()=>retry(n=>n+1)}>Try again</button></div>}
+      {valid && isValidPrepPayload(parsed) && prep ? <PrepBriefingPanel clientId={detail.clientId} payload={parsed} actionStatus={actionStatus} onExecute={approveAction}/>:
+        prep && structured ? <>{situation && <section><h3>Situation</h3><MarkdownView source={situation}/></section>}{why && <section><h3>Why it matters</h3><MarkdownView source={why}/></section>}</> :
+        (partial || text) && <MarkdownView source={text || sanitizeNarrative(partial)}/>}
       {!!actions.length && <InlineActions actions={actions} status={actionStatus} onApprove={approveAction} onDismiss={dismissAction}/>}
       {!prep && state==="done" && followUps.suggestions.map(q=><button type="button" className="chip" key={q}
         onClick={()=>dispatchHorizonAskSubmit({q,title:"Follow-up",messages:history.current})}>{q}</button>)}

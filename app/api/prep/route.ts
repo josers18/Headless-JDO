@@ -1,3 +1,5 @@
+import { bookQueries } from "@/lib/salesforce/bookQueries";
+import type { SseEvent } from "@/lib/sse/stream";
 import { NextRequest } from "next/server";
 import { ensureFreshToken, getSessionId, resolveBankerDisplayName } from "@/lib/salesforce/token";
 import { runAgentWithMcp } from "@/lib/llm/provider";
@@ -9,6 +11,23 @@ import { optionalEnv } from "@/lib/utils";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+async function showOpenTasks(clientId: string, send: (event: SseEvent) => void) {
+  if (!/^001[a-zA-Z0-9]{12}(?:[a-zA-Z0-9]{3})?$/.test(clientId)) return;
+  const soql = "SELECT Subject, Status, ActivityDate FROM Task WHERE AccountId='" + clientId +
+    "' AND IsClosed=false ORDER BY ActivityDate ASC NULLS LAST LIMIT 3";
+  const callId = crypto.randomUUID(), started = Date.now();
+  const meta = {callId,server:"salesforce_crm" as const,tool:"Read open call-prep tasks"};
+  send({...meta,type:"tool_use",input:{soql}});
+  try {
+    const [result] = await bookQueries(()=>[soql]);
+    if (result?.call.status !== "ok") throw Error("Task query failed");
+    const preview = result.records.map(task=>[task.Subject, task.Status, task.ActivityDate].filter(Boolean).join(" · ")).join("\n") || "No open tasks found for this account.";
+    send({...meta,type:"tool_result",durationMs:Date.now()-started,preview});
+  } catch {
+    send({...meta,type:"tool_result",durationMs:Date.now()-started,is_error:true,preview:"Open tasks could not be retrieved."});
+  }
+}
 
 /**
  * C-2 — /api/prep. Given a clientId (and optionally a clientName + reason),
@@ -50,24 +69,46 @@ export async function POST(req: NextRequest) {
   log.info("prep.start", { cid, clientId });
 
   return makeSseStream(async (send) => {
-    const result = await runAgentWithMcp({
-      system: SYSTEM_PROMPT,
-      messages: [{ role: "user", content: prompt }],
-      salesforceToken: token.access_token,
-      userId: bankerUserId,
-      sessionId,
-      accountId:clientId,
-      route: "prep",
-      maxIterations: 14,
-      routeHint: "prep",
-      onEvent: (e) => forwardAgentEvent(send, e),
-    });
-    sendInferenceMeta(send, result.inferenceBackend, result.usage.model);
-    log.info("prep.done", {
-      cid,
-      clientId,
-      iterations: result.iterations,
-      tools: result.toolCalls.length,
-    });
+    send({type:"provider_progress",text:"Opening the call briefing…"});
+    const tasks = showOpenTasks(clientId,send);
+    let streamed = false;
+    const started = Date.now();
+    try {
+      const result = await runAgentWithMcp({
+        system: SYSTEM_PROMPT,
+        messages: [{ role: "user", content: prompt }],
+        salesforceToken: token.access_token,
+        userId: bankerUserId,
+        sessionId,
+        accountId:clientId,
+        route: "prep",
+        maxIterations: 14,
+        routeHint: "prep",
+        onEvent: (event) => {
+          if (event.type === "iteration_start") {
+            send({type:"provider_progress",text:"Waiting for the model · turn " + event.iteration});
+          }
+          if (event.type === "text_delta" && event.text?.trim()) streamed = true;
+          forwardAgentEvent(send, event);
+        },
+      });
+      if (!result.text.trim()) {
+        send({type:"error",message:"The model finished without returning a call brief. Retry the briefing or choose another prep model in Settings."});
+        return;
+      }
+      if (!streamed) send({type:"text_delta",text:result.text});
+      sendInferenceMeta(send, result.inferenceBackend, result.usage.model);
+      log.info("prep.done", {
+        cid,
+        clientId,
+        iterations: result.iterations,
+        tools: result.toolCalls.length,
+      });
+    } catch (error) {
+      log.warn("prep.failed", {cid,elapsedMs:Date.now()-started,errorType:error instanceof Error ? error.name : "unknown",status:(error as {status?:number})?.status});
+      throw error;
+    } finally {
+      await tasks;
+    }
   });
 }

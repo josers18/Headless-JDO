@@ -1,35 +1,6 @@
 import { createParser } from "eventsource-parser";
 
-// Decodes the (possibly truncated) JSON string value of "content" in a partial object.
-function partialContent(buf: string): string {
-  const m = /"content"\s*:\s*"/.exec(buf);
-  if (!m) return "";
-  let body = "";
-  for (let i = m.index + m[0].length; i < buf.length; i++) {
-    const c = buf[i];
-    if (c === "\\") {
-      const esc = buf[i + 1];
-      if (esc === undefined) break; // incomplete escape at end of buffer
-      if (esc === "u") {
-        if (i + 5 >= buf.length) break;
-        body += buf.slice(i, i + 6);
-        i += 5;
-      } else {
-        body += c + esc;
-        i++;
-      }
-    } else if (c === '"') {
-      break; // end of string
-    } else {
-      body += c;
-    }
-  }
-  try {
-    return JSON.parse(`"${body}"`);
-  } catch {
-    return "";
-  }
-}
+import { partialStringField } from "../partialStringField";
 
 export type AgentProgress = {type:"progress"|"chunk"|"reset";text:string};
 export async function readAgentReply(response:Response, notify?:(event:AgentProgress)=>void) {
@@ -53,7 +24,7 @@ export async function readAgentReply(response:Response, notify?:(event:AgentProg
         }
         if (msg.lightningType === "propertyType/search__agentMessage" && typeof msg.value === "string") {
           segment += msg.value;
-          const decoded = partialContent(segment);
+          const decoded = partialStringField(segment,"content");
           const delta = decoded.slice(emitted);
           if (delta) { emitted=decoded.length; chunks+=delta; notify?.({type:"chunk",text:delta}); }
         }
