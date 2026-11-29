@@ -1,3 +1,4 @@
+import { converseModels, converseUrl } from "@/lib/inference/bedrockConverse";
 import { bedrockBaseURL } from "@/lib/inference/bedrock";
 import type { ReasoningStep, McpServerName } from "@/types/horizon";
 import type { AskThreadMessage } from "@/types/ask-thread";
@@ -55,7 +56,7 @@ export type SseEvent =
   | { type: "error"; message: string };
 
 export function inferenceEndpoint(backend: InferenceBackend, model: string) {
-  const raw = backend === "bedrock" ? bedrockBaseURL() + "/chat/completions"
+  const raw = backend === "bedrock" ? (converseModels.includes(model) ? converseUrl(model) : bedrockBaseURL() + "/chat/completions")
     : backend === "models" ? "https://api.salesforce.com/einstein/platform/v1/models/" + encodeURIComponent(model) + "/chat-generations"
     : backend === "coworker" ? "https://api.salesforce.com/einstein/ai-agent/v1"
     : (backend === "onyx" ? process.env.HEROKU_INFERENCE_ONYX_URL : process.env.INFERENCE_URL);

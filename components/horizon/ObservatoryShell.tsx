@@ -7,6 +7,7 @@ import { ClientDetailSheet } from "./ClientDetailSheet";
 import Script from "next/script";
 
 import { LiveModelTelemetry } from "./LiveModelTelemetry";
+import { bedrockProvider } from "@/lib/bedrockProviders";
 import { X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
@@ -15,7 +16,7 @@ import { UserMenu } from "./UserMenu";
 
 export type WorkspaceMode = "horizon" | "coworker" | "models";
 const labels = {
-  horizon: "Bedrock · OpenAI",
+  horizon: "Amazon Bedrock",
   coworker: "Coworker · Search Agent",
   models: "Agentforce Models API",
 };
@@ -80,6 +81,11 @@ export function ObservatoryShell({
   const [choice, setChoice] = useState(model);
   const [prefs,setPrefs] = useState<ModelPreferences>(()=>parseModelPreferences());
   const options=chosen==="models"?models:bedrockChoices.map(id=>({id,label:id}));
+  const optionNodes = options.map(m => <option key={m.id} value={m.id}>{m.label}</option>);
+  const providerNames = [...new Set(bedrockChoices.map(id => bedrockProvider(id) ?? "Other"))];
+  const modelOptions = chosen === "models" ? optionNodes : providerNames.map(provider =>
+    <optgroup key={provider} label={provider}>{bedrockChoices.filter(id => (bedrockProvider(id) ?? "Other") === provider)
+      .map(id => <option key={id} value={id}>{id}</option>)}</optgroup>);
   function readPrefs(runtime:WorkspaceMode) {
     const value=document.cookie.split("; ").find(cookie=>cookie.startsWith("hz-models-"+runtime+"="));
     return parseModelPreferences(value ? decodeURIComponent(value.slice(value.indexOf("=")+1)) : "");
@@ -187,7 +193,7 @@ export function ObservatoryShell({
           <legend>Model routing</legend>
           <label>General model
             <select aria-label="General model" value={choice} onChange={e=>setChoice(e.target.value)}>
-              {options.map(m=><option key={m.id} value={m.id}>{m.label}</option>)}
+              {modelOptions}
             </select>
           </label>
           <label><input type="checkbox" checked={!prefs.individual} onChange={e=>setPrefs({...prefs,individual:!e.target.checked})}/> Use this model for every section</label>
@@ -198,7 +204,7 @@ export function ObservatoryShell({
               setPrefs({...prefs,overrides});
             }}>
               <option value="">Use general model</option>
-              {options.map(m=><option key={m.id} value={m.id}>{m.label}</option>)}
+              {modelOptions}
             </select>
           </label>)}
         </fieldset>}

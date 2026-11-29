@@ -1,3 +1,4 @@
+import { bedrockProvider } from "@/lib/bedrockProviders";
 import { Cloud, Cpu } from "lucide-react";
 
 // Brand marks from @lobehub/icons-static-svg (MIT, https://github.com/lobehub/lobe-icons), 24x24 viewBox.
@@ -19,7 +20,7 @@ function provider(model: string): keyof typeof MARKS | "Salesforce" | null {
 
 export function ProviderIcon({ model, size = 12 }: { model: string; size?: number }) {
   const p = provider(model);
-  const title = p ?? "Unknown provider";
+  const title = p ?? bedrockProvider(model) ?? "Unknown provider";
   if (p === "Salesforce") return <Cloud size={size} className="shrink-0 text-ink-3" aria-label={title} />;
   if (!p) return <Cpu size={size} className="shrink-0 text-ink-3" aria-label={title} />;
   return (

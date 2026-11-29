@@ -1,3 +1,4 @@
+import { streamModel } from "@/lib/inference/bedrockConverse";
 /**
  * lib/llm/heroku.ts — OpenAI-compatible agent loop (multi-backend).
  *
@@ -826,7 +827,7 @@ export async function runAgent(args: AgentRunArgs): Promise<AgentRunResult> {
           : ("auto" as const)
         : undefined;
 
-    const stream = await client.chat.completions.create({
+    const stream = await streamModel(client, {
       model,
       messages,
       tools: tools.length > 0 ? tools : undefined,
@@ -1240,7 +1241,7 @@ export async function runAgent(args: AgentRunArgs): Promise<AgentRunResult> {
         type: "error",
         message: `iteration cap (${maxIterations}) reached with no prose — forcing finalize pass`,
       });
-      const finalize = await client.chat.completions.create({
+      const finalize = await streamModel(client, {
         model,
         messages: [
           ...messages,

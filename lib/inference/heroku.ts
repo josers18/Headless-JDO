@@ -1,3 +1,4 @@
+import { streamModel } from "@/lib/inference/bedrockConverse";
 import type {AgentProgress} from "@/lib/salesforce/agentStream";
 import { inferenceEndpoint } from "@/lib/sse/stream";
 import { observeBackend } from "@/lib/serverActivity";
@@ -243,7 +244,7 @@ export async function* streamHeroku(
     : params.messages;
 
   if(selected?.mode === "models") params.onProgress?.({type:"progress",text:"Generating with "+modelId+"…"});
-  const stream = await client.chat.completions.create(
+  const stream = await streamModel(client,
     {
       model: modelId,
       messages,
@@ -257,7 +258,7 @@ export async function* streamHeroku(
         : {}),
       ...samplingParams(modelId, Boolean(params.tools?.length), params.maxTokens, params.temperature),
     },
-    params.signal ? { signal: params.signal } : undefined
+    params.signal
   );
 
   // Track in-flight tool calls so we can emit `tool_call_complete` once

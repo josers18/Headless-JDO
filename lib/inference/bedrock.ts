@@ -1,3 +1,4 @@
+import { converseModels } from "./bedrockConverse";
 import OpenAI from "openai";
 import { requireEnv } from "@/lib/utils";
 
@@ -12,7 +13,9 @@ export function bedrockModel(): string {
 export function bedrockModels() {
   const configured = process.env.BEDROCK_MODEL_IDS?.split(",").map(id=>id.trim()).filter(Boolean);
   return [...new Set([bedrockModel(),...(configured ?? ["openai.gpt-oss-120b-1:0","openai.gpt-oss-20b-1:0",
-    "us.openai.gpt-5.6-luna","us.openai.gpt-5.6-sol","us.openai.gpt-6-luna","us.openai.gpt-6-sol"])])];
+    "us.openai.gpt-5.6-luna","us.openai.gpt-5.6-sol","us.openai.gpt-6-luna","us.openai.gpt-6-sol",
+    "mistral.mistral-large-3-675b-instruct","mistral.ministral-3-8b-instruct","mistral.ministral-3-14b-instruct","mistral.devstral-2-123b",
+    "nvidia.nemotron-nano-3-30b","nvidia.nemotron-super-3-120b","us.xai.grok-4.6","us.xai.grok-4.7", ...converseModels])])];
 }
 
 let client: OpenAI | undefined;
