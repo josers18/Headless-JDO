@@ -1,4 +1,4 @@
-import { rememberUsage } from "@/lib/salesforce/usageLookup";
+import { rememberModelCall } from "@/lib/salesforce/usageLookup";
 import {observeBackend} from "@/lib/serverActivity";
 import OpenAI from "openai";
 import { randomUUID } from "node:crypto";
@@ -50,6 +50,7 @@ export function salesforceModelClient(model: string) {
             "\n" +
             JSON.stringify(allowed),
         });
+      const trace = randomUUID().replaceAll("-","");
       const res = await observeBackend("Models API",model,{messages:messages.length,functions:allowed.length},()=>fetch(
         "https://api.salesforce.com/einstein/platform/v1/models/" +
           encodeURIComponent(model) +
@@ -61,6 +62,7 @@ export function salesforceModelClient(model: string) {
           headers: {
             Authorization: "Bearer " + bearer,
             "Content-Type": "application/json",
+            "traceparent":"00-"+trace+"-"+randomUUID().replaceAll("-","").slice(0,16)+"-01",
             "x-sfdc-app-context": "EinsteinGPT",
             "x-client-feature-id": "ai-platform-models-connected-app",
           },
@@ -74,7 +76,7 @@ export function salesforceModelClient(model: string) {
         );
       const body = await res.json(),
         generation = body.generationDetails;
-      await rememberUsage("generation", generation?.generations?.[0]?.id);
+      await rememberModelCall(res,body,trace);
       const content = generation?.generations?.[0]?.content;
       if (typeof content !== "string" || !content.trim())
         throw Error("Salesforce returned an empty generation.");

@@ -1,5 +1,5 @@
 import { readAgentReply, type AgentProgress } from "@/lib/salesforce/agentStream";
-import { rememberUsage } from "@/lib/salesforce/usageLookup";
+import { rememberModelCall, rememberUsage } from "@/lib/salesforce/usageLookup";
 import {workspaceConnection} from "@/lib/salesforce/workspaceRuntime";
 import { runtimeGrant, RuntimeAccessError } from "@/lib/salesforce/runtimeGrant";
 import { bankerBriefContext } from "@/lib/salesforce/bankerBriefContext";
@@ -116,15 +116,17 @@ export async function POST(req: NextRequest) {
       ? [...messages.slice(0, -1), { role: "user", content: question + "\nSalesforce records for this briefing:\n" + context }]
       : messages;
     notify?.({type:"progress",text:"Generating with " + data.model + "…"});
-    const res = await fetch("https://api.salesforce.com/einstein/platform/v1/models/" + encodeURIComponent(data.model) + "/chat-generations", {
+    const trace = randomUUID().replaceAll("-","");
+      const res = await fetch("https://api.salesforce.com/einstein/platform/v1/models/" + encodeURIComponent(data.model) + "/chat-generations", {
       method: "POST", cache: "no-store", signal: AbortSignal.timeout(50000),
       headers: { Authorization: "Bearer " + ctx.bearer, "Content-Type": "application/json",
-        "x-sfdc-app-context": "EinsteinGPT", "x-client-feature-id": "ai-platform-models-connected-app" },
+        "traceparent":"00-"+trace+"-"+randomUUID().replaceAll("-","").slice(0,16)+"-01",
+            "x-sfdc-app-context": "EinsteinGPT", "x-client-feature-id": "ai-platform-models-connected-app" },
       body: JSON.stringify({ messages: [{ role: "system", content: instructions }, ...input] }),
     });
     if (!res.ok) return error("Models API returned HTTP " + res.status, res.status);
     const body = await res.json();
-    await rememberUsage("generation",body.generationDetails?.generations?.[0]?.id);
+    await rememberModelCall(res,body,trace);
     const text = body.generationDetails?.generations?.[0]?.content;
     if (typeof text !== "string" || !text) return error("The selected model returned no answer.", 502);
     messages.push({ role: "assistant", content: text });

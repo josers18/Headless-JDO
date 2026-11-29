@@ -45,6 +45,6 @@ export async function agentRequest(token: string, path: string, method: string, 
 export function startAgentSession(token: string, id: string, instance: string) {
   return agentRequest(token, "/agents/" + encodeURIComponent(id) + "/sessions", "POST", {
     externalSessionKey: randomUUID(), instanceConfig: { endpoint: instance }, bypassUser: false,
-    streamingCapabilities: { chunkTypes: ["Text"] },
+    streamingCapabilities: { chunkTypes: ["Text","LightningChunk"] },
   });
 }
