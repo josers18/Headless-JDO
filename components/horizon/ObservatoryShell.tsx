@@ -232,7 +232,7 @@ export function ObservatoryShell({
         <div id="brand-content" />
         <p id="brand-message" role="status" />
       </dialog>
-      <LiveModelTelemetry open={telemetry} close={closeTelemetry}/>
+      <LiveModelTelemetry runtimeLabel={labels[mode]} open={telemetry} close={closeTelemetry}/>
       <aside id="backend-feed" hidden aria-label="Live feed">
         <div className="feed-head"><h2>Live feed</h2><button type="button" className="drawer-x" data-feed-close aria-label="Close live feed">×</button></div>
         <div id="feed-list" />

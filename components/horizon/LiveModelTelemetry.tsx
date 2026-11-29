@@ -8,7 +8,7 @@ import { ProviderIcon, runModelNames } from "./ProviderIcon";
 import { TraceDetails, TrailRow } from "./ReasoningTrail";
 import { modelStats, refreshModelUsage, runDescription, runUsage, startTelemetry, subscribeTelemetry, telemetrySnapshot, totals } from "@/lib/client/siteTelemetry";
 
-export function LiveModelTelemetry({open,close}:{open:boolean;close:()=>void}){
+export function LiveModelTelemetry({open,close,runtimeLabel}:{open:boolean;close:()=>void;runtimeLabel:string}){
   useEffect(startTelemetry,[]);
   const ref=useRef<HTMLElement>(null);
   const closer=useRef<HTMLButtonElement>(null);
@@ -26,7 +26,7 @@ export function LiveModelTelemetry({open,close}:{open:boolean;close:()=>void}){
   },[open,close]);
   if(!open)return null;
   return <aside ref={ref} id="site-telemetry" aria-label="Live model telemetry" className="site-telemetry component-trace">
-    <div className="site-telemetry-head"><div><small><Radio size={14}/> Live · This session</small><h2>Model telemetry</h2></div>
+    <div className="site-telemetry-head"><div><small><Radio size={14}/> Live · This session</small><h2>Model telemetry</h2><p className="telemetry-runtime"><span>Active runtime</span><strong>{runtimeLabel}</strong></p></div>
       <button ref={closer} aria-label="Close telemetry" className="drawer-x" onClick={close}><X size={24}/></button></div>
     <nav aria-label="Telemetry views">{(["runs","models","wire","activity"] as const).map(key=><button key={key} aria-pressed={view===key}
       onClick={()=>setView(key)}>{key==="runs"?"Runs":key==="models"?"Models":key==="activity"?"Activity":"Backend calls"}</button>)}</nav>

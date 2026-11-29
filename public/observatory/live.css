@@ -233,3 +233,7 @@ body[data-model-marks=color] .model-mark .model-mark-color {display:block}
 @media(min-width:741px) and (max-width:1050px){#workspace .layout{grid-template-areas:'brief portfolio' 'life life' 'queue arc' 'drafts signals'}}
 .arc-followups .arc-entry strong,.arc-followups .arc-entry small {display:block}
 .arc-followups h3 {margin:1rem 0 .25rem}
+
+.site-telemetry .telemetry-runtime {display:flex;align-items:baseline;gap:.55rem;flex-wrap:wrap;margin:.55rem 0 0}
+.telemetry-runtime span {font-size:.78rem;color:var(--muted)}
+.telemetry-runtime strong {font-size:.95rem;color:var(--ink)}
