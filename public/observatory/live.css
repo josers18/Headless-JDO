@@ -213,3 +213,11 @@ body dialog.generation-result:modal {position:fixed;inset:0;margin:auto;width:mi
 .usage-refresh {justify-content:space-between;margin:.65rem 0}
 .trace-audit-models>div {display:flex;align-items:center;gap:.5rem;margin:.35rem 0;overflow-wrap:anywhere}
 .trace-audit-models>div span:last-child {margin-inline-start:auto;white-space:nowrap}
+
+.run-model-marks {display:inline-flex;align-items:center;gap:.25rem;flex-wrap:wrap}
+.model-mark {display:inline-block;position:relative;flex:none;vertical-align:middle}
+.model-mark img {display:block;width:100%;height:100%;object-fit:contain}
+.model-mark .model-mark-white {filter:brightness(0) invert(1)}
+.model-mark .model-mark-color,body[data-model-marks=color] .model-mark .model-mark-white {display:none}
+body[data-model-marks=color] .model-mark .model-mark-color {display:block}
+.telemetry-run>summary .model-mark {flex:none}

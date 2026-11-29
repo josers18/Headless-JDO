@@ -3,7 +3,7 @@
 import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 import { useSyncExternalStore, useId, useMemo, useState } from "react";
 import { BarChart3, Bot, ChevronRight, Clock3, Database, FileSearch, Layers, Search, Workflow, Wrench } from "lucide-react";
-import { ProviderIcon } from "./ProviderIcon";
+import { ProviderIcon, runModelNames } from "./ProviderIcon";
 import { subscribeTelemetry, telemetrySnapshot, runUsage } from "@/lib/client/siteTelemetry";
 import { formatToolLeafForDisplay } from "@/lib/utils";
 
@@ -146,13 +146,14 @@ export function TraceDetails({steps, usage, iterationUsage = [], inferenceMeta, 
 
   const runLatency = durationMs ?? usage?.durationMs ?? iterationUsage.at(-1)?.runDurationMs;
   const runtime = inferenceMeta && ({bedrock:"Amazon Bedrock", models:"Salesforce Models API", coworker:"Salesforce Agent API", heroku:"Heroku Managed Inference", onyx:"Heroku Managed Inference"}[inferenceMeta.backend] ?? inferenceMeta.backend);
+  const models=runModelNames(inferenceMeta?.model,usage?.models,iterationUsage);
   const hasUsage = Boolean(usage || iterationUsage.length || inferenceMeta?.model === "Salesforce CRM");
   const tokenValue = (value: number) => hasUsage ? (totalTokens.exact ? "" : "≈ ") + value.toLocaleString() : "—";
   return <>
         {note && <p>{note}</p>}
         {inferenceMeta && inferenceMeta.model !== "Salesforce CRM" && <div className="trace-provider">
-          <ProviderIcon model={inferenceMeta.backend==="coworker" ? "Salesforce" : inferenceMeta.model} size={30}/>
-          <div><small>{runtime}</small><strong>{inferenceMeta.model}</strong>
+          <span className="run-model-marks">{models.map(model=><ProviderIcon key={model} model={model} size={30}/>)}</span>
+          <div><small>{runtime}</small><strong>{models.join(" · ")}</strong>
             {inferenceMeta.endpoint && <code>Inference endpoint · {inferenceMeta.endpoint}</code>}</div>
         </div>}
         {!!usage?.models?.length && <div className="trace-audit-models"><small>Models reported by Data 360</small>

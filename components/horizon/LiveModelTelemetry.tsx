@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Activity, Radio, X } from "lucide-react";
-import { ProviderIcon } from "./ProviderIcon";
+import { ProviderIcon, runModelNames } from "./ProviderIcon";
 import { TraceDetails, TrailRow } from "./ReasoningTrail";
 import { modelStats, refreshModelUsage, runDescription, runUsage, startTelemetry, subscribeTelemetry, telemetrySnapshot, totals } from "@/lib/client/siteTelemetry";
 
@@ -70,13 +70,14 @@ function TelemetryBody({view}:{view:"runs"|"models"|"wire"}){
       {(prior.runs+archived.length)>0 && <p className="sub">Session totals include {prior.runs+archived.length} earlier runs outside the displayed history.</p>}
       {runs.map(r=>{
         const usage=runUsage(r);
+        const names=runModelNames(r.meta?.model,r.usage?.models,r.iterations);
         const crmOnly = r.meta?.model === "Salesforce CRM";
         const expired=Date.now()-(r.ended??r.started)>=24*60*60_000;
         const awaiting = ["models","coworker"].includes(r.meta?.backend ?? "") && !usage?.exact && !crmOnly && !r.cached;
         const amount=crmOnly ? "0 model tokens" : r.cached ? "0 session tokens" : usage ? (usage.exact?"":"≈ ")+(usage.inputTokens+usage.outputTokens).toLocaleString()+" tokens" : awaiting ? "Usage pending" : "Tokens unreported";
         return <details className="telemetry-run" key={r.id}><summary>
-        {r.meta?.model?<ProviderIcon model={r.meta.backend==="coworker"?"Salesforce":r.meta.model} size={20}/>:<Activity size={18}/>}
-        <span className="run-identity"><strong>#{r.number} · {r.surface}</strong><small>{new Date(r.started).toLocaleTimeString()} · {r.meta?.model||(r.status==="Running"?"In progress":"Model unreported")}</small></span>
+        <span className="run-model-marks">{names.length ? names.map(model=><ProviderIcon key={model} model={model} size={20}/>) : <Activity size={18}/>}</span>
+        <span className="run-identity"><strong>#{r.number} · {r.surface}</strong><small>{new Date(r.started).toLocaleTimeString()} · {names.join(" · ")||(r.status==="Running"?"In progress":"Model unreported")}</small></span>
         <span className="run-outcome"><small>{r.cached?"Cache replay · ":""}{r.status}</small><b>{amount}</b></span>
         <span className="run-description">{runDescription(r)}{awaiting && <small>{expired ? " · Salesforce usage unavailable" : r.lookup === "retry" ? " · Retrying Data 360" : " · Awaiting Data 360 usage"}</small>}{r.lookup === "reported" && <small> · Reported by Data 360</small>}</span></summary>
         <TraceDetails steps={r.steps} usage={r.usage} iterationUsage={r.iterations} inferenceMeta={r.meta} durationMs={r.latency} turns={r.turns}

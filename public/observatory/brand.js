@@ -244,6 +244,9 @@ function applyPalette(preview){
   root.classList.toggle('dark',current.mode==='dark');
   const mapping={bg:'paper',surface:'surface',surface2:'chrome','bg-elevated':'surface',border:'rule','border-soft':'rule',text:'ink','text-muted':'muted','text-dim':'muted',accent:'violet','accent-dim':'violet','accent-2':'brand-secondary, var(--violet)','accent-warm':'gold',success:'jade',warn:'gold','chart-1':'brand-series, var(--blue)'};
   for(const [key,role] of Object.entries(mapping))body.style.setProperty('--hz-'+key,'var(--'+role+')');
+  const panelColor=getComputedStyle(body).getPropertyValue('--surface').trim();
+  body.dataset.modelMarks=/^#[0-9a-f]{6}$/i.test(panelColor)
+    ? (luminance(panelColor)<.35?'white':'color') : (current.mode==='dark'?'white':'color');
   const identity=brandIdentity(current);
   const bank=document.querySelector('.bank');if(!bank)return;bank.replaceChildren();bank.setAttribute('aria-label',identity.name);
   const mark=document.createElement('span');mark.className='customer-mark';bank.append(mark);
