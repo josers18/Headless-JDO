@@ -52,12 +52,14 @@ function TelemetryBody({view}:{view:"runs"|"wire"}){
       {prior.runs>0 && <p className="sub">Session totals include {prior.runs} earlier live {prior.runs===1?"run":"runs"} outside the displayed history.</p>}
       {runs.map(r=>{
         const usage=runUsage(r);
-        const amount=r.cached ? "0 session tokens" : usage ? (usage.exact?"":"≈ ")+(usage.inputTokens+usage.outputTokens).toLocaleString()+" tokens" : "Tokens unreported";
+        const crmOnly = r.meta?.model === "Salesforce CRM";
+        const awaiting = ["models","coworker"].includes(r.meta?.backend ?? "") && !usage?.exact && !crmOnly && !r.cached;
+        const amount=crmOnly ? "0 model tokens" : r.cached ? "0 session tokens" : usage ? (usage.exact?"":"≈ ")+(usage.inputTokens+usage.outputTokens).toLocaleString()+" tokens" : awaiting ? "Usage pending" : "Tokens unreported";
         return <details className="telemetry-run" key={r.id}><summary>
         {r.meta?.model?<ProviderIcon model={r.meta.backend==="coworker"?"Salesforce":r.meta.model} size={20}/>:<Activity size={18}/>}
         <span className="run-identity"><strong>#{r.number} · {r.surface}</strong><small>{new Date(r.started).toLocaleTimeString()} · {r.meta?.model||(r.status==="Running"?"In progress":"Model unreported")}</small></span>
         <span className="run-outcome"><small>{r.cached?"Cache replay · ":""}{r.status}</small><b>{amount}</b></span>
-        <span className="run-description">{runDescription(r)}</span></summary>
+        <span className="run-description">{runDescription(r)}{awaiting && <small>{r.lookup === "expired" || r.lookup === "unavailable" ? " · Salesforce usage unavailable" : r.lookup === "retry" ? " · Retrying Data 360" : " · Awaiting Data 360 usage"}</small>}{r.lookup === "reported" && <small> · Reported by Data 360</small>}</span></summary>
         <TraceDetails steps={r.steps} usage={r.usage} iterationUsage={r.iterations} inferenceMeta={r.meta} durationMs={r.latency} turns={r.turns}
           note={r.cached?"Original run telemetry. Replaying this result used 0 session tokens.":r.ended?"Observed in browser · "+((r.ended-r.started)/1000).toFixed(2)+" s":undefined}/>
       </details>;})}

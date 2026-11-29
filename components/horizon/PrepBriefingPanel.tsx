@@ -1,5 +1,6 @@
 "use client";
 
+import { MarkdownView } from "./MarkdownView";
 import { Check, Loader2, X } from "lucide-react";
 import type { DraftAction } from "@/types/horizon";
 import type { PrepBriefingPayload } from "@/lib/client/prepDraft";
@@ -37,18 +38,14 @@ export function PrepBriefingPanel({
         <h3 className="text-[10px] uppercase tracking-[0.2em] text-text-muted">
           Situation
         </h3>
-        <p className="mt-2 text-[14px] leading-relaxed text-text">
-          {payload.situation}
-        </p>
+        <MarkdownView source={payload.situation} className="mt-2" />
       </section>
-      <section>
+      {payload.why_it_matters?.trim() && <section>
         <h3 className="text-[10px] uppercase tracking-[0.2em] text-text-muted">
           Why it matters
         </h3>
-        <p className="mt-2 text-[14px] leading-relaxed text-text-muted">
-          {payload.why_it_matters}
-        </p>
-      </section>
+        <MarkdownView source={payload.why_it_matters} className="mt-2" />
+      </section>}
 
       {payload.next_steps?.length > 0 && (
         <section>

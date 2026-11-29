@@ -28,6 +28,7 @@ import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import type { Components } from "react-markdown";
+import { useSfInstanceUrl } from "./SfInstanceProvider";
 import { cn } from "@/lib/utils";
 
 // Derive a sanitize schema from the default. We explicitly deny a few
@@ -242,6 +243,8 @@ export function MarkdownView({
   source: string;
   className?: string;
 }) {
+  const instance = useSfInstanceUrl();
+  const markdown = source.replace(/\]\((\/lightning\/r\/\w+\/[a-zA-Z0-9]{15,18}\/view)\)/g, (_, path) => "](" + (instance ?? "") + path + ")");
   return (
     <div className={cn("horizon-markdown", className)}>
       <ReactMarkdown
@@ -249,7 +252,7 @@ export function MarkdownView({
         rehypePlugins={[rehypeRaw, [rehypeSanitize, schema]]}
         components={components}
       >
-        {source}
+        {markdown}
       </ReactMarkdown>
     </div>
   );

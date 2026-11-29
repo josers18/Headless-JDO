@@ -1,3 +1,5 @@
+import { readAgentReply, type AgentProgress } from "./agentStream";
+import { rememberUsage } from "@/lib/salesforce/usageLookup";
 import { cookies } from "next/headers";
 import { RuntimeAccessError, runtimeGrant } from "./runtimeGrant";
 import { ensureFreshToken } from "./token";
@@ -31,6 +33,7 @@ export async function searchAnswer(
   bearer: string,
   instance: string,
   question: string,
+  notify?: (event:AgentProgress)=>void,
 ) {
   const agentId = process.env.SF_COWORKER_AGENT_ID;
   if (!agentId) throw Error("Search Agent is unavailable.");
@@ -42,18 +45,14 @@ export async function searchAnswer(
     throw Error("Search Agent returned no session.");
   const path = "/sessions/" + encodeURIComponent(sessionId);
   try {
-    const response = await agentRequest(bearer, path + "/messages", "POST", {
+    const response = await agentRequest(bearer, path + "/messages/stream", "POST", {
       message: { type: "Text", sequenceId: 1, text: question },
     });
     if (!response.ok)
       throw Error("Search Agent returned HTTP " + response.status);
-    const body = await response.json();
-    const answer = body.messages
-      ?.map((m: { message?: string }) => m.message)
-      .filter((v: unknown) => typeof v === "string")
-      .join("\n\n");
-    if (!answer) throw Error("Search Agent returned no answer.");
-    return answer as string;
+    const {text,traceId} = await readAgentReply(response,notify);
+    await rememberUsage(traceId ? "trace" : "session", traceId ?? sessionId);
+    return text;
   } finally {
     await agentRequest(bearer, path, "DELETE").catch(() => {});
   }

@@ -1,10 +1,10 @@
 "use client";
 
 import { StudyGlyph } from "@/components/horizon/StudyGlyph";
-import { useEffect, useRef, useId, useMemo, useState } from "react";
-import { BarChart3, Bot, ChevronRight, Clock3, Database, FileSearch, Layers, Search, Workflow, Wrench, X } from "lucide-react";
+import { useSyncExternalStore, useId, useMemo, useState } from "react";
+import { BarChart3, Bot, ChevronRight, Clock3, Database, FileSearch, Layers, Search, Workflow, Wrench } from "lucide-react";
 import { ProviderIcon } from "./ProviderIcon";
-import { createPortal } from "react-dom";
+import { subscribeTelemetry, telemetrySnapshot, runUsage } from "@/lib/client/siteTelemetry";
 import { formatToolLeafForDisplay } from "@/lib/utils";
 
 export interface Step {
@@ -74,30 +74,28 @@ export function ReasoningTrail({
   steps: Step[];
   iterationUsage?: IterationUsage[];
   defaultOpen?: boolean;
-  inferenceMeta?: { backend: string; model: string; endpoint?: string } | null;
+  inferenceMeta?: { runId?:string; backend: string; model: string; endpoint?: string } | null;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const panelId = useId();
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (open && dialog.current && !dialog.current.open) dialog.current.showModal();
-  }, [open]);
-
   return (
     <div className="obs-trace-entry">
-      <button type="button" className="trace-link obs-trace-link" aria-expanded={open} aria-haspopup="dialog"
-        aria-controls={panelId} aria-label={component + " reasoning trail"} onClick={() => setOpen(true)}>
+      <button type="button" className="trace-link obs-trace-link" aria-expanded={open}
+        aria-controls={panelId} aria-label={component + " reasoning trail"} onClick={() => setOpen(value => !value)}>
         <StudyGlyph kind="activity"/>Reasoning trail<ChevronRight size={14}/>
       </button>
-      {open && typeof document !== "undefined" && createPortal(<dialog ref={dialog} id={panelId}
-        onClose={() => setOpen(false)} aria-label={component + " reasoning trail"} className="component-trace">
-        <header className="trace-heading"><div><small>Reasoning trail</small><h2>{component}</h2></div>
-          <button type="button" aria-label="Close reasoning trail" onClick={()=>dialog.current?.close()}><X size={25}/></button>
-        </header>
-        <TraceDetails steps={steps} usage={usage} iterationUsage={iterationUsage} inferenceMeta={inferenceMeta} note={note}/>
-      </dialog>, document.body)}
+      {open && <section id={panelId} aria-label={component + " reasoning trail"} className="component-trace inline-trace">
+        <ComponentDetails runId={inferenceMeta?.runId} steps={steps} usage={usage} iterationUsage={iterationUsage} inferenceMeta={inferenceMeta} note={note}/>
+      </section>}
     </div>
   );
+}
+
+function ComponentDetails({runId,...props}: Parameters<typeof TraceDetails>[0] & {runId?:string}) {
+  const snapshot = useSyncExternalStore(subscribeTelemetry,telemetrySnapshot,telemetrySnapshot);
+  const run = snapshot.runs.find(r => r.id === runId);
+  return <TraceDetails {...props} usage={(run && runUsage(run)) ?? props.usage} durationMs={run?.latency} turns={run?.turns}/>;
+
 }
 
 export function TraceDetails({steps, usage, iterationUsage = [], inferenceMeta, note, durationMs, turns}: {
@@ -148,7 +146,7 @@ export function TraceDetails({steps, usage, iterationUsage = [], inferenceMeta, 
 
   const runLatency = durationMs ?? usage?.durationMs ?? iterationUsage.at(-1)?.runDurationMs;
   const runtime = inferenceMeta && ({bedrock:"Amazon Bedrock", models:"Salesforce Models API", coworker:"Salesforce Agent API", heroku:"Heroku Managed Inference", onyx:"Heroku Managed Inference"}[inferenceMeta.backend] ?? inferenceMeta.backend);
-  const hasUsage = Boolean(usage || iterationUsage.length);
+  const hasUsage = Boolean(usage || iterationUsage.length || inferenceMeta?.model === "Salesforce CRM");
   const tokenValue = (value: number) => hasUsage ? (totalTokens.exact ? "" : "≈ ") + value.toLocaleString() : "—";
   return <>
         {note && <p>{note}</p>}

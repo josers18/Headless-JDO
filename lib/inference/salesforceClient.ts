@@ -1,3 +1,4 @@
+import { rememberUsage } from "@/lib/salesforce/usageLookup";
 import {observeBackend} from "@/lib/serverActivity";
 import OpenAI from "openai";
 import { randomUUID } from "node:crypto";
@@ -73,6 +74,7 @@ export function salesforceModelClient(model: string) {
         );
       const body = await res.json(),
         generation = body.generationDetails;
+      await rememberUsage("generation", generation?.generations?.[0]?.id);
       const content = generation?.generations?.[0]?.content;
       if (typeof content !== "string" || !content.trim())
         throw Error("Salesforce returned an empty generation.");

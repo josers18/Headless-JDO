@@ -24,6 +24,7 @@ import { tryParseJson } from "@/lib/client/jsonStream";
 import { readCachedClientDetail, writeCachedClientDetail } from "@/lib/client/clientDetailCache";
 import { cn, plainText } from "@/lib/utils";
 import { ReasoningTrail } from "./ReasoningTrail";
+import { MarkdownView } from "./MarkdownView";
 import { BriefRichText } from "./BriefRichText";
 import { useSfInstanceUrl } from "./SfInstanceProvider";
 import { inferSalesforceObjectFromId, lightningRecordViewUrl } from "@/lib/salesforce/recordLink";
@@ -295,7 +296,7 @@ export function ClientDetailSheet({
       ? lightningRecordViewUrl(base, clientId)
       : null;
   const {
-    narrative: liveNarrative,
+    progress, partial, narrative: liveNarrative,
     steps: liveSteps,
     usage: liveUsage,
     iterationUsage: liveIterationUsage,
@@ -383,13 +384,12 @@ export function ClientDetailSheet({
     });
   }, [clientId, clientName]);
 
+  const modal = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+    const element = modal.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
 
   const detail = useMemo(
     () => tryParseJson<ClientDetail>(narrative),
@@ -410,10 +410,9 @@ export function ClientDetailSheet({
   }, [detail?.name, clientName]);
 
   return createPortal(
-    <div
+    <dialog ref={modal} aria-label="Customer profile" onCancel={onClose}
       data-horizon-overlay="client-detail" data-customer={sheetAccountId} data-name={plainText(detail?.name ?? clientName)}
-      className="fixed inset-0 z-50 flex items-stretch justify-end bg-black/60 backdrop-blur-[4px] animate-fade-in"
-      onClick={onClose}
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
     >
       <aside
         className="relative h-full w-full max-w-[600px] overflow-y-auto border-l border-border-soft bg-surface animate-fade-rise"
@@ -424,7 +423,7 @@ export function ClientDetailSheet({
           <div className="client-cover"><span className="client-monogram">{initials || "—"}</span>
             <div className="client-heading"><small>{clientId}</small><h2>{recordHref ? <a href={recordHref} target="_blank" rel="noopener noreferrer">{plainText(detail?.name ?? clientName) || "Customer"}</a> : plainText(detail?.name ?? clientName) || "Customer"}</h2></div>
           </div><div className="client-overview"><div className="client-event"><span className="client-event-icon"><StudyGlyph kind="life"/></span><div><h3>Relationship overview</h3>
-              {detail?.summary ? (
+              {detail?.summary && /\*\*|\]\(|^#{1,6} /m.test(detail.summary) ? <MarkdownView source={detail.summary} className="mt-2"/> : detail?.summary ? (
                 <p className="mt-2 max-w-prose text-[14px] leading-relaxed text-text-muted">
                   <BriefRichText
                     text={detail.summary}
@@ -434,7 +433,7 @@ export function ClientDetailSheet({
                   />
                 </p>
               ) : state === "streaming" && !detail ? (
-                <div className="mt-3 space-y-2">
+                <div className="mt-3 space-y-2">{progress && <small role="status">{progress}</small>}{partial && <MarkdownView source={partial}/>}
                   <div className="h-4 w-[80%] rounded shimmer" />
                   <div className="h-4 w-[65%] rounded shimmer" />
                 </div>
@@ -686,7 +685,7 @@ export function ClientDetailSheet({
           )}
         </article>
       </aside>
-    </div>, document.body
+    </dialog>, document.body
   );
 }
 

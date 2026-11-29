@@ -11,6 +11,7 @@ import {
 } from "@/lib/sse/sectionCache";
 
 export type SseEvent =
+  | { type:"provider_progress"|"provider_chunk"|"provider_reset"; text:string }
   | { type: "cached" }
   | { type: "text_delta"; text: string }
   | { type: "tool_use"; callId?: string; server: McpServerName; tool: string; input: unknown }
@@ -106,7 +107,9 @@ export function forwardAgentEvent(
   send: (e: SseEvent) => void,
   e: import("@/lib/llm/heroku").AgentEvent
 ): void {
-  if (e.type === "inference_meta" && e.inference) {
+  if (e.type === "provider_progress" || e.type === "provider_chunk" || e.type === "provider_reset") {
+    send({type:e.type,text:e.text ?? ""});
+  } else if (e.type === "inference_meta" && e.inference) {
     sendInferenceMeta(send,e.inference.backend,e.inference.model);
   } else if (e.type === "text_delta" && e.text) {
     send({ type: "text_delta", text: e.text });

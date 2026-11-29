@@ -190,27 +190,7 @@ export function ObservatoryShell({
         >
           Apply runtime
         </button>
-        <fieldset>
-          <legend>Profile details</legend>
-          <select
-            aria-label="Profile presentation"
-            onChange={(e) => {
-              localStorage.setItem("hz-detail-layout", e.target.value);
-              document.body.dataset.panelLayout = document.documentElement.dataset.detailLayout = e.target.value;
-            }}
-            onFocus={(e) => {
-              e.target.value =
-                document.documentElement.dataset.detailLayout || "side";
-            }}
-            ref={(el) => {
-              if (el)
-                el.value = localStorage.getItem("hz-detail-layout") || "side";
-            }}
-          >
-            <option value="side">Side panel</option>
-            <option value="center">Centered modal</option>
-          </select>
-        </fieldset>
+
       </dialog>
       <dialog
         id="brand-dialog"

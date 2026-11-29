@@ -83,7 +83,7 @@ export function useAskDataStream(): AskDataStream {
       try {
         const res = await fetch("/api/ask-data", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "x-horizon-run":report.id },
           body: JSON.stringify({ threadId, question }),
           signal: controller.signal,
         });

@@ -2,7 +2,7 @@ import type { IterationUsage, RunUsage, Step } from "@/components/horizon/Reason
 
 type Meta = {model:string;backend:string;endpoint?:string};
 type Status = "Running"|"Completed"|"Cancelled"|"Error"|"Interrupted";
-export type Run = {id:string;number:number;description?:string;surface:string;started:number;status:Status;cached?:boolean;ended?:number;
+export type Run = {id:string;number:number;description?:string;lookup?:string;surface:string;started:number;status:Status;cached?:boolean;ended?:number;
   meta?:Meta;usage?:RunUsage;latency?:number;turns?:number;iterations:IterationUsage[];steps:Step[]};
 type Wire = {id:string;at:number;step:Step};
 type Totals = {runs:number;tools:number;turns:number;input:number;output:number;reported:number;estimated:boolean};
@@ -52,6 +52,7 @@ export function runDescription(r:Run){
   return "Request details unavailable.";
 }
 export function runUsage(r:Run) {
+  if(r.meta?.model==="Salesforce CRM")return {inputTokens:0,outputTokens:0,exact:true,turns:0};
   if(r.usage)return r.usage;
   if(!r.iterations.length)return;
   return r.iterations.reduce((a,u)=>({inputTokens:a.inputTokens+u.inputTokens,outputTokens:a.outputTokens+u.outputTokens,exact:a.exact&&u.exact}),{inputTokens:0,outputTokens:0,exact:true});
@@ -151,6 +152,32 @@ function save() {
     }
   }
 }
+// Usage audit rows arrive after the answer. Replace the run's estimate only once
+// all of its provider calls have matching rows in this runtime session.
+async function reconcileUsage(signal: AbortSignal) {
+  const activeScope = scope;
+  for (const run of state.runs) {
+    if (signal.aborted || activeScope !== scope) return;
+    if (run.cached || run.status === "Running" || runUsage(run)?.exact || run.meta?.model === "Salesforce CRM" ||
+        !["coworker","models"].includes(run.meta?.backend ?? "") || ["unavailable","expired"].includes(run.lookup ?? "")) continue;
+    let lookup = "pending", usage: RunUsage | undefined;
+    if (Date.now() - (run.ended ?? run.started) > 60 * 60_000) lookup = "expired";
+    else {
+      try {
+        const response = await fetch("/api/telemetry/usage?run=" + encodeURIComponent(run.id), {signal, cache:"no-store"});
+        if (!response.ok) throw Error();
+        const result = await response.json();
+        lookup = result.status;
+        usage = result.usage;
+      } catch { lookup = "retry"; }
+    }
+    if (signal.aborted || activeScope !== scope) return;
+    state = {...state, runs:state.runs.map(r => r.id === run.id ? {...r,lookup,
+      usage:usage ? {...r.usage,...usage} : r.usage} : r)};
+    for (const notify of listeners) notify();
+  }
+}
+
 export function startTelemetry(){
   const key=document.documentElement.dataset.telemetryScope;
   if(!key)return;
@@ -169,7 +196,12 @@ export function startTelemetry(){
   window.horizonTelemetryReceive=receive;
   for(const e of window.horizonTelemetryQueue?.splice(0)??[])receive(e);
   window.addEventListener("pagehide",save);
-  return ()=>{window.removeEventListener("pagehide",save);delete window.horizonTelemetryReceive;};
+  const controller = new AbortController();
+  let polling = false;
+  const poll = async () => { if (polling) return; polling = true; try { await reconcileUsage(controller.signal); } finally { polling = false; } };
+  const first = window.setTimeout(poll, 4000);
+  const timer = window.setInterval(poll, 30000);
+  return ()=>{clearTimeout(first);clearInterval(timer);controller.abort();window.removeEventListener("pagehide",save);delete window.horizonTelemetryReceive;};
 }
 export const telemetrySnapshot=()=>state;
 export const subscribeTelemetry=(fn:()=>void)=>{listeners.add(fn);return ()=>{listeners.delete(fn);};};

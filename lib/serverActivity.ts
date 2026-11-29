@@ -51,7 +51,7 @@ export async function observeBackend<T>(
   }
   publish("Running");
   try {
-    const value = await work();
+    const value = source === "Background inference" ? await (await import("./salesforce/usageLookup")).inferenceRun.run(id, work) : await work();
     publish(
       value &&
         typeof value === "object" &&

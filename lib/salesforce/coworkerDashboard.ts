@@ -125,7 +125,10 @@ export async function coworkerDashboard(
       tool: "Search Agent conversation",
       input: { question },
     });
-    answer = await searchAnswer(bearer, instance, q);
+    answer = await searchAnswer(bearer, instance, q, event => {
+      if (event.type === "progress" || route === "prep" || route === "client")
+        input.onEvent?.({type:event.type === "progress" ? "provider_progress" : event.type === "chunk" ? "provider_chunk" : "provider_reset",text:event.text});
+    });
     toolCalls.push({server:"search_agent",tool:"Search Agent conversation",input:{question},isError:false,preview:answer.slice(0,1400)});
     input.onEvent?.({
       type: "tool_result", callId, durationMs: Date.now() - startedAt,
@@ -347,7 +350,7 @@ export async function coworkerDashboard(
       );
       if (!a) throw Error("Account unavailable.");
       const summary = await ask(
-        "What are the recent relationship developments for " + a.Name + "?",
+        route === "prep" ? "Prepare a concise call brief for " + a.Name + ". Use Markdown headings for Situation, Talking points and Questions to ask. Use short bullets on separate lines. Link relevant Salesforce records. Omit empty sections." : "What are the recent relationship developments for " + a.Name + "?",
       );
       if (route === "prep") {
         result = {

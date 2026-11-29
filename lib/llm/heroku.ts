@@ -53,6 +53,7 @@ import { workspaceRuntime } from "@/lib/salesforce/workspaceRuntime";
 export interface AgentEvent {
   inference?: {backend:InferenceBackend; model:string};
   type:
+    | "provider_progress" | "provider_chunk" | "provider_reset"
     | "text_delta"
     | "tool_use"
     | "tool_result"

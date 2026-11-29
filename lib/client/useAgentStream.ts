@@ -8,7 +8,7 @@ import type { AskThreadMessage } from "@/types/ask-thread";
 import type { InferenceBackend } from "@/lib/llm/inferenceClients";
 
 /** Last inference stack reported by the server for this stream (SSE `inference_meta`). */
-export type InferenceMeta = { backend: InferenceBackend; model: string; endpoint?: string };
+export type InferenceMeta = { runId?:string; backend: InferenceBackend; model: string; endpoint?: string };
 
 /**
  * Shared client hook for streaming `/api/ask`, `/api/brief`, and
@@ -24,6 +24,7 @@ export type InferenceMeta = { backend: InferenceBackend; model: string; endpoint
  * start(url, body, opts)    → optional `onThreadSnapshot` for /api/ask
  */
 export interface AgentStreamState {
+  progress:string; partial:string;
   narrative: string;
   steps: Step[];
   usage: RunUsage | null;
@@ -96,6 +97,7 @@ function backoffMs(attemptIndex: number): number {
 }
 
 type IncomingEvent =
+  | {type:"provider_progress"|"provider_chunk"|"provider_reset";text:string}
   | { type: "text_delta"; text: string }
   | { type: "tool_use"; callId?: string; server: string; tool: string; input: unknown }
   | {
@@ -131,6 +133,7 @@ type IncomingEvent =
   | { type: "done" };
 
 export function useAgentStream(): AgentStreamState {
+  const [progress,setProgress] = useState(""), [partial,setPartial] = useState("");
   const [narrative, setNarrative] = useState("");
   const [steps, setSteps] = useState<Step[]>([]);
   const [usage, setUsage] = useState<RunUsage | null>(null);
@@ -185,7 +188,7 @@ export function useAgentStream(): AgentStreamState {
       const ctrl = new AbortController();
       abortRef.current = ctrl;
       const report = observeTurn(url.split("?")[0] || url, ctrl.signal, opts?.description);
-      setNarrative("");
+      setNarrative("");setProgress("");setPartial("");
       setSteps([]);
       setIterationUsage([]);
       setUsage(null);
@@ -210,8 +213,8 @@ export function useAgentStream(): AgentStreamState {
             method,
             headers:
               method === "POST"
-                ? { "Content-Type": "application/json" }
-                : undefined,
+                ? { "Content-Type": "application/json", "x-horizon-run":report.id }
+                : {"x-horizon-run":report.id},
             body:
               method === "POST" && body !== undefined
                 ? JSON.stringify(body)
@@ -290,7 +293,10 @@ export function useAgentStream(): AgentStreamState {
 
       const applyEvent = (msg: IncomingEvent) => {
         if (abortRef.current !== ctrl || ctrl.signal.aborted) return;
-        if (msg.type === "text_delta") {
+        if(msg.type === "provider_progress") setProgress(msg.text);
+        else if(msg.type === "provider_chunk") setPartial(value => value + msg.text);
+        else if(msg.type === "provider_reset") setPartial("");
+        else if (msg.type === "text_delta") {
           setNarrative((prev) => prev + msg.text);
         } else if (msg.type === "iteration_usage") {
           // Marks the start of iteration N's tool rows; remember it so the
@@ -363,7 +369,7 @@ export function useAgentStream(): AgentStreamState {
         } else if (msg.type === "thread_snapshot" && Array.isArray(msg.messages)) {
           opts?.onThreadSnapshot?.(msg.messages);
         } else if (msg.type === "inference_meta") {
-          setInferenceMeta({ backend: msg.backend, model: msg.model, endpoint: msg.endpoint });
+          setInferenceMeta({ runId:report.id, backend: msg.backend, model: msg.model, endpoint: msg.endpoint });
         } else if (msg.type === "usage_meta") {
           setUsage(msg.usage);
           opts?.onUsage?.(msg.usage);
@@ -427,7 +433,7 @@ export function useAgentStream(): AgentStreamState {
   );
 
   return {
-    narrative,
+    progress,partial,narrative,
     steps,
     iterationUsage,
     usage,

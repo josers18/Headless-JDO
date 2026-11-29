@@ -497,3 +497,15 @@ dialog.component-trace::backdrop {background: #0005}
 .component-trace .trace-call svg {display:inline;vertical-align:middle;color:var(--violet)}
 .component-trace .trace-call summary small {color:var(--muted);margin-left:.35rem}
 .component-trace pre {white-space:pre-wrap;overflow-wrap:anywhere}
+
+html body dialog[data-horizon-overlay="client-detail"]:modal {
+  position: fixed; inset: 0; margin: auto; width: min(760px, calc(100vw - 32px)); height: fit-content;
+  max-height: 90dvh; padding: 0; border: 1px solid var(--hz-border); border-radius: 14px;
+  overflow: hidden; background: var(--surface); color: var(--ink);
+}
+html body dialog[data-horizon-overlay="client-detail"] > aside {width:100%; max-width:none; height:auto; max-height:89dvh; overflow:auto; border:0}
+
+.obs-trace-entry:has(.inline-trace){width:100%;min-width:0;flex-basis:100%}
+.inline-trace{margin-block:.75rem;padding:1rem;border:1px solid var(--rule);border-radius:8px;overflow-wrap:anywhere;text-align:left}
+.obs-trace-link[aria-expanded=true] svg:last-child{transform:rotate(90deg)}
+.inline-trace .obs-trace-stats{grid-template-columns:repeat(auto-fit,minmax(min(105px,100%),1fr))}

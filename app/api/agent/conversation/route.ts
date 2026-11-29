@@ -1,3 +1,5 @@
+import { readAgentReply, type AgentProgress } from "@/lib/salesforce/agentStream";
+import { rememberUsage } from "@/lib/salesforce/usageLookup";
 import {workspaceConnection} from "@/lib/salesforce/workspaceRuntime";
 import { runtimeGrant, RuntimeAccessError } from "@/lib/salesforce/runtimeGrant";
 import { bankerBriefContext } from "@/lib/salesforce/bankerBriefContext";
@@ -64,6 +66,7 @@ export async function POST(req: NextRequest) {
   const key = ctx.prefix + ":chat:" + (data.mode === "coworker" ? "coworker" : data.model);
   const lock = randomUUID();
   if (!await ctx.redis.set(key + ":lock", lock, "EX", 150, "NX")) return error("A turn is already in progress.", 409);
+  const execute = async (notify?: (event:AgentProgress)=>void) => {
   try {
     const started=Date.now();
     const raw = await ctx.redis.get(key);
@@ -88,20 +91,20 @@ export async function POST(req: NextRequest) {
       }
       state.sequence++;
       await ctx.redis.set(key, JSON.stringify(state), "EX", 1800);
-      const res = await agentRequest(ctx.bearer, "/sessions/" + encodeURIComponent(state.session) + "/messages", "POST",
+      const res = await agentRequest(ctx.bearer, "/sessions/" + encodeURIComponent(state.session) + "/messages/stream", "POST",
         { message: { type: "Text", text: question, sequenceId: state.sequence } });
       if (!res.ok) {
         if (res.status === 404 || res.status === 410) await ctx.redis.del(key);
         return error("Search Agent returned HTTP " + res.status, res.status);
       }
-      const body = await res.json();
-      const text = (body.messages ?? []).map((m: { message?: string }) => m.message).filter((s: unknown) => typeof s === "string").join("\n\n");
-      if (!text) return error("Search Agent did not return a text response.", 502);
+      const {text,traceId} = await readAgentReply(res,notify);
+      await rememberUsage("trace",traceId);
       state.messages = [...(state.messages ?? []), { role: "user", content: question }, { role: "assistant", content: text }].slice(-24);
       await ctx.redis.set(key, JSON.stringify(state), "EX", 1800);
       return NextResponse.json({ text, durationMs:Date.now()-started });
     }
 
+    notify?.({type:"progress",text:"Checking model availability…"});
     const catalog = await loadModelCatalog(ctx.instance, ctx.bearer);
     if (!catalog.some(m => m.id === data.model)) return error("This model is unavailable. Refresh the model list.", 400);
     const messages = [...(state.messages ?? []), { role: "user", content: question }];
@@ -112,6 +115,7 @@ export async function POST(req: NextRequest) {
     const input = context
       ? [...messages.slice(0, -1), { role: "user", content: question + "\nSalesforce records for this briefing:\n" + context }]
       : messages;
+    notify?.({type:"progress",text:"Generating with " + data.model + "…"});
     const res = await fetch("https://api.salesforce.com/einstein/platform/v1/models/" + encodeURIComponent(data.model) + "/chat-generations", {
       method: "POST", cache: "no-store", signal: AbortSignal.timeout(50000),
       headers: { Authorization: "Bearer " + ctx.bearer, "Content-Type": "application/json",
@@ -120,6 +124,7 @@ export async function POST(req: NextRequest) {
     });
     if (!res.ok) return error("Models API returned HTTP " + res.status, res.status);
     const body = await res.json();
+    await rememberUsage("generation",body.generationDetails?.generations?.[0]?.id);
     const text = body.generationDetails?.generations?.[0]?.content;
     if (typeof text !== "string" || !text) return error("The selected model returned no answer.", 502);
     messages.push({ role: "assistant", content: text });
@@ -137,4 +142,20 @@ export async function POST(req: NextRequest) {
   } finally {
     await ctx.redis.eval("if redis.call('get',KEYS[1]) == ARGV[1] then return redis.call('del',KEYS[1]) end return 0", 1, key + ":lock", lock);
   }
+  };
+  if (!req.headers.get("accept")?.includes("application/x-ndjson")) return execute();
+  let connected = true;
+  return new Response(new ReadableStream({
+    async start(controller) {
+      const encoder = new TextEncoder();
+      const send = (event:unknown) => {if(connected) controller.enqueue(encoder.encode(JSON.stringify(event)+"\n"));};
+      try {
+        send({type:"progress",text:"Connecting to Salesforce…"});
+        const result = await execute(send);
+        send({type:"result",status:result.status,data:await result.json()});
+      } catch { send({type:"result",status:502,data:{error:"Salesforce request interrupted."}}); }
+      finally {if(connected) controller.close();}
+    },
+    cancel(){ connected = false; }
+  }),{headers:{"Content-Type":"application/x-ndjson","Cache-Control":"no-store, no-transform","X-Accel-Buffering":"no"}});
 }

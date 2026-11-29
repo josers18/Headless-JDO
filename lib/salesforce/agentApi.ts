@@ -36,7 +36,7 @@ export async function agentRequest(token: string, path: string, method: string, 
     method, cache: "no-store", signal: AbortSignal.timeout(50000),
     headers: {
       Authorization: "Bearer " + token, "Content-Type": "application/json",
-      Accept: "application/json", ...(method === "DELETE" ? { "x-session-end-reason": "UserRequest" } : {}),
+      Accept: path.endsWith("/stream") ? "text/event-stream" : "application/json", ...(method === "DELETE" ? { "x-session-end-reason": "UserRequest" } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   }));

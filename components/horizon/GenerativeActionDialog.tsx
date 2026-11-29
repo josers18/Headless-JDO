@@ -39,7 +39,7 @@ export function GenerativeActionDialog(){
 
 function ActionResult({request,close}:{request:Request;close:()=>void}){
   const dialog=useRef<HTMLDialogElement>(null);
-  const {start,cancel,state,narrative,steps,inferenceMeta,iterationUsage,usage,error}=useAgentStream();
+  const {start,cancel,state,progress,partial,narrative,steps,inferenceMeta,iterationUsage,usage,error}=useAgentStream();
   const {bumpLive}=useSessionUsage();
   const {actionStatus,approveAction,dismissAction}=useInlineActions();
   const history=useRef<AskThreadMessage[]>([]);
@@ -63,7 +63,8 @@ function ActionResult({request,close}:{request:Request;close:()=>void}){
     <div className="generation-body">
       <p className="sub">{prep?[detail.clientName,detail.reason].filter(Boolean).join(" · "):detail.q}</p>
       {error && <p role="alert">{error}</p>}
-      {(!text||prep) && state!=="done" && !error && <p role="status">Generating {prep?"briefing":"response"}…</p>}
+      {(!text||prep) && state!=="done" && !error && <p role="status">{progress || (steps.at(-1)?.status === "running" ? "Running " + steps.at(-1)?.tool + "…" : "Generating " + (prep?"briefing":"response")+"…")}</p>}
+      {state==="streaming" && partial && <MarkdownView source={partial}/>}
       {prep && isValidPrepPayload(parsed)?<PrepBriefingPanel clientId={detail.clientId} payload={parsed} actionStatus={actionStatus} onExecute={approveAction}/>:
         (!prep || state==="done") && text && <MarkdownView source={text}/>}
       {!!actions.length && <InlineActions actions={actions} status={actionStatus} onApprove={approveAction} onDismiss={dismissAction}/>}
