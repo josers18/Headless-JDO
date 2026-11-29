@@ -186,13 +186,13 @@ export function ObservatoryShell({
         {chosen !== "coworker" && <fieldset className="section-models">
           <legend>Model routing</legend>
           <label>General model
-            <select value={choice} onChange={e=>setChoice(e.target.value)}>
+            <select aria-label="General model" value={choice} onChange={e=>setChoice(e.target.value)}>
               {options.map(m=><option key={m.id} value={m.id}>{m.label}</option>)}
             </select>
           </label>
           <label><input type="checkbox" checked={!prefs.individual} onChange={e=>setPrefs({...prefs,individual:!e.target.checked})}/> Use this model for every section</label>
           {prefs.individual && Object.entries(modelSections).map(([key,label])=><label key={key}>{label}
-            <select value={prefs.overrides[key] || ""} onChange={e=>{
+            <select aria-label={label} value={prefs.overrides[key] || ""} onChange={e=>{
               const overrides={...prefs.overrides};
               if(e.target.value) overrides[key]=e.target.value; else delete overrides[key];
               setPrefs({...prefs,overrides});

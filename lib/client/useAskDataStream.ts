@@ -43,6 +43,7 @@ export interface AskDataStream {
 export function useAskDataStream(): AskDataStream {
   const [state, setState] = useState<AskDataState>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [preview,setPreview]=useState(""), [progress,setProgress]=useState("");
   const [narrative, setNarrative] = useState("");
   const [trace, setTrace] = useState<AskDataTraceStep[]>([]);
   const [iterationUsage, setIterationUsage] = useState<IterationUsage[]>([]);
@@ -58,7 +59,7 @@ export function useAskDataStream(): AskDataStream {
   const reset = useCallback(() => {
     setState("idle");
     setError(null);
-    setNarrative("");
+    setNarrative("");setPreview("");setProgress("");
     setTrace([]);
     setIterationUsage([]);
     currentIterationRef.current = 0;
@@ -132,6 +133,11 @@ export function useAskDataStream(): AskDataStream {
       function applyEvent(ev: AskDataSseEvent) {
         report(ev);
         switch (ev.type) {
+          case "provider_update":
+            if(ev.update.type==="progress") setProgress(ev.update.text);
+            else if(ev.update.type==="reset") setPreview("");
+            else setPreview(current=>current+ev.update.text);
+            break;
           case "token":
             setNarrative((n) => n + ev.text);
             break;
@@ -210,7 +216,7 @@ export function useAskDataStream(): AskDataStream {
   return {
     state,
     error,
-    narrative,
+    narrative:narrative || (state==="streaming" ? preview || progress : ""),
     trace,
     iterationUsage,
     threadTitle,

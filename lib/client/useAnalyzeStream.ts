@@ -52,6 +52,7 @@ export interface AnalyzeStream {
 export function useAnalyzeStream(): AnalyzeStream {
   const [state, setState] = useState<AnalyzeState>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [preview,setPreview]=useState(""), [progress,setProgress]=useState("");
   const [narrative, setNarrative] = useState("");
   const [trace, setTrace] = useState<AnalyzeTraceStep[]>([]);
   const [iterationUsage, setIterationUsage] = useState<IterationUsage[]>([]);
@@ -64,7 +65,7 @@ export function useAnalyzeStream(): AnalyzeStream {
   const reset = useCallback(() => {
     setState("idle");
     setError(null);
-    setNarrative("");
+    setNarrative("");setPreview("");setProgress("");
     setTrace([]);
     setIterationUsage([]);
     currentIterationRef.current = 0;
@@ -152,6 +153,11 @@ export function useAnalyzeStream(): AnalyzeStream {
       function applyEvent(ev: AnalyzeSseEvent): boolean {
         report(ev);
         switch (ev.type) {
+          case "provider_update":
+            if(ev.update.type==="progress") setProgress(ev.update.text);
+            else if(ev.update.type==="reset") setPreview("");
+            else setPreview(current=>current+ev.update.text);
+            return false;
           case "token":
             setNarrative((n) => n + ev.text);
             return false;
@@ -232,7 +238,7 @@ export function useAnalyzeStream(): AnalyzeStream {
   return {
     state,
     error,
-    narrative,
+    narrative:narrative || (state==="streaming" ? preview || progress : ""),
     trace,
     iterationUsage,
     tables,

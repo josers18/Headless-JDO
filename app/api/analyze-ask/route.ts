@@ -125,6 +125,7 @@ export async function POST(req: NextRequest) {
 
     try {
       for await (const ev of runAnalyzeAgent({
+        onProgress:update=>send({type:"provider_update",update}),
         system: systemPrompt,
         messages: chatMessages,
         mcp,

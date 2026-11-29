@@ -7,6 +7,7 @@
 import type { ChartSpec } from "@/lib/analyze/chartTypes";
 
 export type AnalyzeSseEvent =
+  | {type:"provider_update"; update:import("@/lib/salesforce/agentStream").AgentProgress}
   | { type: "run_latency"; durationMs: number }
   | { type: "token"; text: string }
   | {

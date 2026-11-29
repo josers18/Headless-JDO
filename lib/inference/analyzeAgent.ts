@@ -101,6 +101,7 @@ export type AnalyzeAgentEvent =
     };
 
 export interface AnalyzeAgentOptions {
+  onProgress?:(event:import("@/lib/salesforce/agentStream").AgentProgress)=>void;
   system: string;
   messages: ChatCompletionMessageParam[];
   mcp: TableauNextSession;
@@ -234,6 +235,7 @@ export async function* runAnalyzeAgent(
         inflightCalls.set(0,{id:crypto.randomUUID(),name:"analyze_data",argsJson:JSON.stringify({targetEntityType:"sdm",targetEntityIdOrApiName:options.semanticModel,utterance:bankerQuestion})});
         stopReason="tool_calls";
       } else for await (const ev of streamHeroku({
+        onProgress:options.onProgress,
         surface:"analyze", tier: "reasoning",
         system,
         messages,

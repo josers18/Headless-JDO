@@ -6,6 +6,7 @@
  */
 
 export type AskDataSseEvent =
+  | {type:"provider_update"; update:import("@/lib/salesforce/agentStream").AgentProgress}
   | { type: "run_latency"; durationMs: number }
   | { type: "token"; text: string }
   | {

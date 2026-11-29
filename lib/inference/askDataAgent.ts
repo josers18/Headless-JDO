@@ -91,6 +91,7 @@ export type AskDataAgentEvent =
     };
 
 export interface AskDataAgentOptions {
+  onProgress?:(event:import("@/lib/salesforce/agentStream").AgentProgress)=>void;
   /** System prompt. Kept tight (Q-T1-3-b = A). */
   system: string;
   /** Prior messages (user + assistant turns from DB), plus the new user turn. */
@@ -189,6 +190,7 @@ export async function* runAskDataAgent(
     const modelStarted = Date.now();
     try {
       for await (const ev of streamHeroku({
+        onProgress:options.onProgress,
         surface:"ask-data", tier: "reasoning",
         system,
         messages,

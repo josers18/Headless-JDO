@@ -184,6 +184,7 @@ export async function POST(req: NextRequest) {
 
     try {
       for await (const ev of runAskDataAgent({
+        onProgress:update=>send({type:"provider_update",update}),
         system: systemWithCatalog,
         messages: chatMessages,
         mcp,

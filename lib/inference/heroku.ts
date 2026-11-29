@@ -1,3 +1,4 @@
+import type {AgentProgress} from "@/lib/salesforce/agentStream";
 import { inferenceEndpoint } from "@/lib/sse/stream";
 import { observeBackend } from "@/lib/serverActivity";
 /**
@@ -63,6 +64,7 @@ export type HerokuInferenceEvent =
     };
 
 export type HerokuInferenceParams = {
+  onProgress?:(event:AgentProgress)=>void;
   surface?: string;
   tier: HerokuInferenceTier;
   system?: string;
@@ -229,7 +231,7 @@ export async function* streamHeroku(
     const history=params.messages.filter(m=>m.role==="user"||m.role==="assistant").slice(-8);
     const lastTool=params.messages.filter(m=>m.role==="tool").at(-1);
     const q=history.map(m=>m.role+": "+(typeof m.content==="string"?m.content:JSON.stringify(m.content))).join("\n")+(lastTool?"\nTableau returned this data for the question: "+String(lastTool.content).slice(0,4500):"");
-    const text=await searchAnswer(bearer,instance,q);
+    const text=await searchAnswer(bearer,instance,q,params.onProgress);
     yield {type:"token",text};
     yield {type:"usage",model:selected.model,inputTokens:estimateTokens(q),outputTokens:estimateTokens(text),exact:false};
     yield {type:"done",stopReason:"stop"};return;
@@ -240,6 +242,7 @@ export async function* streamHeroku(
     ? [{ role: "system", content: params.system }, ...params.messages]
     : params.messages;
 
+  if(selected?.mode === "models") params.onProgress?.({type:"progress",text:"Generating with "+modelId+"…"});
   const stream = await client.chat.completions.create(
     {
       model: modelId,
