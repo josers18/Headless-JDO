@@ -343,9 +343,9 @@ export function makeCacheableSseStream(
  * to render as the card's body text.
  */
 function bankerFacingErrorMessage(err: unknown): string {
-  const raw = err instanceof Error ? err.message : String(err);
+  const raw = (err instanceof Error ? err.message : String(err)).replace(/^\d{3}\s+/, "");
 
-  if (/^(?:Choose a Salesforce model|Use the Salesforce login configured|Sign in to Horizon again|Salesforce query returned HTTP|Models API returned HTTP|The selected model did not request)/.test(raw)) return raw;
+  if (/^(?:Choose a Salesforce model|Use the Salesforce login configured|Sign in to Horizon again|Salesforce query returned HTTP|Models API returned HTTP|The selected Salesforce model returned an empty answer|The selected model did not request)/.test(raw)) return raw;
   // Heroku Managed Inference rate-limit shape — covers both
   // tokens-per-minute (TPM) and requests-per-minute (RPM) caps.
   // The model is temporarily over quota; a retry in ~60s succeeds.

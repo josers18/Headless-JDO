@@ -11,7 +11,8 @@ export function bedrockModel(): string {
 
 export function bedrockModels() {
   const configured = process.env.BEDROCK_MODEL_IDS?.split(",").map(id=>id.trim()).filter(Boolean);
-  return [...new Set([bedrockModel(),...(configured ?? ["openai.gpt-oss-120b-1:0","openai.gpt-oss-20b-1:0"])])];
+  return [...new Set([bedrockModel(),...(configured ?? ["openai.gpt-oss-120b-1:0","openai.gpt-oss-20b-1:0",
+    "us.openai.gpt-5.6-luna","us.openai.gpt-5.6-sol","us.openai.gpt-6-luna","us.openai.gpt-6-sol"])])];
 }
 
 let client: OpenAI | undefined;
@@ -27,7 +28,7 @@ export function bedrockClient(): OpenAI {
 
 /** VDP's Bedrock GPT-5 Chat Completions request rules. */
 export function samplingParams(model: string, withTools: boolean, maxTokens?: number, temperature?: number) {
-  if (usesBedrock() && /gpt-5/i.test(model)) {
+  if (usesBedrock() && /gpt-[56]/i.test(model)) {
     return {
       max_completion_tokens: maxTokens,
       reasoning_effort: withTools ? "none" as const : "medium" as const,

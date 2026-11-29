@@ -79,7 +79,7 @@ export function salesforceModelClient(model: string) {
       await rememberModelCall(res,body,trace);
       const content = generation?.generations?.[0]?.content;
       if (typeof content !== "string" || !content.trim())
-        throw Error("Salesforce returned an empty generation.");
+        return Response.json({error:{message:"The selected Salesforce model returned an empty answer."}},{status:422});
       let calls: unknown;
       if (choose) {
         try {
@@ -111,7 +111,7 @@ export function salesforceModelClient(model: string) {
           })
         : [];
       if ((named || request.tool_choice === "required") && !tools.length)
-        throw Error("The selected model did not request the required data.");
+        return Response.json({error:{message:"The selected model did not request the required data."}},{status:422});
       const delta = tools.length
         ? { role: "assistant", tool_calls: tools }
         : { role: "assistant", content };
