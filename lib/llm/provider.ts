@@ -218,7 +218,14 @@ export async function runAgentWithMcp(
 
   try {
     if (selected?.mode==="models") {
-      const result=withInferenceBackend(await runOnce("models"),"models");
+      let result: RunAgentOutput;
+      try {
+        result=withInferenceBackend(await runOnce("models"),"models");
+      } catch (error) {
+        if (input.route !== "prep" || !(error instanceof Error) || !error.message.includes("did not request the required data")) throw error;
+        input.onEvent?.({type:"provider_progress",text:"Reading account records directly for the selected model…"});
+        result=await coworkerDashboard(input,selected.model);
+      }
       result.usage.model=selected.model;
       return afterRun(result);
     }
