@@ -237,3 +237,7 @@ body[data-model-marks=color] .model-mark .model-mark-color {display:block}
 .site-telemetry .telemetry-runtime {display:flex;align-items:baseline;gap:.55rem;flex-wrap:wrap;margin:.55rem 0 0}
 .telemetry-runtime span {font-size:.78rem;color:var(--muted)}
 .telemetry-runtime strong {font-size:.95rem;color:var(--ink)}
+
+.usage-refresh [role=status] {display:grid;gap:.18rem}
+.usage-refresh strong {font-size:.9rem;color:var(--ink)}
+.usage-refresh button {flex:none}

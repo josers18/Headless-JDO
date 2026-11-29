@@ -2,7 +2,7 @@ import type { IterationUsage, RunUsage, Step } from "@/components/horizon/Reason
 
 type Meta = {model:string;backend:string;endpoint?:string};
 type Status = "Running"|"Completed"|"Cancelled"|"Error"|"Interrupted";
-export type Run = {id:string;number:number;description?:string;lookup?:string;checkedAt?:number;firstReport?:number;toolCount?:number;surface:string;started:number;status:Status;cached?:boolean;ended?:number;
+export type Run = {id:string;number:number;description?:string;lookup?:string;checkedAt?:number;firstReport?:number;lastReport?:number;toolCount?:number;surface:string;started:number;status:Status;cached?:boolean;ended?:number;
   meta?:Meta;usage?:RunUsage;latency?:number;turns?:number;iterations:IterationUsage[];steps:Step[]};
 type Wire = {id:string;at:number;step:Step};
 type Totals = {runs:number;tools:number;turns:number;input:number;output:number;reported:number;estimated:boolean};
@@ -217,11 +217,12 @@ async function reconcileUsage(signal:AbortSignal,force:boolean) {
       const response=await fetch("/api/telemetry/usage?run="+encodeURIComponent(run.id),{signal,cache:"no-store"});
       if(!response.ok)throw Error();
       const result=await response.json();usage=result.usage??undefined;
-      lookup=usage?"reported":"pending";
+      lookup=usage?"reported":result.status==="unavailable"?"unavailable":"pending";
     } catch { lookup="retry"; }
     if(signal.aborted || activeScope!==scope)return;
-    const update=(r:Run):Run=>r.id!==run.id?r:{...r,lookup:r.firstReport&&!usage?"reported":lookup,checkedAt:Date.now(),
-      firstReport:usage?(r.firstReport??Date.now()):r.firstReport,usage:usage?{...r.usage,...usage}:r.usage};
+    const receivedAt=Date.now();
+    const update=(r:Run):Run=>r.id!==run.id?r:{...r,lookup,checkedAt:receivedAt,lastReport:usage?receivedAt:r.lastReport,
+      firstReport:usage?(r.firstReport??receivedAt):r.firstReport,usage:usage?{...r.usage,...usage}:r.usage};
     state={...state,runs:state.runs.map(update),archived:state.archived.map(update)};
     for(const notify of listeners)notify();
   }

@@ -39,6 +39,12 @@ function TelemetryBody({view}:{view:"runs"|"models"|"wire"}){
   const all=[...runs,...archived];
   const salesforceRuns=all.filter(r=>!r.cached && r.meta?.model!=="Salesforce CRM" && ["models","coworker"].includes(r.meta?.backend??""));
   const latestCheck=salesforceRuns.reduce((latest,r)=>Math.max(latest,r.checkedAt??0),0);
+  const confirmed=salesforceRuns.filter(r=>r.firstReport);
+  const latestReport=confirmed.reduce((latest,r)=>Math.max(latest,r.lastReport??r.firstReport??0),0);
+  const outstanding=salesforceRuns.filter(r=>!r.firstReport && r.status!=="Running" && !runUsage(r)?.exact);
+  const waiting=outstanding.filter(r=>Date.now()-(r.ended??r.started)<24*60*60_000);
+  const direct=salesforceRuns.filter(r=>!r.firstReport && runUsage(r)?.exact).length;
+  const time=(ms:number)=>new Date(ms).toLocaleTimeString();
   const sum=totals(all,prior), running=runs.filter(r=>r.status==="Running").length;
   const replays=all.filter(r=>r.cached).length;
   const replayOnly=!sum.runs && replays>0;
@@ -47,7 +53,12 @@ function TelemetryBody({view}:{view:"runs"|"models"|"wire"}){
     ["Input tokens",token(sum.input)],["Output tokens",token(sum.output)],["Session tokens",token(sum.input+sum.output)]];
   return <div className="telemetry-scroll">
     <dl className="obs-trace-stats">{metrics.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-    {salesforceRuns.length>0 && view!=="wire" && <div className="usage-refresh"><small>Data 360 usage{latestCheck?" · Checked "+new Date(latestCheck).toLocaleTimeString():" · Waiting for first check"}</small>
+    {salesforceRuns.length>0 && view!=="wire" && <div className="usage-refresh"><div role="status"><strong>{latestReport?"✓ Data 360 usage retrieved":"No usage retrieved from Data 360 yet"}</strong>
+      {latestReport>0 && <small>Last successful retrieval at {time(latestReport)} · {confirmed.length} {confirmed.length===1?"run":"runs"} confirmed</small>}
+      {waiting.length>0 && <small>{waiting.length} {waiting.length===1?"run awaiting":"runs awaiting"} Data 360 usage</small>}
+      {outstanding.length>waiting.length && <small>Lookup window ended for {outstanding.length-waiting.length} run(s)</small>}
+      {direct>0 && <small>Provider reported usage directly for {direct} {direct===1?"run":"runs"}</small>}
+      {latestCheck>0 && <small>Last lookup attempt at {time(latestCheck)}</small>}</div>
       <button onClick={refreshModelUsage}>Refresh usage</button></div>}
     {view==="models"?<>
       <h3>Usage by model</h3>
@@ -81,7 +92,7 @@ function TelemetryBody({view}:{view:"runs"|"models"|"wire"}){
         <span className="run-model-marks">{names.length ? names.map(model=><ProviderIcon key={model} model={model} size={20}/>) : <Activity size={18}/>}</span>
         <span className="run-identity"><strong>#{r.number} · {r.surface}</strong><small>{new Date(r.started).toLocaleTimeString()} · {names.join(" · ")||(r.status==="Running"?"In progress":"Model unreported")}</small></span>
         <span className="run-outcome"><small>{r.cached?"Cache replay · ":""}{r.status}</small><b>{amount}</b></span>
-        <span className="run-description">{runDescription(r)}{awaiting && <small>{expired ? " · Salesforce usage unavailable" : r.lookup === "retry" ? " · Retrying Data 360" : " · Awaiting Data 360 usage"}</small>}{r.lookup === "reported" && <small> · Reported by Data 360</small>}</span></summary>
+        <span className="run-description">{runDescription(r)}{awaiting && <small>{expired ? " · Salesforce usage unavailable" : r.lookup === "retry" ? " · Retrying Data 360" : r.lookup === "unavailable" ? " · Waiting for a Salesforce usage reference" : " · Awaiting Data 360 usage"}</small>}{r.firstReport && <small> · Retrieved from Data 360 at {time(r.firstReport)}</small>}</span></summary>
         <TraceDetails steps={r.steps} usage={r.usage} iterationUsage={r.iterations} inferenceMeta={r.meta} durationMs={r.latency} turns={r.turns}
           note={r.cached?"Original run telemetry. Replaying this result used 0 session tokens.":r.ended?"Observed in browser · "+((r.ended-r.started)/1000).toFixed(2)+" s":undefined}/>
       </details>;})}
