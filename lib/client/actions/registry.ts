@@ -117,6 +117,7 @@ export interface ExecuteAction extends BaseAction<"execute"> {
 }
 
 export interface InvestigateAction extends BaseAction<"investigate"> {
+  signalId?: string;
   question: string;
   context?: string;
 }
@@ -383,6 +384,7 @@ async function runAction(
       dispatchHorizonAskSubmit({
         title: action.label,
         q: action.question,
+        signalId: action.signalId,
         context: action.context,
       });
       return;

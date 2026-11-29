@@ -17,7 +17,6 @@ const SECTIONS: Section[] = [
   { icon: "queue", id: "priority", label: "Priority queue" },
   { icon: "calendar", id: "arc", label: "Today's arc" },
   { icon: "write", id: "drafts", label: "Draft actions" },
-  { icon: "activity", id: "activity", label: "Activity" },
 ];
 
 export function SectionRail() {

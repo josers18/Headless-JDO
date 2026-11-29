@@ -1,6 +1,7 @@
 "use client";
 import { dispatchAction } from "@/lib/client/actions/registry";
-import { useBookLabels } from "@/lib/client/useBookLabels";
+import type { Step } from "./ReasoningTrail";
+import { bookCallStep, useBookLabels } from "@/lib/client/useBookLabels";
 import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -201,6 +202,19 @@ export function TodaysArc() {
     return sortArcNodesByStart(base).slice(0, 8);
   }, [arc]);
 
+  const [followUps,setFollowUps]=useState<{tasks:{id:string;title:string;clientId?:string;name?:string;due:string}[];step?:Step;failed?:boolean}>();
+  const needsFollowUps=!!arc && !displayNodes.length && state==="done";
+  useEffect(()=>{
+    setFollowUps(undefined);
+    if (!needsFollowUps) return;
+    const controller=new AbortController();
+    fetch("/api/arc/follow-ups",{signal:controller.signal}).then(async response=>{
+      if (!response.ok) throw Error("Task read failed");
+      const data=await response.json();
+      if (!controller.signal.aborted) setFollowUps({tasks:data.tasks,step:bookCallStep(data.call)});
+    }).catch(()=>{if(!controller.signal.aborted)setFollowUps({tasks:[],failed:true});});
+    return ()=>controller.abort();
+  },[needsFollowUps]);
   const {labels,steps:labelSteps}=useBookLabels(displayNodes.map(arcRowClientId));
   const selected = useMemo(
     () => displayNodes.find((x) => x.id === selectedId) ?? null,
@@ -424,22 +438,18 @@ export function TodaysArc() {
         </details></div>
       )}
 
-      {!isLoading &&
-        arc &&
-        arc.nodes.length === 0 &&
-        weekNodes.length === 0 &&
-        monthNodes.length === 0 &&
-        !(arc.recommended_windows && arc.recommended_windows.length > 0) && (
-          <p className="mt-6 max-w-prose text-[14px] italic leading-relaxed text-text-muted">
-            Nothing on the calendar for the rest of today. Pull to refresh after
-            you update Salesforce, or sign in again if the session expired.
-          </p>
-        )}
+      {needsFollowUps && <div className="arc-followups">
+        <p>No calendar items scheduled for today.</p>
+        {[...weekNodes,...monthNodes].filter(isArcNodePayload).slice(0,full?undefined:2).map(node=><div className="row arc-entry" key={node.id}><StudyGlyph kind="calendar"/><div><small>Upcoming · {new Date(node.start).toLocaleDateString()}</small><strong>{node.title}</strong></div></div>)}
+        {followUps?.tasks.length ? <h3>Follow-ups due</h3> : null}
+        {followUps?.tasks.map(task=><div className="row arc-entry" key={task.id}><StudyGlyph kind="task"/><div><small>Due {task.due}</small><strong>{task.title}</strong>{task.clientId && <button className="profile-link" onClick={()=>setSheet({clientId:task.clientId!,name:task.name})}>{task.name || "View relationship"}</button>}</div>{task.clientId && <div className="arc-actions"><button onClick={()=>void dispatchAction({kind:"prep",label:"Prep",clientId:task.clientId!,clientName:task.name,meetingHint:task.title})}>Prep</button></div>}</div>)}
+        {!followUps ? <p role="status">Checking Salesforce follow-ups…</p> : followUps.failed ? <p>Salesforce follow-ups are unavailable.</p> : !followUps.tasks.length && <p>No outstanding tasks due through today.</p>}
+      </div>}
 
       {(steps.length > 0 || labelSteps.length > 0 || iterationUsage.length > 0 || !!usage) && (
         <div className="mt-6">
           <ReasoningTrail component="Today’s arc" inferenceMeta={inferenceMeta}
-            steps={[...steps,...labelSteps]}
+            steps={[...steps,...labelSteps,...(followUps?.step?[followUps.step]:[])]}
             usage={usage} iterationUsage={iterationUsage}
             defaultOpen={false}
           />

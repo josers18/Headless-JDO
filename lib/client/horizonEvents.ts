@@ -14,6 +14,7 @@ export const HORIZON_FOCUS_CLIENT = "horizon:focus-client";
 export const HORIZON_SIGN_OUT = "horizon:sign-out";
 
 export type HorizonAskSubmitDetail = {
+  signalId?: string;
   q: string;
   title?: string;
   messages?: import("@/types/ask-thread").AskThreadMessage[];

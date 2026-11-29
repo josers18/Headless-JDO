@@ -1,4 +1,3 @@
-import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 import { MorningBrief } from "@/components/horizon/MorningBrief";
 import { TodaysArc } from "@/components/horizon/TodaysArc";
 import { PriorityQueue } from "@/components/horizon/PriorityQueue";
@@ -6,8 +5,6 @@ import { PortfolioPulse } from "@/components/horizon/PortfolioPulse";
 import { PreDraftedActions } from "@/components/horizon/PreDraftedActions";
 import { SignalFeed } from "@/components/horizon/SignalFeed";
 import { SectionInsight } from "@/components/horizon/SectionInsight";
-import { AgentLog } from "@/components/horizon/AgentLog";
-import { TokenSpendPanel } from "@/components/horizon/TokenSpendPanel";
 import { getBankerMenuProfile } from "@/lib/salesforce/token";
 import { PulseStrip } from "@/components/horizon/PulseStrip";
 import { HorizonSignedIn } from "@/components/horizon/HorizonSignedIn";
@@ -39,7 +36,6 @@ export default async function HorizonHome() {
                 <section id="queue" className="panel"><PriorityQueue/><SectionInsight section="priority" label="Priority queue"/></section>
                 <section id="arc" className="panel"><TodaysArc/></section>
                 <section id="drafts" className="panel"><PreDraftedActions/><SectionInsight section="drafts" label="Pre-drafted actions"/></section>
-                <div id="session" className="panel" data-horizon-section="activity"><h2><StudyGlyph kind="activity"/>Session activity</h2><AgentLog/><TokenSpendPanel/></div>
               </div></div>
             </InsightsBatchProvider>
             </SectionContentPresenceProvider>

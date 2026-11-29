@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { AgentLog } from "./AgentLog";
+import { TokenSpendPanel } from "./TokenSpendPanel";
 import { Activity, Radio, X } from "lucide-react";
 import { ProviderIcon, runModelNames } from "./ProviderIcon";
 import { TraceDetails, TrailRow } from "./ReasoningTrail";
@@ -10,7 +12,7 @@ export function LiveModelTelemetry({open,close}:{open:boolean;close:()=>void}){
   useEffect(startTelemetry,[]);
   const ref=useRef<HTMLElement>(null);
   const closer=useRef<HTMLButtonElement>(null);
-  const [view,setView]=useState<"runs"|"models"|"wire">("runs");
+  const [view,setView]=useState<"runs"|"models"|"wire"|"activity">("runs");
   useEffect(()=>{
     const panel=ref.current;
     if(!open || !panel)return;
@@ -26,9 +28,9 @@ export function LiveModelTelemetry({open,close}:{open:boolean;close:()=>void}){
   return <aside ref={ref} id="site-telemetry" aria-label="Live model telemetry" className="site-telemetry component-trace">
     <div className="site-telemetry-head"><div><small><Radio size={14}/> Live · This session</small><h2>Model telemetry</h2></div>
       <button ref={closer} aria-label="Close telemetry" className="drawer-x" onClick={close}><X size={24}/></button></div>
-    <nav aria-label="Telemetry views">{(["runs","models","wire"] as const).map(key=><button key={key} aria-pressed={view===key}
-      onClick={()=>setView(key)}>{key==="runs"?"Runs":key==="models"?"Models":"Backend calls"}</button>)}</nav>
-    <TelemetryBody view={view}/>
+    <nav aria-label="Telemetry views">{(["runs","models","wire","activity"] as const).map(key=><button key={key} aria-pressed={view===key}
+      onClick={()=>setView(key)}>{key==="runs"?"Runs":key==="models"?"Models":key==="activity"?"Activity":"Backend calls"}</button>)}</nav>
+    {view==="activity" ? <div className="telemetry-scroll"><h3>Session activity</h3><AgentLog/><TokenSpendPanel/></div> : <TelemetryBody view={view}/>}
   </aside>;
 }
 

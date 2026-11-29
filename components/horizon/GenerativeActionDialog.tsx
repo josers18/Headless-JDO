@@ -51,7 +51,7 @@ function ActionResult({request,close}:{request:Request;close:()=>void}){
     const el=dialog.current!;
     if(!el.open)el.showModal();
     const prep="clientId" in detail;
-    const body=prep?detail:{messages:[...(detail.messages??[]),{role:"user",content:detail.q}],context:detail.context,source:detail.fromGhost?"ghost":undefined};
+    const body=prep?detail:{messages:[...(detail.messages??[]),{role:"user",content:detail.q}],context:detail.context,signalId:detail.signalId,source:detail.fromGhost?"ghost":undefined};
     void start(prep?"/api/prep":"/api/ask",body,{description:prep?title+" · "+(detail.clientName||detail.clientId):detail.q,onUsage:bumpLive,onThreadSnapshot:messages=>{history.current=messages;}});
     return ()=>{cancel();};
   },[attempt,request,start,cancel,bumpLive,detail,title]);

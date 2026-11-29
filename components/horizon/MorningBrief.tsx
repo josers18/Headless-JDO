@@ -84,10 +84,17 @@ function normalizeLifeEvents(raw: unknown): BriefLifeEventRow[] | undefined {
 }
 
 function coerceBriefItem(it: BriefItem): BriefItem {
+  const original = plainText(it.headline).trim();
+  const datedEvent = /^(.+?)\s*[-–—]\s*\d{4}-\d{2}-\d{2}$/.exec(original);
+  const client = plainText(it.client_name).trim();
+  const headline = datedEvent && client
+    ? (datedEvent[1]?.toLowerCase() === "job" ? "Check in with " + client + " about their work" :
+      client + " · Follow up on " + datedEvent[1]?.toLowerCase())
+    : original;
   return {
     ...it,
     conversation_opener:plainText(it.conversation_opener).trim() || undefined,
-    headline: plainText(it.headline as unknown),
+    headline,
     why: plainText(it.why as unknown),
     suggested_action: plainText(it.suggested_action as unknown),
     client_id:
@@ -383,7 +390,7 @@ export function MorningBrief() {
             />
           </p>
           <div className="actions">
-            <button type="button" className="primary" onClick={()=>void dispatchAction({kind:"draft_call",label:"Prepare a Call",clientId:heroItem.client_id,clientName:heroItem.client_name,reason:heroItem.why || heroItem.headline})}><StudyGlyph kind="call"/>Prepare a Call</button>
+            <button type="button" className="primary" disabled={!heroItem.client_id} onClick={()=>heroItem.client_id && void dispatchAction({kind:"prep",label:"Prepare a Call",clientId:heroItem.client_id,clientName:heroItem.client_name,meetingHint:heroItem.why || heroItem.headline})}><StudyGlyph kind="call"/>Prepare a Call</button>
             <button type="button" disabled={!heroItem.client_id} aria-expanded={!!contactsId && contactsId===heroItem.client_id} onClick={()=>setContactsId(id=>id===heroItem.client_id?null:heroItem.client_id ?? null)}>View Contacts</button>
             <button type="button" onClick={onSnooze}>Snooze 1 Hour</button>
           </div>

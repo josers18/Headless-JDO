@@ -22,6 +22,7 @@ export function primaryActionForSignal(signal: Signal): SignalRowPrimary {
       aria: "Review opportunity",
       action: {
         kind: "investigate",
+        signalId:signal.id,
         label: "Review",
         question: `Review this new opportunity signal: "${signal.summary}". What changed in CRM, and what is the recommended next step?`,
         context: cid ? `Client id: ${cid}` : undefined,
@@ -34,6 +35,7 @@ export function primaryActionForSignal(signal: Signal): SignalRowPrimary {
       aria: "Review stage change",
       action: {
         kind: "investigate",
+        signalId:signal.id,
         label: "Review",
         question: `Review this pipeline update: "${signal.summary}". Who owns the next step and by when?`,
         context: cid ? `Client id: ${cid}` : undefined,
@@ -59,6 +61,7 @@ export function primaryActionForSignal(signal: Signal): SignalRowPrimary {
       aria: "Log outcome",
       action: {
         kind: "investigate",
+        signalId:signal.id,
         label: "Log outcome",
         question: `Task completion signal: "${signal.summary}". Suggest a one-line outcome log for the banker.`,
         context: cid ? `Client id: ${cid}` : undefined,
@@ -71,6 +74,7 @@ export function primaryActionForSignal(signal: Signal): SignalRowPrimary {
       aria: "Acknowledge case",
       action: {
         kind: "investigate",
+        signalId:signal.id,
         label: "Acknowledge",
         question: `Case signal: "${signal.summary}". Summarize severity and the first acknowledgement step.`,
         context: cid ? `Client id: ${cid}` : undefined,
@@ -124,6 +128,7 @@ export function primaryActionForSignal(signal: Signal): SignalRowPrimary {
     aria: "Why",
     action: {
       kind: "investigate",
+        signalId:signal.id,
       label: "Why?",
       question: `Investigate this signal: "${signal.summary}". What is the context, and what should I do next?`,
       context: cid ? `Client id: ${cid}` : undefined,

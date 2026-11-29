@@ -13,6 +13,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type AskBody = {
+  signalId?: string;
   messages?: unknown;
   q?: string;
   context?: string;
@@ -91,6 +92,7 @@ export async function POST(req: NextRequest) {
       userId: bankerUserId,
       sessionId,
       route: "ask",
+      signalId: typeof body.signalId === "string" && /^(500|00T|006)[a-zA-Z0-9]{12}(?:[a-zA-Z0-9]{3})?$/.test(body.signalId) ? body.signalId : undefined,
       maxIterations: 12,
       forceFirstToolCall,
       routeHint: fromGhostClick ? "ghost-ask" : undefined,

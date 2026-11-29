@@ -326,6 +326,7 @@ function SignalRow({
               e.stopPropagation();
               void dispatchAction({
                 kind: "investigate",
+        signalId:signal.id,
                 label: "Why?",
                 question: `Investigate this signal: "${signal.summary}". What is the context from unified data and CRM, and what should I do next?`,
                 context: signal.client_id

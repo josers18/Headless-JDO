@@ -33,6 +33,7 @@ import { recordTokenUsage } from "@/lib/db/tokenUsage";
 export type { InferenceBackend } from "./inferenceClients";
 
 export interface RunAgentInput {
+  signalId?: string;
   system: string;
   messages: ChatCompletionMessageParam[];
   salesforceToken: string;
@@ -222,7 +223,7 @@ export async function runAgentWithMcp(
       try {
         result=withInferenceBackend(await runOnce("models"),"models");
       } catch (error) {
-        if (input.route !== "prep" || !(error instanceof Error) || !error.message.includes("did not request the required data")) throw error;
+        if (!(input.route === "prep" || (input.route === "ask" && input.signalId)) || !(error instanceof Error) || !/(did not request the required data|returned an empty answer)/i.test(error.message)) throw error;
         input.onEvent?.({type:"provider_progress",text:"Reading account records directly for the selected model…"});
         result=await coworkerDashboard(input,selected.model);
       }
