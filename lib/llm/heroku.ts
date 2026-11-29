@@ -104,6 +104,7 @@ export interface AgentEvent {
 }
 
 export interface AgentRunArgs {
+  modelOverride?:string;
   system: string;
   /** Conversation seed without the system message (system is prepended here). */
   messages: ChatCompletionMessageParam[];
@@ -668,8 +669,8 @@ export async function runAgent(args: AgentRunArgs): Promise<AgentRunResult> {
   } = args;
 
   const selected=inferenceBackend==="models"?await workspaceRuntime():null;
-  const client = selected?salesforceModelClient(selected.model):openAiClientFor(inferenceBackend);
-  const model = selected?.model??modelIdFor(inferenceBackend);
+  const client = selected?salesforceModelClient(args.modelOverride ?? selected.model):openAiClientFor(inferenceBackend);
+  const model = args.modelOverride ?? selected?.model??modelIdFor(inferenceBackend);
 
   const toolDefs = await registry.listAllTools();
   // Tool-list filtering based on what the caller pre-loaded:

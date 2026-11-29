@@ -1,3 +1,4 @@
+import { bedrockModels } from "@/lib/inference/bedrock";
 import { ObservatoryShell } from "@/components/horizon/ObservatoryShell";
 import { getBankerMenuProfile } from "@/lib/salesforce/token";
 import { Suspense } from "react";
@@ -22,7 +23,7 @@ export default async function BankerLayout({
   if (signedIn) {
     const jar=await cookies();
     const runtime=jar.get("hz-runtime")?.value;
-    return <SessionUsageProvider><ObservatoryStyles/><ObservatoryShell mode={runtime==="models"||runtime==="coworker"?runtime:"horizon"} model={jar.get("hz-model")?.value||""} banker={await getBankerMenuProfile()}><Suspense fallback={null}>{children}</Suspense></ObservatoryShell></SessionUsageProvider>;
+    return <SessionUsageProvider><ObservatoryStyles/><ObservatoryShell bedrockChoices={bedrockModels()} mode={runtime==="models"||runtime==="coworker"?runtime:"horizon"} model={jar.get("hz-model")?.value||""} banker={await getBankerMenuProfile()}><Suspense fallback={null}>{children}</Suspense></ObservatoryShell></SessionUsageProvider>;
   }
   return <><ObservatoryStyles/><SignInBanner/></>;
 }

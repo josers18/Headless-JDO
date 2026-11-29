@@ -234,7 +234,7 @@ export async function* runAnalyzeAgent(
         inflightCalls.set(0,{id:crypto.randomUUID(),name:"analyze_data",argsJson:JSON.stringify({targetEntityType:"sdm",targetEntityIdOrApiName:options.semanticModel,utterance:bankerQuestion})});
         stopReason="tool_calls";
       } else for await (const ev of streamHeroku({
-        tier: "reasoning",
+        surface:"analyze", tier: "reasoning",
         system,
         messages,
         tools: toolDefs.length > 0 ? toolDefs : undefined,

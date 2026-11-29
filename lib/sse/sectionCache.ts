@@ -22,7 +22,8 @@
  * blocks the request.
  */
 
-import { workspaceRuntime, workspaceConnection } from "@/lib/salesforce/workspaceRuntime";
+import { usesBedrock } from "@/lib/inference/bedrock";
+import { bedrockSectionModel, workspaceRuntime, workspaceConnection } from "@/lib/salesforce/workspaceRuntime";
 import { getRedis } from "@/lib/redis";
 import type { SseEvent } from "@/lib/sse/stream";
 import { log } from "@/lib/log";
@@ -64,8 +65,9 @@ async function buildKey(
   bankerUserId: string,
   localDay: string
 ): Promise<string> {
-  const r=await workspaceRuntime();
+  const r=await workspaceRuntime(route);
   if(r){const grant=await workspaceConnection();return [KEY_PREFIX,r.mode,r.model,grant.user,route,localDay].join(":");}
+  if(usesBedrock()) return [KEY_PREFIX,"bedrock",await bedrockSectionModel(route),bankerUserId,route,localDay].join(":");
   return `${KEY_PREFIX}:${route}:${bankerUserId}:${localDay}`;
 }
 

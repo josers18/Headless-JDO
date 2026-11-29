@@ -2,6 +2,7 @@
 
 import { dispatchHorizonAskSubmit } from "@/lib/client/horizonEvents";
 import { useFollowOutput } from "./useFollowOutput";
+import { effectiveModel,parseModelPreferences } from "@/lib/sectionModels";
 import {MarkdownView} from "./MarkdownView";
 import { observeTurn } from "@/lib/client/turnTelemetry";
 import { useEffect, useState } from "react";
@@ -35,7 +36,8 @@ export function SalesforceConversation({ mode }: { mode: Mode }) {
         if (res.status === 401) setConnect(true);
         if (!res.ok) throw new Error(data.error);
         setModels(data.models);
-        const saved = decodeURIComponent(document.cookie.match(/(?:^|; )hz-model=([^;]*)/)?.[1] || "");
+        const prefs=decodeURIComponent(document.cookie.match(/(?:^|; )hz-models-models=([^;]*)/)?.[1] || "");
+        const saved = effectiveModel(parseModelPreferences(prefs),"ask") || decodeURIComponent(document.cookie.match(/(?:^|; )hz-model=([^;]*)/)?.[1] || "");
         setModel(data.models.some((m:ModelChoice)=>m.id===saved)?saved:data.models[0]?.id ?? "");
         if (!data.models.length) setError("No enabled chat models are visible to this user.");
       } catch (e) {

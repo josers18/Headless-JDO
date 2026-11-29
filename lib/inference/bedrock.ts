@@ -9,6 +9,11 @@ export function bedrockModel(): string {
   return process.env.BEDROCK_MODEL_ID || "us.openai.gpt-5.6-terra";
 }
 
+export function bedrockModels() {
+  const configured = process.env.BEDROCK_MODEL_IDS?.split(",").map(id=>id.trim()).filter(Boolean);
+  return [...new Set([bedrockModel(),...(configured ?? ["openai.gpt-oss-120b-1:0","openai.gpt-oss-20b-1:0"])])];
+}
+
 let client: OpenAI | undefined;
 
 export function bedrockBaseURL(): string {

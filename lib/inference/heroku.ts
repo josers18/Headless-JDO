@@ -20,7 +20,7 @@ import { observeBackend } from "@/lib/serverActivity";
  * don't have to know the underlying SDK. See {@link HerokuInferenceEvent}.
  */
 
-import { workspaceRuntime,workspaceConnection,searchAnswer } from "@/lib/salesforce/workspaceRuntime";
+import { bedrockSectionModel,workspaceRuntime,workspaceConnection,searchAnswer } from "@/lib/salesforce/workspaceRuntime";
 import { salesforceModelClient } from "./salesforceClient";
 import { bedrockClient, bedrockModel, samplingParams, usesBedrock } from "./bedrock";
 import OpenAI from "openai";
@@ -161,8 +161,8 @@ export function isTierConfigured(tier: HerokuInferenceTier): boolean {
 export async function inferHeroku(
   params: HerokuInferenceParams
 ): Promise<HerokuInferenceResult> {
-  const selected=await workspaceRuntime();
-  const modelId=selected?.model??clientFor(params.tier).modelId;
+  const selected=await workspaceRuntime(params.surface);
+  const modelId=selected?.model??(usesBedrock()?await bedrockSectionModel(params.surface):clientFor(params.tier).modelId);
   const backend=selected?.mode??(usesBedrock()?"bedrock":"heroku");
   const fields:Record<string,unknown>={model:modelId,backend,endpoint:selected || usesBedrock() ? inferenceEndpoint(backend,modelId) : undefined};
   return observeBackend("Background inference",params.surface??"Model completion",fields,async()=>{
@@ -223,7 +223,7 @@ export async function inferHeroku(
 export async function* streamHeroku(
   params: HerokuInferenceParams
 ): AsyncGenerator<HerokuInferenceEvent, void, unknown> {
-  const selected=await workspaceRuntime();
+  const selected=await workspaceRuntime(params.surface);
   if(selected?.mode==="coworker"){
     const {bearer,instance}=await workspaceConnection();
     const history=params.messages.filter(m=>m.role==="user"||m.role==="assistant").slice(-8);
@@ -234,7 +234,7 @@ export async function* streamHeroku(
     yield {type:"usage",model:selected.model,inputTokens:estimateTokens(q),outputTokens:estimateTokens(text),exact:false};
     yield {type:"done",stopReason:"stop"};return;
   }
-  const { client, modelId } = selected?{client:salesforceModelClient(selected.model),modelId:selected.model}:clientFor(params.tier);
+  const { client, modelId } = selected?{client:salesforceModelClient(selected.model),modelId:selected.model}:usesBedrock()?{client:bedrockClient(),modelId:await bedrockSectionModel(params.surface)}:clientFor(params.tier);
 
   const messages: ChatCompletionMessageParam[] = params.system
     ? [{ role: "system", content: params.system }, ...params.messages]

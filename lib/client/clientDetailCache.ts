@@ -80,4 +80,4 @@ export function clearClientDetailCache(): void {
   }
 }
 
-function runtimeKey(){return STORAGE_KEY+":"+(document.cookie.match(/(?:^|; )hz-runtime=([^;]+)/)?.[1]??"horizon")+":"+(document.cookie.match(/(?:^|; )hz-model=([^;]+)/)?.[1]??"");}
+function runtimeKey(){return STORAGE_KEY+":"+document.documentElement.dataset.telemetryScope+":"+(document.cookie.match(/(?:^|; )hz-runtime=([^;]+)/)?.[1]??"horizon")+":"+(document.cookie.match(/(?:^|; )hz-model=([^;]+)/)?.[1]??"");}

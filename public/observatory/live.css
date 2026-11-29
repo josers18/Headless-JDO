@@ -200,3 +200,6 @@ body dialog.generation-result:modal {position:fixed;inset:0;margin:auto;width:mi
  body.telemetry-open.feed-open .obs-shell {height:36dvh}
  body.telemetry-open.feed-open #ask-popout {bottom:calc(64dvh + 8px)}
 }
+.obs-dialog .section-models{display:grid;gap:.7rem;min-width:0}
+.obs-dialog .section-models label:has(select){display:grid;grid-template-columns:minmax(8rem,1fr) minmax(0,1.6fr);align-items:center;gap:.8rem}
+.obs-dialog .section-models select{width:100%;min-width:0}

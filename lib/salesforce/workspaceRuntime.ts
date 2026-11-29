@@ -1,3 +1,5 @@
+import { parseModelPreferences,effectiveModel } from "@/lib/sectionModels";
+import { bedrockModel,bedrockModels,usesBedrock } from "@/lib/inference/bedrock";
 import { readAgentReply, type AgentProgress } from "./agentStream";
 import { rememberUsage } from "@/lib/salesforce/usageLookup";
 import { cookies } from "next/headers";
@@ -5,7 +7,14 @@ import { RuntimeAccessError, runtimeGrant } from "./runtimeGrant";
 import { ensureFreshToken } from "./token";
 import { agentRequest, startAgentSession } from "./agentApi";
 
-export async function workspaceRuntime() {
+export async function bedrockSectionModel(section?:string) {
+  let model:string;
+  try {
+    model=effectiveModel(parseModelPreferences((await cookies()).get("hz-models-horizon")?.value),section);
+  } catch { return bedrockModel(); }
+  return usesBedrock() && bedrockModels().includes(model) ? model : bedrockModel();
+}
+export async function workspaceRuntime(section?:string) {
   // Maintenance jobs also call the inference library without an HTTP request.
   let jar;
   try {
@@ -16,7 +25,7 @@ export async function workspaceRuntime() {
   const mode = jar.get("hz-runtime")?.value;
   if (mode !== "coworker" && mode !== "models") return null;
   const model =
-    mode === "coworker" ? "Search Agent" : jar.get("hz-model")?.value;
+    mode === "coworker" ? "Search Agent" : effectiveModel(parseModelPreferences(jar.get("hz-models-models")?.value), section) || jar.get("hz-model")?.value;
   if (!model || (mode === "models" && !/^[\w]{1,200}$/.test(model)))
     throw Error("Choose a Salesforce model in workspace settings.");
   return { mode, model } as const;

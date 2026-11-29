@@ -189,7 +189,7 @@ export async function* runAskDataAgent(
     const modelStarted = Date.now();
     try {
       for await (const ev of streamHeroku({
-        tier: "reasoning",
+        surface:"ask-data", tier: "reasoning",
         system,
         messages,
         tools: toolDefs.length > 0 ? toolDefs : undefined,

@@ -8,7 +8,7 @@
 
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { coworkerDashboard } from "@/lib/salesforce/coworkerDashboard";
-import { workspaceRuntime } from "@/lib/salesforce/workspaceRuntime";
+import { bedrockSectionModel, workspaceRuntime } from "@/lib/salesforce/workspaceRuntime";
 import { connectMcpClients } from "@/lib/mcp/client";
 import { runAgent, type AgentEvent, type AgentRunResult } from "./heroku";
 import type { McpServerName } from "@/types/horizon";
@@ -100,7 +100,8 @@ function withInferenceBackend(
 export async function runAgentWithMcp(
   input: RunAgentInput
 ): Promise<RunAgentOutput> {
-  const selected=await workspaceRuntime();
+  const selected=await workspaceRuntime(input.route);
+  const chosenModel=selected?.model ?? (resolveInferenceBackend(input)==="bedrock" ? await bedrockSectionModel(input.route) : undefined);
   if(selected?.mode==="coworker" && input.route!=="approved-action"){
     const started=Date.now(),out=await coworkerDashboard(input);
     if(out.iterations){input.onEvent?.({type:"usage_meta",usage:{...out.usage,durationMs:Date.now()-started,turns:out.iterations}});void recordTokenUsage({userId:input.userId??"unknown",sessionId:input.sessionId??"unknown",route:input.route??input.routeHint??"coworker",model:out.usage.model,inputTokens:out.usage.inputTokens,outputTokens:out.usage.outputTokens,exact:false,toolCalls:out.toolCalls.length,durationMs:Date.now()-started}).catch(()=>{});}
@@ -163,8 +164,9 @@ export async function runAgentWithMcp(
       : input.system;
 
   const runOnce = (backend: InferenceBackend) => {
-    input.onEvent?.({type:"inference_meta",inference:{backend,model:selected?.model??modelIdFor(backend)}});
+    input.onEvent?.({type:"inference_meta",inference:{backend,model:chosenModel??modelIdFor(backend)}});
     return runAgent({
+      modelOverride:chosenModel,
       system: systemWithCatalog,
       messages: input.messages,
       registry,
@@ -216,7 +218,11 @@ export async function runAgentWithMcp(
       result.usage.model=selected.model;
       return afterRun(result);
     }
-    if (requested === "bedrock") return afterRun(withInferenceBackend(await runOnce(requested), requested));
+    if (requested === "bedrock") {
+      const result=withInferenceBackend(await runOnce(requested),requested);
+      result.usage.model=chosenModel ?? result.usage.model;
+      return afterRun(result);
+    }
     if (requested === "onyx") {
       log.info("agent.inference.kimi_only", {
         routeHint: input.routeHint ?? "",

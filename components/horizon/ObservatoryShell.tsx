@@ -1,5 +1,6 @@
 "use client";
 
+import { modelSections, parseModelPreferences, type ModelPreferences } from "@/lib/sectionModels";
 import { telemetryRuntime } from "@/lib/telemetryRuntime";
 import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 import { ClientDetailSheet } from "./ClientDetailSheet";
@@ -25,11 +26,13 @@ const pages = [
 ] as const;
 export function ObservatoryShell({
   mode,
+  bedrockChoices,
   model,
   banker,
   children,
 }: {
   mode: WorkspaceMode;
+  bedrockChoices:string[];
   model: string;
   banker: { name: string; email: string };
   children: React.ReactNode;
@@ -75,10 +78,20 @@ export function ObservatoryShell({
   const [models, setModels] = useState<{ id: string; label: string }[]>([]);
   const [chosen, setChosen] = useState(mode);
   const [choice, setChoice] = useState(model);
+  const [prefs,setPrefs] = useState<ModelPreferences>(()=>parseModelPreferences());
+  const options=chosen==="models"?models:bedrockChoices.map(id=>({id,label:id}));
+  function readPrefs(runtime:WorkspaceMode) {
+    const value=document.cookie.split("; ").find(cookie=>cookie.startsWith("hz-models-"+runtime+"="));
+    return parseModelPreferences(value ? decodeURIComponent(value.slice(value.indexOf("=")+1)) : "");
+  }
+  function selectRuntime(runtime:WorkspaceMode) {
+    const saved=readPrefs(runtime);
+    setChosen(runtime);setPrefs(saved);setError("");
+    setChoice(saved.general || (runtime==="models"?model:(bedrockChoices[0] ?? "")));
+  }
   const [error, setError] = useState("");
   function openSettings() {
-    setChosen(mode);
-    setChoice(model);
+    selectRuntime(mode);
     setError("");
     settings.current?.show();
   }
@@ -107,11 +120,15 @@ export function ObservatoryShell({
   }, [chosen]);
   function apply() {
     if (chosen === "models" && !choice) return;
-    const switched = telemetryRuntime(mode,model) !== telemetryRuntime(chosen,choice || model);
+    const saved=readPrefs(chosen);
+    const next={...prefs,general:choice};
+    const configChanged=chosen!=="coworker" && JSON.stringify(saved)!==JSON.stringify(next);
+    const switched = configChanged || telemetryRuntime(mode,model) !== telemetryRuntime(chosen,choice || model);
     for (const [key, val] of [
       ...(switched ? [["hz-telemetry-run", crypto.randomUUID()]] : []),
       ["hz-runtime", chosen],
-      ["hz-model", choice || model],
+      ...(chosen!=="coworker" ? [["hz-models-"+chosen,JSON.stringify(next)]] : []),
+      ...(chosen==="models" ? [["hz-model",choice]] : []),
     ] as const)
       document.cookie =
         key +
@@ -160,24 +177,31 @@ export function ObservatoryShell({
               <input
                 type="radio"
                 checked={chosen === value}
-                onChange={() => setChosen(value as WorkspaceMode)}
+                onChange={() => selectRuntime(value as WorkspaceMode)}
               />{" "}
               {label}
             </label>
           ))}
         </fieldset>
-        {chosen === "models" && (
-          <label>
-            Model
-            <select value={choice} onChange={(e) => setChoice(e.target.value)}>
-              {models.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
+        {chosen !== "coworker" && <fieldset className="section-models">
+          <legend>Model routing</legend>
+          <label>General model
+            <select value={choice} onChange={e=>setChoice(e.target.value)}>
+              {options.map(m=><option key={m.id} value={m.id}>{m.label}</option>)}
             </select>
           </label>
-        )}
+          <label><input type="checkbox" checked={!prefs.individual} onChange={e=>setPrefs({...prefs,individual:!e.target.checked})}/> Use this model for every section</label>
+          {prefs.individual && Object.entries(modelSections).map(([key,label])=><label key={key}>{label}
+            <select value={prefs.overrides[key] || ""} onChange={e=>{
+              const overrides={...prefs.overrides};
+              if(e.target.value) overrides[key]=e.target.value; else delete overrides[key];
+              setPrefs({...prefs,overrides});
+            }}>
+              <option value="">Use general model</option>
+              {options.map(m=><option key={m.id} value={m.id}>{m.label}</option>)}
+            </select>
+          </label>)}
+        </fieldset>}
         {error && (
           <p role="alert">
             {error} <a href="/api/agent/connect">Reconnect</a>
