@@ -53,11 +53,19 @@ export function PortfolioStages({onCalls}:{onCalls:(steps:Step[])=>void}) {
   const remaining = total-leaders.reduce((sum,row)=>sum+row.total,0);
   const groups = remaining>0 ? [...leaders,{StageName:"Other stages",total:remaining}] : leaders;
   const currencyMark = deal.displayAmount?.match(/^[^\d\s.,+-]+|[^\d\s.,+-]+$/u)?.[0];
-  const leadingAmount = currencyMark && /^[A-Z]{3}$/.test(currencyMark)
-    ? new Intl.NumberFormat("en-US",{style:"currency",currency:currencyMark,notation:"compact",maximumFractionDigits:1}).format(deal.Amount)
-    : (currencyMark || "") + amount.format(deal.Amount);
+  const share = total > 0 && deal.Amount > 0 && deal.Amount <= total ? deal.Amount / total : null;
+  const shareLabel = share !== null && share < .01 ? "<1%" : new Intl.NumberFormat("en-US",{style:"percent"}).format(share ?? 0);
+  const formatAmount = (value:number) => currencyMark && /^[A-Z]{3}$/.test(currencyMark)
+    ? new Intl.NumberFormat("en-US",{style:"currency",currency:currencyMark,notation:"compact",maximumFractionDigits:1}).format(value)
+    : (currencyMark || "") + amount.format(value);
   return <>
-    <p className="big" title={deal.displayAmount}>{leadingAmount}</p>
+    <div className="pulse-headline">
+      <p className="big" title={deal.displayAmount}>{formatAmount(deal.Amount)}</p>
+      {share !== null && <div className="pulse-share">
+        <span className="pulse-share-ring" aria-hidden="true" style={{backgroundImage:`conic-gradient(var(--brand-link,var(--violet)) ${share*100}%,var(--rule) 0)`}}/>
+        <span><b>{shareLabel}</b> of open pipeline</span>
+      </div>}
+    </div>
     <h3><BriefRichText text={deal.Name} clientId={deal.AccountId ?? undefined} clientName={deal.Account?.Name}/></h3>
     {deal.Account && accountUrl && <a className="profile-link" href={accountUrl}>{deal.Account.Name}</a>}
     <p>{deal.StageName} · Due {deal.CloseDate}</p>
@@ -65,9 +73,9 @@ export function PortfolioStages({onCalls}:{onCalls:(steps:Step[])=>void}) {
     <div className="legend">{groups.map(s=><span key={s.StageName}>{s.StageName} {amount.format(s.total)}</span>)}</div>
     <details id="pulse-breakdown"><summary>Inspect stage breakdown</summary><table><thead><tr><th>Stage</th><th>Open amount</th></tr></thead><tbody>{data.stages.map(s=><tr key={s.StageName}><td>{s.StageName}</td><td>{amount.format(s.total)}</td></tr>)}</tbody></table></details>
     <div className="bookmetrics pulse-summary">
-      <div><strong>{currencyMark}{amount.format(total)}</strong><button onClick={()=>{const d=document.querySelector<HTMLDetailsElement>("#pulse-breakdown");if(d)d.open=!d.open}}>Open pipeline</button></div>
-      <div><strong>{data.relationshipCount ?? "—"}</strong><button onClick={()=>{const d=document.querySelector<HTMLDetailsElement>("#pulse-relationships");if(d)d.open=!d.open}}>Relationships</button></div>
-      <div><strong>{data.reviewsDue ?? "—"}</strong><button onClick={()=>void dispatchAction({kind:"investigate",label:"Reviews due",question:"List my open CRM review tasks due today or earlier."})}>Reviews due</button></div>
+      <div><strong>{formatAmount(total)}</strong><button onClick={()=>{const d=document.querySelector<HTMLDetailsElement>("#pulse-breakdown");if(d)d.open=!d.open}}>Open pipeline</button></div>
+      <div><strong>{data.relationshipCount?.toLocaleString("en-US") ?? "—"}</strong><button onClick={()=>{const d=document.querySelector<HTMLDetailsElement>("#pulse-relationships");if(d)d.open=!d.open}}>Relationships</button></div>
+      <div><strong>{data.reviewsDue?.toLocaleString("en-US") ?? "—"}</strong><button onClick={()=>void dispatchAction({kind:"investigate",label:"Reviews due",question:"List my open CRM review tasks due today or earlier."})}>Reviews due</button></div>
     </div>
     {links}{warning}
   </>;
