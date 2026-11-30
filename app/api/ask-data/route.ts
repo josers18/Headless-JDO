@@ -1,3 +1,4 @@
+import {selectedPortfolio} from "@/lib/salesforce/portfolioOwner";
 import { workspaceRuntime } from "@/lib/salesforce/workspaceRuntime";
 import { usesBedrock } from "@/lib/inference/bedrock";
 import { inferenceEndpoint } from "@/lib/sse/stream";
@@ -145,9 +146,10 @@ export async function POST(req: NextRequest) {
       fullFieldsTopCount: 40,
       tailFieldsPerDmo: 30,
     });
-    const systemWithCatalog = dcCatalogSection
+    const viewing=await selectedPortfolio(userId);
+    const systemWithCatalog = (dcCatalogSection
       ? `${ASK_DATA_SYSTEM_PROMPT}\n\n${dcCatalogSection}`
-      : ASK_DATA_SYSTEM_PROMPT;
+      : ASK_DATA_SYSTEM_PROMPT) + (viewing ? "\nScope portfolio reads to the selected Salesforce owner "+viewing.id+"." : "");
     if (cachedDcMetadata) {
       log.info("ask_data.dc_metadata.cache_hit", {
         dmos: cachedDcMetadata.survivingDmos,

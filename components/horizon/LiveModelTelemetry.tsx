@@ -1,4 +1,5 @@
 "use client";
+import {ModelName,ModelNames} from "./ModelName";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AgentLog } from "./AgentLog";
@@ -65,7 +66,7 @@ function TelemetryBody({view}:{view:"runs"|"models"|"wire"}){
       {modelStats(all,prior).map(m=>{
         const count=(n:number)=>m.reported?(m.estimated?"≈ ":"")+n.toLocaleString():m.replays&&!m.runs?"0":"—";
         return <section key={m.model} className="telemetry-model">
-          <header><ProviderIcon model={m.model} size={26}/><strong>{m.model}</strong></header>
+          <header><ProviderIcon model={m.model} size={26}/><strong><ModelName id={m.model}/></strong></header>
           <dl>{[["Total tokens",count(m.input+m.output)],["Input",count(m.input)],["Output",count(m.output)],
             ["Live runs",m.runs],["Turns",m.turns],["Tool calls",m.tools],
             ["Avg. run time",m.timed?(m.latencyMs/m.timed/1000).toFixed(2)+" s":"—"],["Failed runs",m.errors],["Cache replays",m.replays]].map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
@@ -90,7 +91,7 @@ function TelemetryBody({view}:{view:"runs"|"models"|"wire"}){
         const amount=crmOnly ? "0 model tokens" : r.cached ? "0 session tokens" : usage ? (usage.exact?"":"≈ ")+(usage.inputTokens+usage.outputTokens).toLocaleString()+" tokens" : awaiting ? "Usage pending" : "Tokens unreported";
         return <details className="telemetry-run" key={r.id}><summary>
         <span className="run-model-marks">{names.length ? names.map(model=><ProviderIcon key={model} model={model} size={20}/>) : <Activity size={18}/>}</span>
-        <span className="run-identity"><strong>#{r.number} · {r.surface}</strong><small>{new Date(r.started).toLocaleTimeString()} · {names.join(" · ")||(r.status==="Running"?"In progress":"Model unreported")}</small></span>
+        <span className="run-identity"><strong>#{r.number} · {r.surface}</strong><small>{new Date(r.started).toLocaleTimeString()} · {names.length?<ModelNames ids={names}/>:(r.status==="Running"?"In progress":"Model unreported")}</small></span>
         <span className="run-outcome"><small>{r.cached?"Cache replay · ":""}{r.status}</small><b>{amount}</b></span>
         <span className="run-description">{runDescription(r)}{awaiting && <small>{expired ? " · Salesforce usage unavailable" : r.lookup === "retry" ? " · Retrying Data 360" : r.lookup === "unavailable" ? " · Waiting for a Salesforce usage reference" : " · Awaiting Data 360 usage"}</small>}{r.firstReport && <small> · Retrieved from Data 360 at {time(r.firstReport)}</small>}</span></summary>
         <TraceDetails steps={r.steps} usage={r.usage} iterationUsage={r.iterations} inferenceMeta={r.meta} durationMs={r.latency} turns={r.turns}

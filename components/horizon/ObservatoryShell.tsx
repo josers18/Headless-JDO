@@ -12,6 +12,7 @@ import { X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { WorkspaceAsk } from "./WorkspaceAsk";
+import { PortfolioSwitcher } from "./PortfolioSwitcher";
 import { UserMenu } from "./UserMenu";
 
 export type WorkspaceMode = "horizon" | "coworker" | "models";
@@ -165,7 +166,7 @@ export function ObservatoryShell({
           <button data-open-telemetry aria-expanded={telemetry} aria-controls="site-telemetry" onClick={() => {setMenu(false);setTelemetry(v=>!v);}}><StudyGlyph kind="pipeline"/>Telemetry</button>
           <button aria-label="Settings" onClick={() => {setMenu(false);openSettings();}}><span className="cog" aria-hidden="true">⚙</span>Settings</button>
         </nav>
-        <div className="controls"><WorkspaceAsk runtime={mode} label={labels[mode]} />
+        <div className="controls"><PortfolioSwitcher/><WorkspaceAsk runtime={mode} label={labels[mode]} />
           <button data-theme-open aria-label="Theme and branding">Theme</button><UserMenu bankerName={banker.name} bankerEmail={banker.email}/></div>
       </header>
       {children}

@@ -1,3 +1,4 @@
+import { selectedPortfolio } from "@/lib/salesforce/portfolioOwner";
 import { NextRequest } from "next/server";
 import { ensureFreshToken, getSessionId } from "@/lib/salesforce/token";
 import { runAgentWithMcp } from "@/lib/llm/provider";
@@ -17,8 +18,9 @@ export async function GET(req: NextRequest) {
   if (!token) return new Response("unauthenticated", { status: 401 });
   const bypass = req.nextUrl.searchParams.get("refresh") === "1";
 
+  const viewing=await selectedPortfolio(token.user_id);
   const bankerUserId =
-    token.user_id ?? optionalEnv("DEMO_BANKER_USER_ID", "unknown");
+    viewing?.id ?? token.user_id ?? optionalEnv("DEMO_BANKER_USER_ID", "unknown");
   const sessionId = await getSessionId();
   const bankerTz = optionalEnv("DEMO_BANKER_TZ", "America/New_York");
 
@@ -41,7 +43,7 @@ export async function GET(req: NextRequest) {
           },
         ],
         salesforceToken: token.access_token,
-        userId: bankerUserId,
+        userId: token.user_id ?? bankerUserId,
         sessionId,
         route: "arc",
         maxIterations: 6,

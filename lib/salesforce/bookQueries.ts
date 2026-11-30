@@ -5,11 +5,13 @@ import { observeBackend } from "@/lib/serverActivity";
 import { ensureFreshToken } from "./token";
 import { runtimeGrant, RuntimeAccessError } from "./runtimeGrant";
 
+import { selectedPortfolio } from "./portfolioOwner";
+
 export async function bookQueries(build: (user: string) => string[]) {
   const banker = await ensureFreshToken();
   if (!banker?.user_id || !/^005\w{12}(?:\w{3})?$/.test(banker.user_id))
     throw new RuntimeAccessError(401, "Sign in to read your book.");
-  const queries = build(banker.user_id);
+  const queries = build((await selectedPortfolio(banker.user_id))?.id ?? banker.user_id);
   const grant = await runtimeGrant(banker).catch(() => null);
   const client = new Client({name:"Horizon", version:"1"});
   const server = grant ? "Salesforce REST" : "salesforce_crm";

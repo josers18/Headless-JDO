@@ -6,5 +6,5 @@ export function telemetryRuntime(mode?: string, model?: string) {
 
 export function telemetryRunScope(jar: {get(name:string): {value:string} | undefined}) {
   return [telemetryRuntime(jar.get("hz-runtime")?.value, jar.get("hz-model")?.value),
-    jar.get("hz-telemetry-run")?.value ?? ""];
+    jar.get("hz-telemetry-run")?.value ?? "",jar.get("hz-portfolio")?.value ?? ""];
 }

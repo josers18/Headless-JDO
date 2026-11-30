@@ -1,3 +1,4 @@
+import { selectedPortfolio } from "./portfolioOwner";
 import { salesforceModelClient } from "@/lib/inference/salesforceClient";
 import { observeBackend } from "@/lib/serverActivity";
 import { searchAnswer, workspaceConnection } from "./workspaceRuntime";
@@ -33,7 +34,9 @@ export async function coworkerDashboard(
   input: RunAgentInput,
   sectionModel?: string,
 ): Promise<RunAgentOutput> {
-  const { instance, bearer, user } = await workspaceConnection();
+  const { instance, bearer, user:actor } = await workspaceConnection();
+  const viewing=await selectedPortfolio(actor);
+  const user=viewing?.id ?? actor;
   const route = input.route ?? input.routeHint;
   let account = input.accountId;
   if (!/^005\w{12}(?:\w{3})?$/.test(user))
@@ -122,14 +125,14 @@ export async function coworkerDashboard(
   async function ask(q: string) {
     const callId = crypto.randomUUID(), startedAt = Date.now();
     if (sectionModel) return ""; // Generate after the CRM reads have returned.
-    question = q;
+    question = viewing ? q + "\nLimit portfolio data to Salesforce owner "+user+" ("+viewing.name+")." : q;
     input.onEvent?.({
       type: "tool_use", callId,
       server: "search_agent",
       tool: "Search Agent conversation",
       input: { question },
     });
-    answer = await searchAnswer(bearer, instance, q, event => {
+    answer = await searchAnswer(bearer, instance, question, event => {
       if (event.type === "progress" || route === "prep" || route === "client")
         input.onEvent?.({type:event.type === "progress" ? "provider_progress" : event.type === "chunk" ? "provider_chunk" : "provider_reset",text:event.text});
     });

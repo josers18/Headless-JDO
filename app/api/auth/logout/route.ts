@@ -28,6 +28,7 @@ export async function GET(req: NextRequest) {
   const origin = publicOrigin(req);
   await clearTokenCookie();
   const jar = await cookies();
+  jar.delete("hz-portfolio");
   jar.delete("hz_oauth_state");
   jar.delete("hz_oauth_verifier");
   return NextResponse.redirect(new URL("/", origin));

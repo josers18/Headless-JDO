@@ -1,3 +1,4 @@
+import { selectedPortfolio } from "@/lib/salesforce/portfolioOwner";
 import { NextRequest } from "next/server";
 import { ensureFreshToken, getSessionId, resolveBankerDisplayName } from "@/lib/salesforce/token";
 import { runAgentWithMcp } from "@/lib/llm/provider";
@@ -32,7 +33,8 @@ export async function POST(req: NextRequest) {
   const cid = correlationId();
   const token = await ensureFreshToken();
   if (!token) return new Response("unauthenticated", { status: 401 });
-  const bankerUserId = token.user_id ?? optionalEnv("DEMO_BANKER_USER_ID", "unknown");
+  const viewing=await selectedPortfolio(token.user_id);
+  const bankerUserId = viewing?.id ?? token.user_id ?? optionalEnv("DEMO_BANKER_USER_ID", "unknown");
   const sessionId = await getSessionId();
 
   let body: unknown;
@@ -54,7 +56,7 @@ export async function POST(req: NextRequest) {
     }
 
     const prompt = sectionInsightBatchPrompt({
-      bankerName: resolveBankerDisplayName(token),
+      bankerName: viewing?.name ?? resolveBankerDisplayName(token),
     });
 
     log.info("insight.batch.start", { cid, sections });
@@ -62,9 +64,9 @@ export async function POST(req: NextRequest) {
     return makeSseStream(async (send) => {
       const result = await runAgentWithMcp({
         system: SYSTEM_PROMPT,
-        messages: [{ role: "user", content: prompt }],
+        messages: [{ role: "user", content: viewing ? prompt+"\nScope all book reads to OwnerId "+bankerUserId : prompt }],
         salesforceToken: token.access_token,
-        userId: bankerUserId,
+        userId: token.user_id ?? bankerUserId,
         sessionId,
         route: "insights",
         maxIterations: 6,
@@ -89,7 +91,7 @@ export async function POST(req: NextRequest) {
 
   const prompt = sectionInsightPrompt({
     section,
-    bankerName: resolveBankerDisplayName(token),
+    bankerName: viewing?.name ?? resolveBankerDisplayName(token),
   });
 
   log.info("insight.start", { cid, section });
@@ -97,9 +99,9 @@ export async function POST(req: NextRequest) {
   return makeSseStream(async (send) => {
     const result = await runAgentWithMcp({
       system: SYSTEM_PROMPT,
-      messages: [{ role: "user", content: prompt }],
+      messages: [{ role: "user", content: viewing ? prompt+"\nScope all book reads to OwnerId "+bankerUserId : prompt }],
       salesforceToken: token.access_token,
-      userId: bankerUserId,
+      userId: token.user_id ?? bankerUserId,
       sessionId,
       route: "insights",
       maxIterations: 4,

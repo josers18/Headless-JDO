@@ -1,3 +1,4 @@
+import {getTokenCookie} from "@/lib/salesforce/token";
 /**
  * lib/sse/sectionCache.ts — server-side daily cache for SSE section routes.
  *
@@ -66,9 +67,10 @@ async function buildKey(
   localDay: string
 ): Promise<string> {
   const r=await workspaceRuntime(route);
-  if(r){const grant=await workspaceConnection();return [KEY_PREFIX,r.mode,r.model,grant.user,route,localDay].join(":");}
-  if(usesBedrock()) return [KEY_PREFIX,"bedrock",await bedrockSectionModel(route),bankerUserId,route,localDay].join(":");
-  return `${KEY_PREFIX}:${route}:${bankerUserId}:${localDay}`;
+  if(r){const grant=await workspaceConnection();return [KEY_PREFIX,r.mode,r.model,grant.user,bankerUserId,route,localDay].join(":");}
+  const actor=(await getTokenCookie().catch(()=>null))?.user_id ?? bankerUserId;
+  if(usesBedrock()) return [KEY_PREFIX,"bedrock",await bedrockSectionModel(route),actor,bankerUserId,route,localDay].join(":");
+  return `${KEY_PREFIX}:${route}:${actor}:${bankerUserId}:${localDay}`;
 }
 
 export async function readCachedSection(

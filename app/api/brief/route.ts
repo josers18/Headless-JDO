@@ -1,3 +1,4 @@
+import { selectedPortfolio } from "@/lib/salesforce/portfolioOwner";
 import { NextRequest } from "next/server";
 import { ensureFreshToken, getSessionId, resolveBankerDisplayName } from "@/lib/salesforce/token";
 import { runAgentWithMcp } from "@/lib/llm/provider";
@@ -27,11 +28,12 @@ export async function POST(req: NextRequest) {
   // which fits the demo; swap via DEMO_BANKER_TZ for any other TZDB name.
   const tz = optionalEnv("DEMO_BANKER_TZ", "America/New_York");
   const localHour24 = hourInTimeZone(now, tz);
+  const viewing=await selectedPortfolio(token.user_id);
   const bankerUserId =
-    token.user_id ?? optionalEnv("DEMO_BANKER_USER_ID", "unknown");
+    viewing?.id ?? token.user_id ?? optionalEnv("DEMO_BANKER_USER_ID", "unknown");
   const sessionId = await getSessionId();
   const prompt = morningBriefPrompt({
-    bankerName: resolveBankerDisplayName(token),
+    bankerName: viewing?.name ?? resolveBankerDisplayName(token),
     bankerUserId,
     localHour24,
     localTime: now.toLocaleTimeString([], {
@@ -65,7 +67,7 @@ export async function POST(req: NextRequest) {
         system: SYSTEM_PROMPT,
         messages: [{ role: "user", content: prompt }],
         salesforceToken: token.access_token,
-        userId: bankerUserId,
+        userId: token.user_id ?? bankerUserId,
         sessionId,
         route: "brief",
         maxIterations: 6,

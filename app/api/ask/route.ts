@@ -1,3 +1,4 @@
+import { selectedPortfolio } from "@/lib/salesforce/portfolioOwner";
 import { NextRequest } from "next/server";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { ensureFreshToken, getSessionId } from "@/lib/salesforce/token";
@@ -42,8 +43,9 @@ export async function POST(req: NextRequest) {
   const token = await ensureFreshToken();
   if (!token) return new Response("unauthenticated", { status: 401 });
 
+  const viewing=await selectedPortfolio(token.user_id);
   const bankerUserId =
-    token.user_id ?? optionalEnv("DEMO_BANKER_USER_ID", "unknown");
+    viewing?.id ?? token.user_id ?? optionalEnv("DEMO_BANKER_USER_ID", "unknown");
   const sessionId = await getSessionId();
 
   const last = seedMessages[seedMessages.length - 1];
@@ -89,7 +91,7 @@ export async function POST(req: NextRequest) {
       system: SYSTEM_PROMPT,
       messages: messagesForApi,
       salesforceToken: token.access_token,
-      userId: bankerUserId,
+      userId: token.user_id ?? bankerUserId,
       sessionId,
       route: "ask",
       signalId: typeof body.signalId === "string" && /^(500|00T|006)[a-zA-Z0-9]{12}(?:[a-zA-Z0-9]{3})?$/.test(body.signalId) ? body.signalId : undefined,

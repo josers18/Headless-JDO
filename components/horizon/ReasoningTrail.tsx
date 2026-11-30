@@ -1,4 +1,5 @@
 "use client";
+import {ModelName,ModelNames} from "./ModelName";
 
 import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 import { useSyncExternalStore, useId, useMemo, useState } from "react";
@@ -153,11 +154,11 @@ export function TraceDetails({steps, usage, iterationUsage = [], inferenceMeta, 
         {note && <p>{note}</p>}
         {inferenceMeta && inferenceMeta.model !== "Salesforce CRM" && <div className="trace-provider">
           <span className="run-model-marks">{models.map(model=><ProviderIcon key={model} model={model} size={30}/>)}</span>
-          <div><small>{runtime}</small><strong>{models.join(" · ")}</strong>
+          <div><small>{runtime}</small><strong><ModelNames ids={models}/></strong>
             {inferenceMeta.endpoint && <code>Inference endpoint · {inferenceMeta.endpoint}</code>}</div>
         </div>}
         {!!usage?.models?.length && <div className="trace-audit-models"><small>Models reported by Data 360</small>
-          {usage.models.map(m=><div key={m.model}><ProviderIcon model={m.model} size={18}/><span>{m.model}</span>
+          {usage.models.map(m=><div key={m.model}><ProviderIcon model={m.model} size={18}/><span><ModelName id={m.model}/></span>
             <span>{(m.inputTokens+m.outputTokens).toLocaleString()} tokens</span></div>)}</div>}
         {inferenceMeta?.model === "Salesforce CRM" && <p>Data source · Salesforce CRM</p>}
         <dl className="obs-trace-stats">
