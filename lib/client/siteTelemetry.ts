@@ -81,7 +81,7 @@ export function modelStats(runs:Run[], prior:Totals): ModelStats[] {
     const configured = run.meta?.model;
     const parts = run.usage?.models;
     if (!configured?.startsWith("sfdc_ai__Default") || parts?.length !== 1) continue;
-    const provider = parts[0].model;
+    const provider = parts[0]!.model;
     const normalize = (name:string) => name.toLowerCase().replace(/[^a-z0-9]/g,"");
     const configuredName = configured.slice("sfdc_ai__Default".length).replace(/^VertexAI(?=Gemini)/,"");
     if (provider === configured || normalize(provider) !== normalize(configuredName)) continue;
@@ -90,7 +90,7 @@ export function modelStats(runs:Run[], prior:Totals): ModelStats[] {
     observed.set(provider,ids);
   }
   for (const [provider,ids] of observed) {
-    if(ids.size === 1) aliases.set(provider,[...ids][0]);
+    if(ids.size === 1) aliases.set(provider,[...ids][0]!);
     else aliases.delete(provider);
   }
   function group(model:string) {
