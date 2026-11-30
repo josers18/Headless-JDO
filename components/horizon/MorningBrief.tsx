@@ -51,6 +51,26 @@ function repairGreeting(raw: string | undefined): string {
   return `${prefix}, ${stripped.endsWith(".") ? stripped : stripped + "."}`;
 }
 
+const lifeEventHeadlines:Record<string,string> = {
+  job:"A change at work",
+  graduation:"Celebrating a graduation",
+  baby:"A growing family",
+  marriage:"Getting married",
+  retirement:"A transition to retirement",
+  relocation:"Moving to a new place",
+  promotion:"A promotion at work",
+  divorce:"Going through a divorce",
+  "home purchase":"Buying a home",
+};
+
+function lifeEventHeadline(event:BriefLifeEventRow) {
+  const type=event.event_type.trim();
+  const description=event.summary.trim();
+  const withoutDate=description.replace(/\s*[-–—·]\s*\d{4}-\d{2}-\d{2}\s*$/,"").trim();
+  if(withoutDate && withoutDate.toLowerCase()!==type.toLowerCase())return withoutDate;
+  return lifeEventHeadlines[type.toLowerCase()] ?? type;
+}
+
 function normalizeLifeEvents(raw: unknown): BriefLifeEventRow[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const out: BriefLifeEventRow[] = [];
@@ -66,8 +86,7 @@ function normalizeLifeEvents(raw: unknown): BriefLifeEventRow[] | undefined {
       !client_id ||
       !client_name ||
       !event_type ||
-      !event_date ||
-      !summary
+      !event_date
     ) {
       continue;
     }
@@ -454,7 +473,7 @@ export function MorningBrief() {
               const mark = /home|house|mortgage/i.test(ev.event_type) ? "home" : /school|graduat|educat/i.test(ev.event_type) ? "education" : /job|employ|career/i.test(ev.event_type) ? "career" : "life";
               return <article key={ev.client_id+ev.event_date+ev.event_type} className={`milestone ${mark==="career"?"gold":mark==="education"?"lilac":"jade"}`}>
                 <div className="milestone-mark"><StudyGlyph kind={mark}/></div>
-                <div className="milestone-info"><time dateTime={ev.event_date}>{Number.isNaN(Date.parse(ev.event_date))?ev.event_date:new Date(ev.event_date).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"})}</time><h3>{ev.event_type}</h3><p>                    <button
+                <div className="milestone-info"><time dateTime={ev.event_date}>{Number.isNaN(Date.parse(ev.event_date))?ev.event_date:new Date(ev.event_date).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"})}</time><h3>{lifeEventHeadline(ev)}</h3><p>                    <button
                       type="button"
                       onClick={() => {
                         dispatchHorizonFocusClient({
@@ -470,7 +489,7 @@ export function MorningBrief() {
                     >
                       {ev.client_name}
                     </button>
-</p><small>{ev.summary}</small></div>
+</p></div>
               </article>;
             })}</div>
           ) : (
@@ -571,9 +590,8 @@ function briefToSpokenText(brief: Brief): string {
       [
         "Life event",
         ev.client_name,
-        ev.event_type,
+        lifeEventHeadline(ev),
         ev.event_date,
-        ev.summary,
       ].join(". ")
     ) ?? [];
   const outro = brief.signoff?.trim() ?? "";
