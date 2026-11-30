@@ -143,7 +143,9 @@ export async function* runAnalyzeAgent(
   const toolDefs: ChatCompletionTool[] = visibleTools.map(toOpenAiTool);
   const visibleNames = new Set(visibleTools.map((t) => t.name));
 
-  const coworker=(await workspaceRuntime())?.mode==="coworker";
+  const runtime = await workspaceRuntime("analyze");
+  const coworker = runtime?.mode === "coworker";
+  const directQuery = coworker || runtime?.mode === "models";
   const messages: ChatCompletionMessageParam[] = [...options.messages];
   const contentBlocks: AnalyzeContentBlock[] = [];
   let accumulatedText = "";
@@ -231,9 +233,17 @@ export async function* runAnalyzeAgent(
         });
       }
 
-      if(coworker && iteration===1 && options.semanticModel && visibleNames.has("analyze_data")){
-        inflightCalls.set(0,{id:crypto.randomUUID(),name:"analyze_data",argsJson:JSON.stringify({targetEntityType:"sdm",targetEntityIdOrApiName:options.semanticModel,utterance:bankerQuestion})});
-        stopReason="tool_calls";
+      if (directQuery && iteration === 1 && options.semanticModel && visibleNames.has("analyze_data")) {
+        const previous = options.messages.slice(0, -1).filter(message => message.role === "user").at(-1);
+        const utterance = typeof previous?.content === "string"
+          ? `Previous question: ${previous.content}\nCurrent question: ${bankerQuestion}`
+          : bankerQuestion;
+        inflightCalls.set(0, {
+          id: crypto.randomUUID(),
+          name: "analyze_data",
+          argsJson: JSON.stringify({ targetEntityType: "sdm", targetEntityIdOrApiName: options.semanticModel, utterance }),
+        });
+        stopReason = "tool_calls";
       } else for await (const ev of streamHeroku({
         onProgress:options.onProgress,
         surface:"analyze", tier: "reasoning",
@@ -644,6 +654,11 @@ export async function* runAnalyzeAgent(
       } catch {
         /* non-fatal — the table_fallback already rendered */
       }
+    }
+
+    if (directQuery && (dominant || fallbackEmitters.length)) {
+      yield { type: "turn_complete", text: accumulatedText, contentBlocks };
+      return;
     }
 
     if (consecutiveErrors >= ERROR_CIRCUIT_THRESHOLD) {

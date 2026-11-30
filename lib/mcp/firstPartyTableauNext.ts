@@ -44,7 +44,7 @@ export interface TableauNextSession {
 // Per-tool timeouts. `analyze_data` can take 30–60s on complex questions
 // (Concierge goes through Analytics Agent's reasoning); everything else
 // is metadata and should be fast.
-const TIMEOUT_ANALYZE_MS = 45_000;
+const TIMEOUT_ANALYZE_MS = 75_000;
 const TIMEOUT_METADATA_MS = 15_000;
 const TIMEOUT_DEFAULT_MS = 12_000;
 const CONNECT_TIMEOUT_MS = 10_000;
@@ -123,7 +123,7 @@ export async function openFirstPartyTableauNext(options: {
         const raw = await observeBackend("Tableau Next",name,args,()=>client.callTool(
           { name, arguments: args },
           undefined,
-          { timeout, signal: controller.signal }
+          { timeout, signal: options.signal ? AbortSignal.any([controller.signal, options.signal]) : controller.signal }
         ));
         const isError = Boolean(raw.isError);
         // why: analyze_data wraps a small `answer` + structured data in a

@@ -62,7 +62,7 @@ export function ModelList({ onSelect }: { onSelect?: () => void } = {}) {
 
   return (
     <details className="asset-group" open><summary><StudyGlyph kind="database"/>Semantic models</summary>
-      <input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search semantic models" aria-label="Search semantic models"/>
+      <input id="semantic-model-search" type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search semantic models" aria-label="Search semantic models"/>
       {state.kind === "loading" && (
         <div className="px-4 text-[12px] text-text-muted">Loading models…</div>
       )}

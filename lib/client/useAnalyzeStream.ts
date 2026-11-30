@@ -135,7 +135,7 @@ export function useAnalyzeStream(): AnalyzeStream {
             }
           }
         }
-        if (!hadError) setState("done");
+        setState(hadError ? "error" : "done");
       } catch (e) {
         if ((e as { name?: string })?.name === "AbortError") {
           setState("idle");
@@ -225,7 +225,6 @@ export function useAnalyzeStream(): AnalyzeStream {
           case "error":
             setError(ev.message);
             report({ type: "error" });
-            setState("error");
             return true;
           case "done":
             return false;

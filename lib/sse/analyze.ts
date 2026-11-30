@@ -70,21 +70,30 @@ export function makeAnalyzeStream(
   writer: (send: (e: AnalyzeSseEvent) => void) => Promise<void>
 ): Response {
   const encoder = new TextEncoder();
+  let closed = false;
+  let heartbeat: ReturnType<typeof setInterval> | undefined;
   const stream = new ReadableStream({
     async start(controller) {
-      const send = (e: AnalyzeSseEvent) =>
-        controller.enqueue(encoder.encode(analyzeEncode(e)));
+      const send = (event: AnalyzeSseEvent) => {
+        if (!closed) controller.enqueue(encoder.encode(analyzeEncode(event)));
+      };
+      heartbeat = setInterval(() => {
+        if (!closed) controller.enqueue(encoder.encode(": keep-alive\n\n"));
+      }, 12_000);
       try {
         await writer(send);
         send({ type: "done" });
       } catch (err) {
-        send({
-          type: "error",
-          message: bankerFacingError(err),
-        });
+        send({ type: "error", message: bankerFacingError(err) });
       } finally {
-        controller.close();
+        clearInterval(heartbeat);
+        if (!closed) controller.close();
+        closed = true;
       }
+    },
+    cancel() {
+      closed = true;
+      clearInterval(heartbeat);
     },
   });
   return new Response(stream, { headers: analyzeSseHeaders() });

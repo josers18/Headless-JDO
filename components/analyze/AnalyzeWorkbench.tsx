@@ -62,6 +62,7 @@ export type AnalyzeWorkbenchProps = {
 type FinishedTurn = {
   id: string;
   question: string;
+  failed: boolean;
   narrative: string;
   trace: AnalyzeTraceStep[];
   iterationUsage: import("@/components/horizon/ReasoningTrail").IterationUsage[];
@@ -101,7 +102,8 @@ export function AnalyzeWorkbench({
     const snapshot: FinishedTurn = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       question: activeQuestion,
-      narrative: stream.narrative,
+      failed: stream.state === "error",
+      narrative: stream.narrative || stream.error || "",
       trace: [...stream.trace],
       iterationUsage: [...stream.iterationUsage],
       tables: [...stream.tables],
@@ -123,7 +125,8 @@ export function AnalyzeWorkbench({
   }, [stream.state, refreshUsage]);
 
   useEffect(() => {
-    scrollAnchor.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    const transcript = scrollAnchor.current?.parentElement;
+    if (transcript) transcript.scrollTop = transcript.scrollHeight;
   }, [
     stream.narrative,
     stream.trace.length,
@@ -175,8 +178,11 @@ export function AnalyzeWorkbench({
   const showPersisted = finishedTurns.length === 0 && !hasLiveTurn && !!latest;
 
   return (
-    <>
-      <section className="mt-10 flex flex-col gap-8">
+    <section className="ask-canvas" aria-label="Model conversation">
+      {finishedTurns.length === 0 && !hasLiveTurn && (
+        <StarterQuestions apiName={modelApiName} onPick={(q) => barRef.current?.setValue(q)} disabled={isStreaming}/>
+      )}
+      <section className="thread-messages" aria-label="Conversation history">
         {showPersisted && latest && (
           <PersistedAnalysis
             latest={latest}
@@ -214,13 +220,7 @@ export function AnalyzeWorkbench({
        * Q-T2-6-b = B: onPick pre-fills the Ask bar (does NOT submit)
        * so the banker can edit before firing.
        */}
-      {finishedTurns.length === 0 ? (
-        <StarterQuestions
-          apiName={modelApiName}
-          onPick={(q) => barRef.current?.setValue(q)}
-          disabled={isStreaming}
-        />
-      ) : (
+      {finishedTurns.length > 0 && !finishedTurns.at(-1)?.failed && (
         <AnalyzeFollowUps
           key={finishedTurns[finishedTurns.length - 1]!.id}
           question={finishedTurns[finishedTurns.length - 1]!.question}
@@ -234,7 +234,7 @@ export function AnalyzeWorkbench({
         />
       )}
 
-      <section className="mt-6">
+      <section className="thread-composer">
         <AnalyzeBar
           innerRef={barRef}
           onSubmit={handleSubmit}
@@ -243,7 +243,7 @@ export function AnalyzeWorkbench({
           streaming={isStreaming}
         />
       </section>
-    </>
+    </section>
   );
 }
 
@@ -295,7 +295,7 @@ function LiveTurn({
       )}
 
       {hasNarrative && (
-        <div className="max-w-full">
+        <div className="answer-bubble">
           <MarkdownView source={stream.narrative} />
           {isStreaming && (
             <span
@@ -351,7 +351,7 @@ function FinishedTurnView({
       )}
 
       {turn.narrative && (
-        <div className="max-w-full">
+        <div className="answer-bubble">
           <MarkdownView source={turn.narrative} />
         </div>
       )}
@@ -406,7 +406,7 @@ function PersistedAnalysis({
       )}
 
       {narrative && (
-        <div className="max-w-full">
+        <div className="answer-bubble">
           <MarkdownView source={narrative} />
         </div>
       )}
@@ -428,7 +428,7 @@ function PersistedAnalysis({
 function QuestionEcho({ question }: { question: string }) {
   return (
     <div className="flex justify-end">
-      <div className="max-w-[80%] rounded-2xl rounded-br-sm bg-surface-raised px-4 py-2.5 text-[14px] text-text">
+      <div className="question-bubble">
         {question}
       </div>
     </div>

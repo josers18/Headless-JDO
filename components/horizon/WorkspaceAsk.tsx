@@ -10,7 +10,10 @@ import { AskBar } from "./AskBar";
 import { SalesforceConversation } from "./SalesforceConversation";
 
 export function WorkspaceAsk({ runtime, label }: { runtime: "horizon" | "models" | "coworker"; label: string }) {
-  const research = /^\/ask(?:\/|$)/.test(usePathname() ?? "");
+  const pathname = usePathname() ?? "";
+  const analyze = /^\/analyze(?:\/|$)/.test(pathname);
+  const research = analyze || /^\/ask(?:\/|$)/.test(pathname);
+  const inlineInput = analyze ? (pathname.replace(/\/$/, "") === "/analyze" ? "semantic-model-search" : "analyze-thread-input") : "ask-thread-input";
   const launcher=useRef<HTMLButtonElement>(null);
   const [conversationStarted,setConversationStarted]=useState(false);
   const panel = useRef<HTMLElement>(null);
@@ -45,7 +48,7 @@ export function WorkspaceAsk({ runtime, label }: { runtime: "horizon" | "models"
   return <>
     <GenerativeActionDialog/>
     <button ref={launcher} id="ask-launch" title={label}
-      aria-controls={research ? "ask-thread-input" : "ask-popout"} aria-expanded={research ? undefined : open} onClick={() => { if (research) document.getElementById("ask-thread-input")?.focus(); else setOpen(!open); }}>
+      aria-controls={research ? inlineInput : "ask-popout"} aria-expanded={research ? undefined : open} onClick={() => { if (research) document.getElementById(inlineInput)?.focus(); else setOpen(!open); }}>
       <StudyGlyph kind={mark}/><span>Ask</span>
     </button>
     {mounted && !research && createPortal(<section ref={panel} id="ask-popout" popover="manual" aria-label="Ask Horizon"><div className="ask-head"><div><strong>Ask Horizon</strong><small>{label}</small></div>

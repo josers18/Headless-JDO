@@ -114,7 +114,7 @@ export function AnalyzeBar({
           e.preventDefault();
           submit();
         }}
-        className="study-composer"
+        aria-label="Ask the selected semantic model"
       >
 
 
@@ -144,6 +144,7 @@ export function AnalyzeBar({
         )}
 
         <input
+          id="analyze-thread-input"
           ref={inputRef}
           value={value}
           onChange={(e) => setValue(e.target.value)}

@@ -74,20 +74,26 @@ export async function POST(req: NextRequest) {
 
   const priorTurns = parsePriorTurns(body.priorTurns);
 
-  const profile = await getModelProfile(modelId);
-  if (!profile) return jsonError("model not found", 404);
-
-  const activeSdm: ActiveSdm = {
-    id: profile.id,
-    apiName: profile.apiName,
-    label: profile.label,
-    description: profile.description,
-    businessPreferences: profile.businessPreferences,
-  };
-
-  const systemPrompt = buildAnalyzeSystemPrompt(activeSdm);
-
   return makeAnalyzeStream(async (send) => {
+    const turnStartedAt = Date.now();
+    send({type:"provider_update", update:{type:"progress", text:"Loading the selected semantic model…"}});
+    const profile = await getModelProfile(modelId);
+    if (!profile) {
+      send({ type: "error", message: "Tableau Next could not load the selected semantic model." });
+      return;
+    }
+
+    const activeSdm: ActiveSdm = {
+      id: profile.id,
+      apiName: profile.apiName,
+      label: profile.label,
+      description: profile.description,
+      businessPreferences: profile.businessPreferences,
+    };
+
+    const systemPrompt = buildAnalyzeSystemPrompt(activeSdm);
+
+    send({type:"provider_update", update:{type:"progress", text:`Connecting to Tableau Next for ${profile.label}…`}});
     const mcp = await openFirstPartyTableauNext({
       salesforceToken: sfToken.access_token,
       signal: req.signal,
@@ -121,7 +127,6 @@ export async function POST(req: NextRequest) {
     };
     const backend = (await workspaceRuntime())?.mode ?? (usesBedrock() ? "bedrock" : "onyx");
     const starts = new Map<string, number>();
-    const turnStartedAt = Date.now();
 
     try {
       for await (const ev of runAnalyzeAgent({
@@ -137,6 +142,7 @@ export async function POST(req: NextRequest) {
         if (ev.type === "token") {
           send({ type: "token", text: ev.text });
         } else if (ev.type === "tool_call") {
+          if (ev.name === "analyze_data") send({type:"provider_update", update:{type:"progress", text:`Querying ${profile.label} in Tableau Next…`}});
           starts.set(ev.callId,Date.now());
           send({
             type: "tool_call",
