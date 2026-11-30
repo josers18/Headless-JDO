@@ -7,7 +7,7 @@ type Task = {Id:string; Subject:string; Status:string; ActivityDate:string};
 type Case = {Id:string; Subject:string; Status:string; Priority:string};
 type Account = {
   Id:string; Name:string; Owner?:{Name:string}; LastActivityDate:string|null;
-  Opportunities:{records:Opportunity[]}; Tasks:{records:Task[]}; Cases:{records:Case[]};
+  Opportunities:{records:Opportunity[]}|null; Tasks:{records:Task[]}|null; Cases:{records:Case[]}|null;
 };
 
 export async function readProfilePreview(id:string, banker:StoredToken, signal:AbortSignal) {
@@ -28,9 +28,9 @@ export async function readProfilePreview(id:string, banker:StoredToken, signal:A
     return ((await res.json()).records as Account[])[0];
   });
   if (!row) return null;
-  const opportunities = row.Opportunities.records.map(r=>({id:r.Id,name:r.Name,stage:r.StageName,amount:r.Amount == null ? "" : String(r.Amount),close_date:r.CloseDate}));
-  const tasks = row.Tasks.records.map(r=>({id:r.Id,subject:r.Subject,status:r.Status,due_date:r.ActivityDate}));
-  const cases = row.Cases.records.map(r=>({id:r.Id,subject:r.Subject,status:r.Status,priority:r.Priority}));
+  const opportunities = (row.Opportunities?.records ?? []).map(r=>({id:r.Id,name:r.Name,stage:r.StageName,amount:r.Amount == null ? "" : String(r.Amount),close_date:r.CloseDate}));
+  const tasks = (row.Tasks?.records ?? []).map(r=>({id:r.Id,subject:r.Subject,status:r.Status,due_date:r.ActivityDate}));
+  const cases = (row.Cases?.records ?? []).map(r=>({id:r.Id,subject:r.Subject,status:r.Status,priority:r.Priority}));
   const summary = [row.Owner?.Name && "Relationship owner: "+row.Owner.Name+".",
     row.LastActivityDate && "Last recorded activity: "+row.LastActivityDate+".",
     opportunities[0] && "Open opportunity: "+opportunities[0].name+" ("+opportunities[0].stage+")."
