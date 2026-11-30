@@ -62,6 +62,7 @@ function RecordNameLink({
 // live so the banker sees MCP activity immediately; when the JSON object
 // closes mid-stream we render the 360° view. Escape closes it.
 interface ClientDetail {
+  crmOverview?: boolean;
   client_id: string;
   name: string;
   summary: string;
@@ -318,16 +319,20 @@ export function ClientDetailSheet({
   }, [clientId]);
 
   const [preview,setPreview] = useState<ClientDetail | null>(null);
+  const [full,setFull] = useState(false);
   const [attempt,setAttempt] = useState(0);
   useEffect(() => {
     if (cached) return;
-    const url = "/api/client/"+encodeURIComponent(clientId)+(clientName ? "?name="+encodeURIComponent(clientName) : "");
+    const params = new URLSearchParams();
+    if (clientName) params.set("name",clientName);
+    if (full) params.set("full","1");
+    const url = "/api/client/"+encodeURIComponent(clientId)+"?"+params;
     void start(url, undefined, {
       method:"GET", description:clientName ? "Review relationship details for "+plainText(clientName) : undefined,
       onProfileSnapshot: text => setPreview(tryParseJson<ClientDetail>(text)),
     });
     return cancel;
-  }, [clientId, clientName, start, cancel, cached, attempt]);
+  }, [clientId, clientName, start, cancel, cached, attempt, full]);
 
   // Snapshot to cache when the live stream completes successfully and we
   // have parseable JSON. We require successful parse because a half-baked
@@ -445,6 +450,9 @@ export function ClientDetailSheet({
                 {steps.at(-1) && <small>{steps.at(-1)?.tool} · {steps.at(-1)?.status}</small>}
                 {partial && !detail && <MarkdownView source={partial}/>}
               </div>}
+              {detail?.crmOverview && !full && state === "done" && <button type="button" onClick={() => {
+                setPreview(detail); setCached(null); setFull(true);
+              }}>Explore additional sources</button>}
               {unavailable && <div role="status"><p>{detail ? "Salesforce records are available. Additional insights could not be loaded." : error || "The profile could not be loaded."}</p>
                 <button type="button" onClick={retry}>Try again</button></div>}
               {/* C-2 — Prep me / Why now? / Draft email entry points right
