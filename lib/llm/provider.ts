@@ -34,6 +34,7 @@ export type { InferenceBackend } from "./inferenceClients";
 
 export interface RunAgentInput {
   signalId?: string;
+  signalQuestion?: string;
   system: string;
   messages: ChatCompletionMessageParam[];
   salesforceToken: string;
@@ -103,7 +104,8 @@ export async function runAgentWithMcp(
 ): Promise<RunAgentOutput> {
   const selected=await workspaceRuntime(input.route);
   const chosenModel=selected?.model ?? (resolveInferenceBackend(input)==="bedrock" ? await bedrockSectionModel(input.route) : undefined);
-  const sectionModel = selected?.mode === "models" && ["brief","pulse","priority","arc","drafts","insights","prep"].includes(input.route ?? "")
+  const signalInvestigation = input.route === "ask" && Boolean(input.signalId);
+  const sectionModel = selected?.mode === "models" && (signalInvestigation || ["brief","pulse","priority","arc","drafts","insights","prep"].includes(input.route ?? ""))
     ? selected.model : undefined;
   if((selected?.mode==="coworker" && input.route!=="approved-action") || sectionModel){
     if (sectionModel) input.onEvent?.({type:"inference_meta",inference:{backend:"models",model:sectionModel}});
@@ -116,7 +118,7 @@ export async function runAgentWithMcp(
     routeHint: input.routeHint,
   });
 
-  if (input.route === "prep") input.onEvent?.({type:"provider_progress",text:"Connecting to Salesforce tools…"});
+  if (input.route === "prep" || signalInvestigation) input.onEvent?.({type:"provider_progress",text:"Connecting to Salesforce tools…"});
   const registry = await connectMcpClients({
     salesforceToken: input.salesforceToken,
     includeHerokuToolkit: !selected,
@@ -219,14 +221,7 @@ export async function runAgentWithMcp(
 
   try {
     if (selected?.mode==="models") {
-      let result: RunAgentOutput;
-      try {
-        result=withInferenceBackend(await runOnce("models"),"models");
-      } catch (error) {
-        if (!(input.route === "ask" && input.signalId) || !(error instanceof Error) || !/(did not request the required data|returned an empty answer)/i.test(error.message)) throw error;
-        input.onEvent?.({type:"provider_progress",text:"Reading account records directly for the selected model…"});
-        result=await coworkerDashboard(input,selected.model);
-      }
+      const result=withInferenceBackend(await runOnce("models"),"models");
       result.usage.model=selected.model;
       return afterRun(result);
     }

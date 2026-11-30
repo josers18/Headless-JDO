@@ -87,6 +87,7 @@ export async function POST(req: NextRequest) {
   });
 
   return makeSseStream(async (send) => {
+    if (body.signalId) send({type:"provider_progress",text:"Opening the signal investigation…"});
     const result = await runAgentWithMcp({
       system: SYSTEM_PROMPT,
       messages: messagesForApi,
@@ -95,10 +96,14 @@ export async function POST(req: NextRequest) {
       sessionId,
       route: "ask",
       signalId: typeof body.signalId === "string" && /^(500|00T|006)[a-zA-Z0-9]{12}(?:[a-zA-Z0-9]{3})?$/.test(body.signalId) ? body.signalId : undefined,
+      signalQuestion:rawUtterance,
       maxIterations: 12,
       forceFirstToolCall,
       routeHint: fromGhostClick ? "ghost-ask" : undefined,
-      onEvent: (e) => forwardAgentEvent(send, e),
+      onEvent: (e) => {
+        if(body.signalId && e.type === "iteration_start") send({type:"provider_progress",text:"Reviewing the evidence · model turn "+e.iteration});
+        forwardAgentEvent(send, e);
+      },
     });
     sendInferenceMeta(send, result.inferenceBackend, result.usage.model);
     send({ type: "thread_snapshot", messages: askThreadSnapshot(seedMessages, result.transcript) });
