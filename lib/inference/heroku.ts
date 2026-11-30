@@ -237,7 +237,7 @@ export async function* streamHeroku(
     yield {type:"usage",model:selected.model,inputTokens:estimateTokens(q),outputTokens:estimateTokens(text),exact:false};
     yield {type:"done",stopReason:"stop"};return;
   }
-  const { client, modelId } = selected?{client:salesforceModelClient(selected.model),modelId:selected.model}:usesBedrock()?{client:bedrockClient(),modelId:await bedrockSectionModel(params.surface)}:clientFor(params.tier);
+  const { client, modelId } = selected?{client:salesforceModelClient(selected.model,params.surface),modelId:selected.model}:usesBedrock()?{client:bedrockClient(),modelId:await bedrockSectionModel(params.surface)}:clientFor(params.tier);
 
   const messages: ChatCompletionMessageParam[] = params.system
     ? [{ role: "system", content: params.system }, ...params.messages]
