@@ -50,6 +50,10 @@ export function salesforceModelClient(model: string) {
             "\n" +
             JSON.stringify(allowed),
         });
+      // Vertex-backed chat models take a single system instruction.
+      const system = messages.filter(m => m.role === "system").map(m => m.content).join("\n\n");
+      const turns = messages.filter(m => m.role !== "system");
+      if (system) turns.unshift({ role: "system", content: system });
       const trace = randomUUID().replaceAll("-","");
       const res = await observeBackend("Models API",model,{messages:messages.length,functions:allowed.length},()=>fetch(
         "https://api.salesforce.com/einstein/platform/v1/models/" +
@@ -66,7 +70,7 @@ export function salesforceModelClient(model: string) {
             "x-sfdc-app-context": "EinsteinGPT",
             "x-client-feature-id": "ai-platform-models-connected-app",
           },
-          body: JSON.stringify({ messages }),
+          body: JSON.stringify({ messages: turns }),
         },
       ));
       if (!res.ok)

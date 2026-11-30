@@ -26,7 +26,7 @@ export default async function AskThreadPage({ params }: PageProps) {
     <main className="relative mx-auto w-full max-w-[1600px] px-6 pb-10">
       <SectionTopBar title="Ask My Data" />
       <AskWorkspace>
-        <Conversation
+        <Conversation key={threadId}
           threadId={threadId}
           initialTitle={thread?.title ?? "Conversation"}
         />

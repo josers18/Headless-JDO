@@ -2,8 +2,6 @@
 
 import { StudyGlyph } from "@/components/horizon/StudyGlyph";
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { ArrowUp, Mic } from "lucide-react";
 import { useSpeechInput } from "@/lib/client/useSpeechInput";
 import { cn } from "@/lib/utils";
 
@@ -15,74 +13,27 @@ export type AskDataBarRef = {
 };
 
 export type AskDataBarProps = {
-  /**
-   * Called when the banker submits (Enter or submit-arrow). Wired in T1-3
-   * when /api/ask-data lands. For T1-1 the default prevents submission
-   * and logs a console note — the pill is visual chrome only until T1-3.
-   */
-  onSubmit?: (question: string) => void;
-  /** Placeholder text. Matches Today AskBar's language by default. */
+  onSubmit: (question: string) => void;
   placeholder?: string;
-  /** Disable the submit arrow even when the input has content. */
   disabled?: boolean;
-  /** Ref escape hatch for parent components (e.g. starter pills). */
+  clearOnSubmit?: boolean;
   innerRef?: React.RefObject<AskDataBarRef | null>;
-  /**
-   * Positioning strategy. `"viewport"` = viewport-wide fixed-bottom pill
-   * (Today AskBar treatment; what we shipped in T1-1). `"column"` = stick
-   * to the bottom of the main column only, used in the /ask 3-column
-   * workspace so the pill respects the sidebar + right rail (T1-2,
-   * Q-T1-2-b = B). Defaults to `"column"` — T1-1's call site passed no
-   * value, so we flip the default and let the old behavior opt in.
-   */
-  position?: "viewport" | "column";
 };
 
-/**
- * Ask My Data input pill — visual chrome of Today's AskBar (bottom-center,
- * focus glow, mic + submit arrow), with Today-specific plumbing removed.
- *
- * What's carried from AskBar (Layer 1, visual chrome):
- *  - Fixed bottom-center layout (`fixed inset-x-0 ... bottom-[...]`)
- *  - Max-width 760px pill with `bg-surface-raised/95` + `shadow-ask-lift`
- *  - Focus ring + accent gradient sheen on top edge
- *  - Mic button (Web Speech API via useSpeechInput) with listening-state glow
- *  - Submit arrow (ArrowUp) with accent sheen on value.trim()
- *  - ⌘K keyboard focus shortcut
- *
- * What's intentionally omitted (Today-specific; see T1-1 decision notes):
- *  - HORIZON_FOCUS_CLIENT / HORIZON_ASK_SUBMIT / HORIZON_PREP_SUBMIT events
- *  - PrepBriefingPanel, draft-actions, follow-up pills, inference badge
- *  - The floating conversation panel above the pill (arrives in T1-3 with
- *    a separate AskDataConversation component)
- *  - Streaming cancel state / Stop button — no stream wired yet in T1-1
- *
- * In T1-3 we add a parent component that composes AskDataBar with a
- * conversation panel; this file stays focused on the pill.
- */
 export function AskDataBar(props: AskDataBarProps) {
   const {
     onSubmit,
     placeholder = "Ask about your book… (⌘K)",
     disabled = false,
+    clearOnSubmit = false,
     innerRef,
-    position = "column",
   } = props;
 
-  const [host,setHost]=useState<HTMLElement|null>(null);
-  useEffect(()=>{
-    function locate(){setHost(document.getElementById("ask-data-composer-slot"));}
-    locate();
-    const observer=new MutationObserver(locate);
-    observer.observe(document.body,{childList:true,subtree:true});
-    return ()=>observer.disconnect();
-  },[]);
   const [value, setValue] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const speech = useSpeechInput();
 
   const doFocus = useCallback(() => {
-    window.dispatchEvent(new Event("horizon:open-data-ask"));
     requestAnimationFrame(()=>inputRef.current?.focus());
   }, []);
 
@@ -133,20 +84,12 @@ export function AskDataBar(props: AskDataBarProps) {
   function submit() {
     const q = value.trim();
     if (!q || disabled) return;
-    if (onSubmit) {
-      onSubmit(q);
-      return;
-    }
-    // T1-1 default — no /api/ask-data yet. Surface that the submit worked
-    // mechanically but the backend lands in T1-3.
-    // eslint-disable-next-line no-console
-    console.info("[ask-data] T1-1: submit no-op pending T1-3 wiring:", q);
+    onSubmit(q);
+    if (clearOnSubmit) setValue("");
   }
 
-  if (!host) return null;
-  return createPortal(
-    <div>
-      <div className="pointer-events-auto flex w-full max-w-[760px] flex-col gap-3">
+  return (
+    <div className="thread-composer">
         {speech.error && (
           <div className="mx-auto max-w-prose rounded-md border border-danger/30 bg-danger/10 px-3 py-1.5 text-[11px] text-danger/90">
             Voice input: {speech.error}
@@ -192,6 +135,7 @@ export function AskDataBar(props: AskDataBarProps) {
           )}
 
           <input
+            id="ask-thread-input"
             ref={inputRef}
             value={value}
             onChange={(e) => setValue(e.target.value)}
@@ -212,8 +156,7 @@ export function AskDataBar(props: AskDataBarProps) {
             )}
           </button>
         </form>
-      </div>
-    </div>,host
+    </div>
   );
 }
 

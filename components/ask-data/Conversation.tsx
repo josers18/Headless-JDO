@@ -69,7 +69,8 @@ export function Conversation({
   const stream = useAskDataStream();
   const followUpsBus = useFollowUpsBus();
   const { refresh: refreshUsage } = useSessionUsage();
-  const scrollAnchor = useRef<HTMLDivElement>(null);
+  const transcript = useRef<HTMLElement>(null);
+  const [pendingQuestion, setPendingQuestion] = useState("");
 
   const loadMessages = useCallback(async () => {
     try {
@@ -117,6 +118,7 @@ export function Conversation({
       /* ignore */
     }
     if (pending) {
+      setPendingQuestion(pending);
       void stream.submit(threadId, pending);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -138,14 +140,15 @@ export function Conversation({
   useEffect(() => {
     if (stream.threadTitle) {
       setTitle(stream.threadTitle);
-      router.refresh();
+      window.dispatchEvent(new Event(ASK_THREADS_CHANGED));
     }
   }, [stream.threadTitle, router]);
 
   // Auto-scroll to the bottom as tokens stream.
   useEffect(() => {
-    scrollAnchor.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [stream.narrative, stream.trace.length]);
+    const node = transcript.current;
+    if (node) node.scrollTop = node.scrollHeight;
+  }, [stream.narrative, stream.trace.length, loaded, pendingQuestion]);
 
   // Reload messages from the server once the assistant is persisted so
   // the thread view reflects the DB rather than relying on the streamed
@@ -161,6 +164,7 @@ export function Conversation({
   }, [stream.state, loadMessages, refreshUsage]);
 
   async function handleSubmit(question: string) {
+    setPendingQuestion(question);
     await stream.submit(threadId, question);
   }
 
@@ -188,7 +192,7 @@ export function Conversation({
         <div className="actions"><button className="primary" disabled={saving || !newName.trim()} onClick={()=>void changeThread()}>Save name</button><button disabled={saving} onClick={()=>void changeThread(true)}>Delete thread</button></div>
         {manageError && <p role="alert">{manageError}</p>}
       </dialog>
-      <section>
+      <section className="thread-messages" ref={transcript} aria-label="Conversation messages">
         {loaded.kind === "loading" && (
           <div className="text-[13px] text-text-muted">Loading…</div>
         )}
@@ -200,6 +204,7 @@ export function Conversation({
             <MessageRow key={m.id} message={m} />
           ))}
 
+        {pendingQuestion && !(loaded.kind === "ready" && loaded.messages.some(m => m.id === stream.userMessageId)) && <p className="question-bubble">{pendingQuestion}</p>}
         {isStreaming && (
           <LiveAssistantTurn
             narrative={stream.narrative}
@@ -214,15 +219,16 @@ export function Conversation({
           </div>
         )}
 
-        <div ref={scrollAnchor} />
+
       </section>
 
       <AskDataBar
+        clearOnSubmit
         innerRef={barRef}
         placeholder={
           isStreaming ? "Thinking…" : "Continue this thread… (⌘K)"
         }
-        disabled={isStreaming}
+        disabled={isStreaming || loaded.kind !== "ready"}
         onSubmit={handleSubmit}
       />
     </>
@@ -235,7 +241,7 @@ function MessageRow({ message }: { message: PersistedMessage }) {
 
   if (message.role === "user") {
     return (
-      <h3>{text}</h3>
+      <p className="question-bubble">{text}</p>
     );
   }
 
@@ -249,7 +255,7 @@ function MessageRow({ message }: { message: PersistedMessage }) {
   const cleanText = stripThinkTagsSync(text);
 
   return (
-    <article className="turn">
+    <article className="answer-bubble">
       {cleanText && (
         <div className="max-w-full text-[14px] leading-relaxed text-text">
           <MarkdownView source={cleanText} />
@@ -277,7 +283,7 @@ function LiveAssistantTurn({
   iterationUsage: IterationUsage[];
 }) {
   return (
-    <div className="max-w-full">
+    <div className="answer-bubble">
       {(trace.length > 0 || iterationUsage.length > 0) && (
         <div className="mb-3">
           <AskDataTrace

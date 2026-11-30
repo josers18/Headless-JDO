@@ -119,7 +119,7 @@ export function useAskDataStream(): AskDataStream {
             }
           }
         }
-        if (state !== "error") setState("done");
+        setState(current => current === "error" ? current : "done");
       } catch (e) {
         if ((e as { name?: string })?.name === "AbortError") {
           setState("idle");
@@ -210,7 +210,7 @@ export function useAskDataStream(): AskDataStream {
         }
       }
     },
-    [reset, state]
+    [reset]
   );
 
   return {

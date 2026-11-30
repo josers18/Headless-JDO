@@ -246,7 +246,7 @@ export async function* runAskDataAgent(
       // silent empty response.
       if (!accumulatedText.trim()) {
         const fallback =
-          "The data engine had trouble with that question. Try rephrasing, narrowing the scope, or asking again in a moment.";
+          /empty answer/i.test(message) ? "The model returned an empty response. Please retry this question." : "The request failed before an answer was available. Please retry this question.";
         accumulatedText = fallback;
         yield { type: "token", text: fallback };
         contentBlocks.push({ type: "text", text: fallback });

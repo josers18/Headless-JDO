@@ -5,9 +5,8 @@ import { ASK_THREADS_CHANGED } from "./askDataEvents";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
-import { Plus, RefreshCw, Trash2 } from "lucide-react";
+import { RefreshCw, Trash2 } from "lucide-react";
 import { groupThreadsByRecency, type ThreadLike } from "@/lib/ask/threadGroups";
-import { cn } from "@/lib/utils";
 
 type FetchState =
   | { kind: "loading" }
@@ -23,6 +22,22 @@ export function ThreadList({ onSelect }: { onSelect?: () => void } = {}) {
     typeof params?.threadId === "string" ? params.threadId : null;
 
   const [state, setState] = useState<FetchState>({ kind: "loading" });
+
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState("");
+  async function deleteThread(thread: ThreadLike) {
+    if (deleting || !window.confirm('Delete “' + thread.title + '” and its messages?')) return;
+    setDeleting(thread.id);
+    setDeleteError("");
+    try {
+      const response = await fetch("/api/ask-threads/" + encodeURIComponent(thread.id), { method: "DELETE" });
+      if (!response.ok && response.status !== 404) throw Error();
+      setState(current => current.kind === "ready" ? { ...current, threads: current.threads.filter(t => t.id !== thread.id) } : current);
+      if (thread.id === activeThreadId) { router.replace("/ask"); onSelect?.(); }
+      window.dispatchEvent(new Event(ASK_THREADS_CHANGED));
+    } catch { setDeleteError("Couldn’t delete the thread. Please try again."); }
+    finally { setDeleting(null); }
+  }
 
   const load = useCallback(async () => {
     try {
@@ -96,6 +111,7 @@ export function ThreadList({ onSelect }: { onSelect?: () => void } = {}) {
   return (
     <div>
       <div className="head"><h3><StudyGlyph kind="ask"/>Saved threads</h3><button type="button" onClick={createThread}>New thread</button></div>
+      {deleteError && <p role="alert">{deleteError}</p>}
       {state.kind === "loading" && (
         <div className="px-4 text-[12px] text-text-muted">Loading…</div>
       )}
@@ -133,6 +149,7 @@ export function ThreadList({ onSelect }: { onSelect?: () => void } = {}) {
         <div className="items">{groups.flatMap(group=>group.threads).map(t=>
           <div className={t.id===activeThreadId ? "thread-item selected" : "thread-item"} key={t.id}>
             <span>{t.title}</span><Link href={`/ask/${t.id}`} aria-label={`Open ${t.title}`} onClick={()=>onSelect?.()}>Open</Link>
+            <button type="button" className="thread-trash" disabled={!!deleting} aria-label={`Delete ${t.title}`} title="Delete thread" onClick={() => void deleteThread(t)}><Trash2 size={16} /></button>
           </div>
         )}</div>}
     </div>
