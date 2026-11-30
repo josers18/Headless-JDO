@@ -1,3 +1,4 @@
+import { compareEngagement, isQuarterlyEngagementQuestion } from "@/lib/ask/engagementComparison";
 /**
  * Ask My Data agent loop — orchestrates Kimi K2 Thinking against the
  * first-party Salesforce-hosted Data 360 MCP. Deliberately isolated from
@@ -91,6 +92,7 @@ export type AskDataAgentEvent =
     };
 
 export interface AskDataAgentOptions {
+  ownerId?: string;
   onProgress?:(event:import("@/lib/salesforce/agentStream").AgentProgress)=>void;
   /** System prompt. Kept tight (Q-T1-3-b = A). */
   system: string;
@@ -120,6 +122,14 @@ export async function* runAskDataAgent(
   options: AskDataAgentOptions
 ): AsyncGenerator<AskDataAgentEvent, void, unknown> {
   const { system, mcp, signal, preloadedDcMetadata = false } = options;
+
+  const question = options.messages.at(-1)?.content;
+  if (options.ownerId && typeof question === "string" && isQuarterlyEngagementQuestion(question)) {
+    for await (const event of compareEngagement(mcp, options.ownerId)) {
+      yield event;
+      if (event.type === "turn_complete") return;
+    }
+  }
 
   // Build visible tool list once per session. MCP schemas come back as
   // JSON Schema; we wrap them in OpenAI's `function` tool envelope.
