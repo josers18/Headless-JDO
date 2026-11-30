@@ -450,14 +450,13 @@ export async function* runAnalyzeAgent(
         modelText: r.modelText,
         isError: r.isError,
       });
-      const tableFallback =
-        c.name === "analyze_data" && !r.isError
-          ? extractTableFallback(r.modelText)
-          : null;
-      const analyzeAnswer =
-        c.name === "analyze_data" && !r.isError
-          ? extractAnalyzeAnswer(r.modelText)
-          : null;
+      const payload = c.name === "analyze_data" && !r.isError
+        ? readAnalyzePayload(r.structuredContent, r.content)
+        : null;
+      const tableFallback = payload ? extractTableFallback(payload) : null;
+      const analyzeAnswer = payload && typeof payload.answer === "string"
+        ? cleanAnswer(payload.answer)
+        : c.name === "analyze_data" && !r.isError ? extractAnalyzeAnswer(r.modelText) : null;
       return {
         callId: c.id,
         name: c.name,
@@ -630,7 +629,7 @@ export async function* runAnalyzeAgent(
 
       // Chart selection per fallback.
       try {
-        const picked = await selectChartSpec({
+        const picked = r.tableFallback.chart ? {spec:r.tableFallback.chart, wasFallback:false, fallbackReason:undefined} : await selectChartSpec({
           bankerQuestion,
           data: r.tableFallback.rows,
           caption: r.tableFallback.caption,
@@ -858,6 +857,7 @@ function cleanAnswer(s: string): string {
 // ─── Table fallback extraction ─────────────────────────────────────────
 
 type TableFallback = {
+  chart?: ChartSpec;
   columns: string[];
   rows: Array<Record<string, unknown>>;
   caption?: string;
@@ -869,16 +869,50 @@ type TableFallback = {
  * Tableau's answer payload varies — we probe a few common shapes and
  * return null when none match, which is fine (the UI just skips it).
  */
-function extractTableFallback(text: string): TableFallback | null {
-  if (!text || text.length > 64_000) return null;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return null;
+function readAnalyzePayload(structured: unknown, content: unknown): Record<string, unknown> | null {
+  let payload = structured;
+  if (!payload && Array.isArray(content)) {
+    payload = content.find(chunk => chunk?.type === "text")?.text;
   }
-  if (!parsed || typeof parsed !== "object") return null;
-  const obj = parsed as Record<string, unknown>;
+  try {
+    if (typeof payload === "string") payload = JSON.parse(payload);
+    if (payload && typeof payload === "object" && "defaultExc" in payload && typeof payload.defaultExc === "string") {
+      payload = JSON.parse(payload.defaultExc);
+    }
+  } catch { return null; }
+  return payload && typeof payload === "object" ? payload as Record<string, unknown> : null;
+}
+
+function extractTableFallback(obj: Record<string, unknown>): TableFallback | null {
+  let viz = obj.vizMetadata;
+  if (typeof viz === "string") {
+    const encoded = viz;
+    try {
+      viz = JSON.parse(encoded);
+    } catch {
+      try {
+        viz = JSON.parse(encoded.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&"));
+      } catch { viz = null; }
+    }
+  }
+  const metadata = viz as {
+    label?: string;
+    dataSource?: { rows?: unknown[]; schema?: Record<string, string> };
+    visualSpecification?: { marks?: { panes?: { type?: string } } };
+  } | null;
+  const source = metadata?.dataSource;
+  if (Array.isArray(source?.rows) && source.rows.length && source.rows[0] && typeof source.rows[0] === "object") {
+    const columns = Object.keys(source.rows[0]);
+    const table = normalize(columns, source.rows, asString(metadata?.label));
+    if (table) {
+      const xKey = columns.find(key => source.schema?.[key] === "String");
+      const yKey = columns.find(key => source.schema?.[key] === "Number");
+      if (columns.length === 2 && xKey && yKey && metadata?.visualSpecification?.marks?.panes?.type === "Bar") {
+        table.chart = {type:"bar", title:table.caption, props:{data:table.rows,xKey,yKey,yLabel:yKey}};
+      }
+      return table;
+    }
+  }
 
   // Shape 1: { data: { columns: [...], rows: [...] } }
   const data = obj.data;

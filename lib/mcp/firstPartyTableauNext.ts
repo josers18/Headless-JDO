@@ -26,6 +26,7 @@ export interface TableauNextToolDef {
 export interface TableauNextCallResult {
   isError: boolean;
   content: unknown;
+  structuredContent?: unknown;
   /** ≤ 2KB preview for the reasoning trail. */
   textPreview: string;
   /** Up to 8KB payload for the model's tool_result context. */
@@ -142,7 +143,7 @@ export async function openFirstPartyTableauNext(options: {
           8_000
         );
         const textPreview = modelText.slice(0, 2_000);
-        return { isError, content: raw.content, modelText, textPreview };
+        return { isError, content: raw.content, structuredContent: raw.structuredContent, modelText, textPreview };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         return {
