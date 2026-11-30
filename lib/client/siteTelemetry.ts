@@ -70,7 +70,31 @@ export function totals(runs:Run[], prior:Totals) {
 type ModelStats = Totals & {model:string;latencyMs:number;timed:number;errors:number;replays:number;pending:number};
 export function modelStats(runs:Run[], prior:Totals): ModelStats[] {
   const groups = new Map<string,ModelStats>();
+  // Data 360 reports the provider's model ID. Replays retain the Salesforce
+  // configured-model ID. Keep versions and provider variants distinct.
+  const aliases = new Map<string,string>([
+    ["gemini-4-hydrogen","sfdc_ai__DefaultVertexAIGemini4Hydrogen"],
+    ["Google Gemini 4 Hydrogen","sfdc_ai__DefaultVertexAIGemini4Hydrogen"],
+  ]);
+  const observed = new Map<string,Set<string>>();
+  for (const run of runs) {
+    const configured = run.meta?.model;
+    const parts = run.usage?.models;
+    if (!configured?.startsWith("sfdc_ai__Default") || parts?.length !== 1) continue;
+    const provider = parts[0].model;
+    const normalize = (name:string) => name.toLowerCase().replace(/[^a-z0-9]/g,"");
+    const configuredName = configured.slice("sfdc_ai__Default".length).replace(/^VertexAI(?=Gemini)/,"");
+    if (provider === configured || normalize(provider) !== normalize(configuredName)) continue;
+    const ids = observed.get(provider) ?? new Set<string>();
+    ids.add(configured);
+    observed.set(provider,ids);
+  }
+  for (const [provider,ids] of observed) {
+    if(ids.size === 1) aliases.set(provider,[...ids][0]);
+    else aliases.delete(provider);
+  }
   function group(model:string) {
+    model=aliases.get(model) ?? model;
     const row=groups.get(model) ?? {...emptyTotals(),model,latencyMs:0,timed:0,errors:0,replays:0,pending:0};
     groups.set(model,row);return row;
   }
