@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { AskDataBar, type AskDataBarRef } from "./AskDataBar";
 import { AskDataTrace } from "./AskDataTrace";
+import { StarterPrompts } from "./StarterPrompts";
 import { MarkdownView } from "@/components/horizon/MarkdownView";
 import { stripThinkTagsSync } from "@/lib/analyze/sanitize";
 import {
@@ -192,6 +193,9 @@ export function Conversation({
         <div className="actions"><button className="primary" disabled={saving || !newName.trim()} onClick={()=>void changeThread()}>Save name</button><button disabled={saving} onClick={()=>void changeThread(true)}>Delete thread</button></div>
         {manageError && <p role="alert">{manageError}</p>}
       </dialog>
+      {loaded.kind === "ready" && loaded.messages.length === 0 && !pendingQuestion && (
+        <StarterPrompts onPick={prompt => barRef.current?.setValue(prompt)} />
+      )}
       <section className="thread-messages" ref={transcript} aria-label="Conversation messages">
         {loaded.kind === "loading" && (
           <div className="text-[13px] text-text-muted">Loading…</div>
