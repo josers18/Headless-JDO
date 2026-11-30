@@ -147,11 +147,19 @@ export async function POST(req: NextRequest) {
     const terms = question.toLowerCase().match(/[a-z]{4,}/g) ?? [];
     const termsOfInterest = terms.filter(t => !["show","this","that","with","quarter","clients","about","what","which"].includes(t));
     if (/engagement|interactions?/i.test(question)) termsOfInterest.push("interaction", "engagement", "account");
-    const relevant = cachedDcMetadata?.dmos.filter(d =>
-      termsOfInterest.some(term => (d.name + " " + (d.displayName ?? "")).toLowerCase().includes(term))
-    ).slice(0, 8);
+    const tables = cachedDcMetadata?.dmos ?? [];
+    const related = tables.filter(d => !/_(chunk|index)__/i.test(d.name) &&
+      termsOfInterest.some(term => (d.name + " " + (d.displayName ?? "")).toLowerCase().includes(term)));
+    const scopeTables = ["Account_Home__dll", "Contact_Home__dll"];
+    if (/life events?/i.test(question)) scopeTables.unshift("PersonLifeEvent_Home__dll");
+    const contextTables = tables.filter(d => scopeTables.includes(d.name));
+    const relevant = [...contextTables, ...related.filter(d => !scopeTables.includes(d.name)).slice(0, 8)];
     const dcCatalogSection = modelsApi
-      ? (relevant ?? []).map(d => d.name + ": " + d.fields.map(f => f.name).slice(0, 48).join(", ")).join("\n")
+      ? relevant.map(d => {
+          const names = d.fields.map(f => f.name);
+          const keyFields = names.filter(n => /^(Id|Name|OwnerId|AccountId|PersonContactId|PrimaryPersonId|PersonIndividualId|EventDate|EventType|EventDescription)__c$/i.test(n));
+          return d.name + ": " + [...new Set([...keyFields, ...names])].slice(0, 48).join(", ");
+        }).join("\n")
       : toDcCatalogSection(cachedDcMetadata, { fullFieldsTopCount: 40, tailFieldsPerDmo: 30 });
     const viewing = await selectedPortfolio(userId);
     const instructions = modelsApi
