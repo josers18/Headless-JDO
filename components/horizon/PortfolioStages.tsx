@@ -7,7 +7,9 @@ import { lightningRecordViewUrl } from "@/lib/salesforce/recordLink";
 import { dispatchAction } from "@/lib/client/actions/registry";
 import { BriefRichText } from "./BriefRichText";
 
+type StageCount = {StageName:string;quantity:number};
 type Stages = {
+  stageCounts:StageCount[];
   relationshipCount?:number;reviewsDue?:number;
   relationships: {Id:string;Name:string}[];
   calls: {server:string;tool:string;status:"ok"|"error";soql:string;durationMs:number;rows:number}[];
@@ -15,6 +17,37 @@ type Stages = {
   opportunity: {Name:string; AccountId:string|null; Account:{Name:string}|null; Amount:number; displayAmount?:string; StageName:string; CloseDate:string} | null;
 };
 const amount = new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:1});
+
+const sliceColors=["var(--brand-link,var(--violet))","#a18bc2","#72a98b","#d4ac64","#bf8392","#6d97bd","#8db9bc","#bc9b84"];
+function OpportunityDonut({stages}:{stages:StageCount[]}) {
+  const [active,setActive]=useState<string|null>(null);
+  const total=stages.reduce((sum,row)=>sum+row.quantity,0);
+  if(!total)return null;
+  const selected=stages.find(row=>row.StageName===active);
+  let offset=0;
+  function point(fraction:number) {
+    const angle=fraction*Math.PI*2-Math.PI/2;
+    return [50+40*Math.cos(angle),50+40*Math.sin(angle)].join(" ");
+  }
+  return <figure className="opportunity-donut">
+    <div className="donut-plot">
+      <svg viewBox="0 0 100 100" aria-label="Open opportunities by stage">
+        {stages.map((row,i)=>{
+          const start=offset;
+          offset+=row.quantity/total;
+          const arc="M "+point(start)+" A 40 40 0 0 1 "+point((start+offset)/2)+" A 40 40 0 0 1 "+point(offset);
+          return <path key={row.StageName} d={arc} fill="none" stroke={sliceColors[i%sliceColors.length]} strokeWidth={selected===row?17:14}
+            tabIndex={0} role="button" aria-label={row.StageName+", "+row.quantity.toLocaleString("en-US")+" open opportunities"}
+            onFocus={()=>setActive(row.StageName)} onBlur={()=>setActive(null)} onPointerEnter={()=>setActive(row.StageName)}
+            onPointerLeave={()=>setActive(null)} onClick={()=>setActive(row.StageName)}
+            onKeyDown={e=>{if(e.key==="Enter" || e.key===" "){e.preventDefault();setActive(row.StageName)}else if(e.key==="Escape")setActive(null)}}/>;
+        })}
+      </svg>
+      <strong className="donut-count">{(selected?.quantity ?? total).toLocaleString("en-US")}</strong>
+    </div>
+    <figcaption>{selected?.StageName ?? "Open opportunities"}</figcaption>
+  </figure>;
+}
 
 export function PortfolioStages({onCalls}:{onCalls:(steps:Step[])=>void}) {
   const instance = useSfInstanceUrl();
@@ -45,7 +78,7 @@ export function PortfolioStages({onCalls}:{onCalls:(steps:Step[])=>void}) {
   if (!data) return <p role="status">{error ? <>Portfolio unavailable. {retry}</> : "Loading portfolio…"}</p>;
   const links = data.relationships.length > 0 && instance && <details id="pulse-relationships"><summary>Relationships</summary><ul>{data.relationships.map(a=><li key={a.Id}><a href={lightningRecordViewUrl(instance,a.Id) ?? undefined}>{a.Name}</a></li>)}</ul></details>;
   const warning = (error || data.calls.some(c=>c.status==="error")) && <p role="status">Some portfolio data is unavailable. {retry}</p>;
-  if (!deal) return <>{warning}{data.calls[1]?.status==="ok" && <p>No open deals with a recorded amount.</p>}{links}</>;
+  if (!deal) return <>{warning}<OpportunityDonut stages={data.stageCounts}/>{data.calls[1]?.status==="ok" && <p>No open deals with a recorded amount.</p>}{links}</>;
 
   const accountUrl = instance && deal.AccountId ? lightningRecordViewUrl(instance,deal.AccountId) : null;
   const total = data.stages.reduce((sum,row)=>sum+row.total,0);
@@ -53,22 +86,16 @@ export function PortfolioStages({onCalls}:{onCalls:(steps:Step[])=>void}) {
   const remaining = total-leaders.reduce((sum,row)=>sum+row.total,0);
   const groups = remaining>0 ? [...leaders,{StageName:"Other stages",total:remaining}] : leaders;
   const currencyMark = deal.displayAmount?.match(/^[^\d\s.,+-]+|[^\d\s.,+-]+$/u)?.[0];
-  const share = total > 0 && deal.Amount > 0 && deal.Amount <= total ? deal.Amount / total : null;
-  const shareLabel = share !== null && share < .01 ? "<1%" : new Intl.NumberFormat("en-US",{style:"percent"}).format(share ?? 0);
   const formatAmount = (value:number) => currencyMark && /^[A-Z]{3}$/.test(currencyMark)
     ? new Intl.NumberFormat("en-US",{style:"currency",currency:currencyMark,notation:"compact",maximumFractionDigits:1}).format(value)
     : (currencyMark || "") + amount.format(value);
   return <>
-    <div className="pulse-headline">
+    <div className="pulse-headline"><div>
       <p className="big" title={deal.displayAmount}>{formatAmount(deal.Amount)}</p>
-      {share !== null && <div className="pulse-share">
-        <span className="pulse-share-ring" aria-hidden="true" style={{backgroundImage:`conic-gradient(var(--brand-link,var(--violet)) ${share*100}%,var(--rule) 0)`}}/>
-        <span><b>{shareLabel}</b> of open pipeline</span>
-      </div>}
-    </div>
     <h3><BriefRichText text={deal.Name} clientId={deal.AccountId ?? undefined} clientName={deal.Account?.Name}/></h3>
     {deal.Account && accountUrl && <a className="profile-link" href={accountUrl}>{deal.Account.Name}</a>}
     <p>{deal.StageName} · Due {deal.CloseDate}</p>
+    </div><OpportunityDonut stages={data.stageCounts}/></div>
     <div className="segments" aria-hidden>{groups.map(s=><i key={s.StageName} style={{flex:s.total}}/>)}</div>
     <div className="legend">{groups.map(s=><span key={s.StageName}>{s.StageName} {amount.format(s.total)}</span>)}</div>
     <details id="pulse-breakdown"><summary>Inspect stage breakdown</summary><table><thead><tr><th>Stage</th><th>Open amount</th></tr></thead><tbody>{data.stages.map(s=><tr key={s.StageName}><td>{s.StageName}</td><td>{amount.format(s.total)}</td></tr>)}</tbody></table></details>

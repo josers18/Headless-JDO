@@ -251,8 +251,13 @@ body[data-model-marks=color] .model-mark .model-mark-color {display:block}
 .prep-read-list li {display:grid;grid-template-columns:minmax(9rem,1fr) 2fr;align-items:baseline;gap:8px;padding:5px 0;border-top:1px solid var(--rule);font-size:13px}
 .prep-read-list li span {color:var(--muted)}
 
-#portfolio .pulse-headline {display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px;margin:14px 0 3px}
+#portfolio .pulse-headline {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:14px 0}
+#portfolio .pulse-headline>div {flex:1 1 130px;min-width:0}
 #portfolio .pulse-headline .big {margin:0}
-#portfolio .pulse-share {display:inline-flex;align-items:center;gap:7px;color:var(--muted);font:12px/1.3 var(--ui)}
-#portfolio .pulse-share b {color:var(--ink);font-variant-numeric:tabular-nums}
-#portfolio .pulse-share-ring {width:30px;height:30px;flex:none;border-radius:50%;mask-image:radial-gradient(circle,transparent 47%,black 50%)}
+#portfolio .opportunity-donut {width:clamp(108px,10vw,166px);margin:0;text-align:center;flex-shrink:0}
+#portfolio .donut-plot {position:relative}
+#portfolio .donut-plot svg {display:block;width:100%;height:auto;overflow:visible}
+#portfolio .donut-plot path {cursor:pointer}
+#portfolio .donut-plot path:focus-visible {outline:0;filter:drop-shadow(0 0 1px var(--ink))}
+#portfolio .donut-count {position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font:600 clamp(18px,1.5vw,25px)/1 var(--ui);font-variant-numeric:tabular-nums}
+#portfolio .opportunity-donut figcaption {color:var(--muted);font:500 12px/1.3 var(--ui);overflow-wrap:anywhere}
