@@ -7,6 +7,7 @@ import { AnalyzeFollowUps } from "./AnalyzeFollowUps";
 import { AnalyzeTable } from "./AnalyzeTable";
 import { ChartRenderer } from "./ChartRenderer";
 import { MetricChips } from "./MetricChips";
+import { getStarterQuestions } from "@/lib/analyze/modelStarterQuestions";
 import { StarterQuestions } from "./StarterQuestions";
 import {
   ANALYZE_ASK_BAR_FILL_EVENT,
@@ -82,6 +83,32 @@ export function AnalyzeWorkbench({
   const scrollAnchor = useRef<HTMLDivElement>(null);
   const [activeQuestion, setActiveQuestion] = useState<string | null>(null);
   const [finishedTurns, setFinishedTurns] = useState<FinishedTurn[]>([]);
+
+  const canvas = useRef<HTMLElement>(null);
+  const dock = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const host = canvas.current;
+    const footer = dock.current;
+    if (!host || !footer) return;
+    const measure = () => {
+      const rect = host.getBoundingClientRect();
+      footer.style.left = rect.left + "px";
+      footer.style.width = rect.width + "px";
+      document.body.style.setProperty("--analyze-dock-height", footer.offsetHeight + "px");
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(host);
+    observer.observe(footer);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+      document.body.style.removeProperty("--analyze-dock-height");
+    };
+  }, []);
+  const lastTurn = finishedTurns.at(-1);
+  const fallback = getStarterQuestions(modelApiName).filter(q => q !== (activeQuestion || lastTurn?.question)).slice(0, 3);
 
   const isStreaming = stream.state === "streaming";
   const hasLiveTurn =
@@ -178,7 +205,7 @@ export function AnalyzeWorkbench({
   const showPersisted = finishedTurns.length === 0 && !hasLiveTurn && !!latest;
 
   return (
-    <section className="ask-canvas" aria-label="Model conversation">
+    <section ref={canvas} className="ask-canvas analyze-canvas" aria-label="Model conversation">
       {finishedTurns.length === 0 && !hasLiveTurn && (
         <StarterQuestions apiName={modelApiName} onPick={(q) => barRef.current?.setValue(q)} disabled={isStreaming}/>
       )}
@@ -212,19 +239,13 @@ export function AnalyzeWorkbench({
         <div ref={scrollAnchor} />
       </section>
 
-      {/*
-       * Q-T2-6-a = C: starters show on fresh model, follow-ups
-       * replace them once the banker has completed at least one turn
-       * this session. Follow-ups key on the latest turn's Q/A so each
-       * new turn refreshes the suggestions.
-       * Q-T2-6-b = B: onPick pre-fills the Ask bar (does NOT submit)
-       * so the banker can edit before firing.
-       */}
-      {finishedTurns.length > 0 && !finishedTurns.at(-1)?.failed && (
+      <div ref={dock} className="analyze-dock">
+      {(lastTurn || activeQuestion) && (
         <AnalyzeFollowUps
-          key={finishedTurns[finishedTurns.length - 1]!.id}
-          question={finishedTurns[finishedTurns.length - 1]!.question}
-          assistantText={finishedTurns[finishedTurns.length - 1]!.narrative}
+          key={lastTurn?.id ?? "first-turn"}
+          question={lastTurn?.question ?? ""}
+          assistantText={lastTurn?.failed ? "" : lastTurn?.narrative ?? ""}
+          fallback={fallback}
           priorTurns={finishedTurns.slice(0, -1).map((t) => ({
             userQuestion: t.question,
             assistantText: t.narrative,
@@ -243,6 +264,7 @@ export function AnalyzeWorkbench({
           streaming={isStreaming}
         />
       </section>
+      </div>
     </section>
   );
 }

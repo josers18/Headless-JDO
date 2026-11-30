@@ -31,12 +31,14 @@ export function AnalyzeFollowUps({
   question,
   assistantText,
   priorTurns,
+  fallback,
   onPick,
   disabled = false,
 }: {
   question: string;
   assistantText: string;
   priorTurns?: FollowUpPriorTurn[];
+  fallback: readonly string[];
   onPick: (suggestion: string) => void;
   disabled?: boolean;
 }) {
@@ -126,19 +128,16 @@ export function AnalyzeFollowUps({
     priorTurns?.at(-1)?.userQuestion,
   ]);
 
-  // Render nothing while loading or on failure — the Ask bar below is
-  // still fully functional; we don't want a spinner flashing in an
-  // otherwise-silent slot. On failure, keep quiet.
-  if (state.kind !== "ready") return null;
+  const suggestions = state.kind === "ready" ? state.suggestions : fallback;
 
   return (
-    <section className="mt-6">
-      <div className="mb-3 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.18em] text-text-muted">
+    <section className="analyze-recommendations" aria-label="Follow-up suggestions">
+      <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.18em] text-text-muted">
         <Sparkles size={11} />
         Follow-up suggestions
       </div>
-      <div className="flex flex-wrap gap-2">
-        {state.suggestions.map((s) => (
+      <div className="analyze-question-list">
+        {suggestions.map((s) => (
           <button
             key={s}
             type="button"
