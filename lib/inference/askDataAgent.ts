@@ -1,3 +1,4 @@
+import { compareSegments, isSegmentPerformanceQuestion } from "@/lib/ask/segmentPerformance";
 import { compareEngagement, isQuarterlyEngagementQuestion } from "@/lib/ask/engagementComparison";
 /**
  * Ask My Data agent loop — orchestrates Kimi K2 Thinking against the
@@ -124,6 +125,10 @@ export async function* runAskDataAgent(
   const { system, mcp, signal, preloadedDcMetadata = false } = options;
 
   const question = options.messages.at(-1)?.content;
+  if (options.ownerId && typeof question === "string" && isSegmentPerformanceQuestion(question)) {
+    yield* compareSegments(mcp, options.ownerId);
+    return;
+  }
   if (options.ownerId && typeof question === "string" && isQuarterlyEngagementQuestion(question)) {
     for await (const event of compareEngagement(mcp, options.ownerId)) {
       yield event;

@@ -40,11 +40,13 @@ body .section-rail[hidden] { visibility:hidden;display:none }
 .client-profile {padding:22px 28px 60px}
 .client-profile .drawerhead {justify-content:space-between;margin-bottom:16px}
 .client-profile .client-tools {align-self:start}
-#workspace-ask .workspace-conversation {position:static;margin:0;max-width:none;width:auto;box-shadow:none;background:none;border:0;padding:0}
+#workspace-ask .workspace-conversation {position:static;transform:none;animation:none;margin:0;max-width:none;width:auto;box-shadow:none;background:none;border:0;padding:0}
 #ask-popout {z-index:90}
 #workspace-ask :is(.ask-inner,.salesforce-ask) {width:100%;min-width:0;}
 #workspace-ask .salesforce-transcript {overflow:auto;max-height:40dvh}
-#workspace-ask .runtime-composer {display:flex;flex-wrap:wrap;align-items:center}
+#workspace-ask .runtime-composer {display:flex;flex-wrap:wrap;align-items:center;width:100%;gap:8px}
+#workspace-ask .runtime-composer input {flex:1 1 0;width:auto}
+#workspace-ask .runtime-composer button {flex:none}
 #workspace-ask input {min-width:0}
 #workspace-ask .ask-pair {border:0;background:transparent}
 #workspace-ask .ask-answer {padding:10px 0}
