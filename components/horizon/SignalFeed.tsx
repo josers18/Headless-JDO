@@ -234,7 +234,17 @@ function SignalRow({
 
   const interactive = Boolean(signal.client_id);
   const primary = primaryActionForSignal(signal);
-  const PrimaryIcon = iconForPrimaryAction(primary.action);
+  const actions: HorizonAction[] = [{
+    kind:"investigate", label:"Why?", signalId:signal.id,
+    question:`Investigate this signal: "${signal.summary}". What is the context from unified data and CRM, and what should I do next?`,
+    context:signal.client_id ? `Client id: ${signal.client_id}` : undefined,
+  }];
+  if (primary.action.label !== "Why?") actions.push(primary.action);
+  if (signal.client_id) {
+    const client={clientId:signal.client_id,clientName:signal.client_name,reason:signal.summary};
+    if(signal.kind==="transaction" && primary.action.kind!=="draft_call") actions.push({...client,kind:"draft_call",label:"Call"});
+    if(signal.severity==="high" && primary.action.kind!=="draft_email") actions.push({...client,kind:"draft_email",label:"Respond"});
+  }
   const sourceHover = sourceChipLabel(signal.source);
   const displayName = signal.client_name
     ? truncateEllipsis(signal.client_name, 24)
@@ -278,79 +288,15 @@ function SignalRow({
           {displayName && <> · <button onClick={e=>{e.stopPropagation();onOpenDetail()}}>{displayName}</button></>}
         </small>
 
-      <div
-        className="signal-tools ml-auto flex flex-wrap items-center gap-1"
-        data-actionrow-noclick
-      >
-        <div className="flex items-center gap-1">
-          {signal.client_id && signal.kind === "transaction" && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                void dispatchAction({
-                  kind: "draft_call",
-                  label: "Call",
-                  clientId: signal.client_id,
-                  clientName: signal.client_name,
-                  reason: signal.summary,
-                });
-              }}
-              className="rounded border border-border-soft px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-text-muted hover:border-border"
-            >
-              Call
-            </button>
-          )}
-          {signal.client_id && signal.severity === "high" && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                void dispatchAction({
-                  kind: "draft_email",
-                  label: "Respond",
-                  clientId: signal.client_id,
-                  clientName: signal.client_name,
-                  reason: signal.summary,
-                });
-              }}
-              className="rounded border border-border-soft px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-text-muted hover:border-border"
-            >
-              Respond
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              void dispatchAction({
-                kind: "investigate",
-        signalId:signal.id,
-                label: "Why?",
-                question: `Investigate this signal: "${signal.summary}". What is the context from unified data and CRM, and what should I do next?`,
-                context: signal.client_id
-                  ? `Client id: ${signal.client_id}`
-                  : undefined,
-              });
-            }}
-            className="rounded border border-border-soft px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-text-muted hover:border-border"
-          >
-            Why?
-          </button>
-        </div>
-        <button
-          type="button"
-          aria-label={primary.aria}
-          title={primary.action.label}
-          onClick={(e) => {
-            e.stopPropagation();
-            void dispatchAction(primary.action);
-          }}
-          className="inline-flex size-9 items-center justify-center rounded-lg border border-border-soft text-text-muted transition hover:border-accent/50 hover:bg-surface2 hover:text-accent"
-        >
-          <PrimaryIcon size={15} strokeWidth={2.1} />
-        </button>
-      </div>
+          <div className="signal-tools ml-auto flex flex-wrap items-center gap-1" data-actionrow-noclick>
+            {actions.map(action=>{
+              const Icon=iconForPrimaryAction(action);
+              return <button key={action.label} type="button" onClick={event=>{
+                event.stopPropagation();
+                void dispatchAction(action);
+              }}><Icon size={14} aria-hidden="true"/>{action.label}</button>;
+            })}
+          </div>
       </div></div>
     </li>
   );
