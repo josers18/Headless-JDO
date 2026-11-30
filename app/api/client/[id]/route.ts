@@ -4,6 +4,7 @@ import { runAgentWithMcp } from "@/lib/llm/provider";
 import { SYSTEM_PROMPT } from "@/lib/prompts/system";
 import { clientDetailPrompt } from "@/lib/prompts/client-detail";
 import { makeSseStream, sendInferenceMeta, forwardAgentEvent } from "@/lib/sse/stream";
+import { readProfilePreview } from "@/lib/salesforce/profilePreview";
 import { log, correlationId } from "@/lib/log";
 import { optionalEnv } from "@/lib/utils";
 
@@ -32,6 +33,18 @@ export async function GET(
   log.info("client.start", { cid, clientId });
 
   return makeSseStream(async (send) => {
+    send({type:"provider_progress",text:"Loading the Salesforce relationship…"});
+    let preview: Awaited<ReturnType<typeof readProfilePreview>> = null;
+    if (/^001[A-Za-z0-9]{12}(?:[A-Za-z0-9]{3})?$/.test(clientId)) {
+      const step = {server:"salesforce_crm" as const,tool:"Read account and related records",callId:crypto.randomUUID()};
+      const started = Date.now();
+      send({...step,type:"tool_use",input:{accountId:clientId}});
+      preview = await readProfilePreview(clientId,token,req.signal).catch(() => null);
+      if (preview) send({type:"profile_snapshot",text:JSON.stringify(preview)});
+      send({...step,type:"tool_result",durationMs:Date.now()-started,is_error:!preview,
+        preview:preview ? "Retrieved account, open opportunities, tasks and cases." : "Account preview unavailable."});
+    }
+    send({type:"provider_progress",text:"Checking additional relationship insights…"});
     const result = await runAgentWithMcp({
       system: SYSTEM_PROMPT,
       messages: [
@@ -41,7 +54,8 @@ export async function GET(
             clientId,
             clientName,
             bankerUserId,
-          }),
+          }) + (preview ? "\nVerified Salesforce records already retrieved for this account: "+JSON.stringify(preview)+
+            "\nUse these records directly for account, opportunities, open tasks and cases. Focus any additional lookups on relevant account-scoped enrichment. If unavailable, finish with the supplied records." : ""),
         },
       ],
       salesforceToken: token.access_token,
@@ -55,7 +69,7 @@ export async function GET(
       // a one-time cost — every reopen is instant — so we can afford the
       // wider call budget for depth.
       maxIterations: 4,
-      forceFirstToolCall: true,
+      forceFirstToolCall: !preview,
       routeHint: "client-detail",
       onEvent: (e) => forwardAgentEvent(send, e),
     });

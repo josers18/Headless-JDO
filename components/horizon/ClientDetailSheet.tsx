@@ -303,7 +303,7 @@ export function ClientDetailSheet({
     state: liveState,
     error,
     inferenceMeta: liveInferenceMeta,
-    start,
+    start, cancel,
   } = useAgentStream();
 
   // Cache-aware data layer. On open, check sessionStorage first — if we
@@ -317,13 +317,17 @@ export function ClientDetailSheet({
     setCached(readCachedClientDetail(clientId));
   }, [clientId]);
 
+  const [preview,setPreview] = useState<ClientDetail | null>(null);
+  const [attempt,setAttempt] = useState(0);
   useEffect(() => {
-    if (cached) return; // cache hit — skip the stream
-    const url = clientName
-      ? `/api/client/${encodeURIComponent(clientId)}?name=${encodeURIComponent(clientName)}`
-      : `/api/client/${encodeURIComponent(clientId)}`;
-    start(url, undefined, { method: "GET", description:clientName ? "Review relationship details for "+plainText(clientName) : undefined }).catch(() => {});
-  }, [clientId, clientName, start, cached]);
+    if (cached) return;
+    const url = "/api/client/"+encodeURIComponent(clientId)+(clientName ? "?name="+encodeURIComponent(clientName) : "");
+    void start(url, undefined, {
+      method:"GET", description:clientName ? "Review relationship details for "+plainText(clientName) : undefined,
+      onProfileSnapshot: text => setPreview(tryParseJson<ClientDetail>(text)),
+    });
+    return cancel;
+  }, [clientId, clientName, start, cancel, cached, attempt]);
 
   // Snapshot to cache when the live stream completes successfully and we
   // have parseable JSON. We require successful parse because a half-baked
@@ -334,7 +338,7 @@ export function ClientDetailSheet({
     if (cached) return;
     if (liveState !== "done") return;
     const parsed = tryParseJson<ClientDetail>(liveNarrative);
-    if (!parsed) return;
+    if (!parsed?.summary || !parsed.name) return;
     writeCachedClientDetail({
       clientId,
       narrative: liveNarrative,
@@ -391,11 +395,14 @@ export function ClientDetailSheet({
     return () => element?.close();
   }, []);
 
-  const detail = useMemo(
+  const enriched = useMemo(
     () => tryParseJson<ClientDetail>(narrative),
     [narrative]
   );
 
+  const detail = enriched?.summary && enriched.name ? enriched : preview?.client_id.slice(0,15) === clientId.slice(0,15) ? preview : null;
+  const retry = () => setAttempt(value => value + 1);
+  const unavailable = state === "error" || (state === "done" && !enriched?.summary);
   const sheetAccountId = detail?.client_id ?? clientId;
 
   const initials = useMemo(() => {
@@ -432,12 +439,14 @@ export function ClientDetailSheet({
                     probeCoListedNames
                   />
                 </p>
-              ) : state === "streaming" && !detail ? (
-                <div className="mt-3 space-y-2">{progress && <small role="status">{progress}</small>}{partial && <MarkdownView source={partial}/>}
-                  <div className="h-4 w-[80%] rounded shimmer" />
-                  <div className="h-4 w-[65%] rounded shimmer" />
-                </div>
               ) : null}
+              {(state === "idle" || state === "streaming") && <div className="generation-progress" role="status">
+                <p><Loader2 size={16} className="animate-spin"/>{progress || "Loading the Salesforce relationship…"}</p>
+                {steps.at(-1) && <small>{steps.at(-1)?.tool} · {steps.at(-1)?.status}</small>}
+                {partial && !detail && <MarkdownView source={partial}/>}
+              </div>}
+              {unavailable && <div role="status"><p>{detail ? "Salesforce records are available. Additional insights could not be loaded." : error || "The profile could not be loaded."}</p>
+                <button type="button" onClick={retry}>Try again</button></div>}
               {/* C-2 — Prep me / Why now? / Draft email entry points right
                   under the summary so the banker can pivot to action
                   without scrolling. Routes through the action registry. */}
@@ -486,12 +495,6 @@ export function ClientDetailSheet({
                   Draft email
                 </button>
               </div></div>
-
-          {error && (
-            <div className="mt-5 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-[13px] text-danger/90">
-              {error}
-            </div>
-          )}
 
           {detail?.profile && (
             <div className="facts">

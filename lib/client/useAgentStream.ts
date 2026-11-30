@@ -39,6 +39,7 @@ export interface AgentStreamState {
     opts?: {
       description?: string;
       method?: "GET" | "POST";
+      onProfileSnapshot?: (text: string) => void;
       onThreadSnapshot?: (messages: AskThreadMessage[]) => void;
       onUsage?: (u: {
         model: string;
@@ -97,6 +98,7 @@ function backoffMs(attemptIndex: number): number {
 }
 
 type IncomingEvent =
+  | {type:"profile_snapshot";text:string}
   | {type:"provider_progress"|"provider_chunk"|"provider_reset";text:string}
   | { type: "text_delta"; text: string }
   | { type: "tool_use"; callId?: string; server: string; tool: string; input: unknown }
@@ -175,7 +177,8 @@ export function useAgentStream(): AgentStreamState {
       opts?: {
         description?: string;
         method?: "GET" | "POST";
-        onThreadSnapshot?: (messages: AskThreadMessage[]) => void;
+        onProfileSnapshot?: (text: string) => void;
+      onThreadSnapshot?: (messages: AskThreadMessage[]) => void;
         onUsage?: (u: {
           model: string;
           inputTokens: number;
@@ -293,7 +296,8 @@ export function useAgentStream(): AgentStreamState {
 
       const applyEvent = (msg: IncomingEvent) => {
         if (abortRef.current !== ctrl || ctrl.signal.aborted) return;
-        if(msg.type === "provider_progress") setProgress(msg.text);
+        if(msg.type === "profile_snapshot") opts?.onProfileSnapshot?.(msg.text);
+        else if(msg.type === "provider_progress") setProgress(msg.text);
         else if(msg.type === "provider_chunk") setPartial(value => value + msg.text);
         else if(msg.type === "provider_reset") setPartial("");
         else if (msg.type === "text_delta") {

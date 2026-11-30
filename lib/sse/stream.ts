@@ -12,6 +12,7 @@ import {
 } from "@/lib/sse/sectionCache";
 
 export type SseEvent =
+  | {type:"profile_snapshot";text:string}
   | { type:"provider_progress"|"provider_chunk"|"provider_reset"; text:string }
   | { type: "cached" }
   | { type: "text_delta"; text: string }
