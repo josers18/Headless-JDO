@@ -243,9 +243,9 @@ body[data-model-marks=color] .model-mark .model-mark-color {display:block}
 .usage-refresh [role=status] {display:grid;gap:.18rem}
 .usage-refresh strong {font-size:.9rem;color:var(--ink)}
 .usage-refresh button {flex:none}
-.controls .portfolio-switch label {display:grid;gap:2px;font-size:.7rem;color:var(--muted)}
+.controls .portfolio-switch label {display:inline-flex;align-items:center;gap:.45rem;white-space:nowrap;font-size:.7rem;color:var(--muted)}
 .controls .portfolio-switch select {width:clamp(8rem,15vw,15rem);color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-radius:5px;font:inherit;font-size:.85rem;padding:.2rem .45rem}
-@media(max-width:740px){.controls .portfolio-switch select{width:6.8rem}}
+@media(max-width:740px){.controls .portfolio-switch label{gap:.25rem}.controls .portfolio-switch select{width:6.8rem}}
 
 .prep-read-list {list-style:none;margin:.5rem 0;padding:0}
 .prep-read-list li {display:grid;grid-template-columns:minmax(9rem,1fr) 2fr;align-items:baseline;gap:8px;padding:5px 0;border-top:1px solid var(--rule);font-size:13px}
