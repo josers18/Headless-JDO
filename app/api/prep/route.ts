@@ -1,3 +1,4 @@
+import { workspaceRuntime } from "@/lib/salesforce/workspaceRuntime";
 import { bookQueries } from "@/lib/salesforce/bookQueries";
 import type { SseEvent } from "@/lib/sse/stream";
 import { NextRequest } from "next/server";
@@ -70,7 +71,7 @@ export async function POST(req: NextRequest) {
 
   return makeSseStream(async (send) => {
     send({type:"provider_progress",text:"Opening the call briefing…"});
-    const tasks = showOpenTasks(clientId,send);
+    const tasks = (await workspaceRuntime("prep"))?.mode === "models" ? Promise.resolve() : showOpenTasks(clientId,send);
     let streamed = false;
     const started = Date.now();
     try {

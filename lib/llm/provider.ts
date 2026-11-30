@@ -103,7 +103,7 @@ export async function runAgentWithMcp(
 ): Promise<RunAgentOutput> {
   const selected=await workspaceRuntime(input.route);
   const chosenModel=selected?.model ?? (resolveInferenceBackend(input)==="bedrock" ? await bedrockSectionModel(input.route) : undefined);
-  const sectionModel = selected?.mode === "models" && ["brief","pulse","priority","arc","drafts","insights"].includes(input.route ?? "")
+  const sectionModel = selected?.mode === "models" && ["brief","pulse","priority","arc","drafts","insights","prep"].includes(input.route ?? "")
     ? selected.model : undefined;
   if((selected?.mode==="coworker" && input.route!=="approved-action") || sectionModel){
     if (sectionModel) input.onEvent?.({type:"inference_meta",inference:{backend:"models",model:sectionModel}});
@@ -223,7 +223,7 @@ export async function runAgentWithMcp(
       try {
         result=withInferenceBackend(await runOnce("models"),"models");
       } catch (error) {
-        if (!(input.route === "prep" || (input.route === "ask" && input.signalId)) || !(error instanceof Error) || !/(did not request the required data|returned an empty answer)/i.test(error.message)) throw error;
+        if (!(input.route === "ask" && input.signalId) || !(error instanceof Error) || !/(did not request the required data|returned an empty answer)/i.test(error.message)) throw error;
         input.onEvent?.({type:"provider_progress",text:"Reading account records directly for the selected model…"});
         result=await coworkerDashboard(input,selected.model);
       }

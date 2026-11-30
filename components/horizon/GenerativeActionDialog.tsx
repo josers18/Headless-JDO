@@ -74,6 +74,7 @@ function ActionResult({request,close}:{request:Request;close:()=>void}){
   const valid=prep && isValidPrepPayload(parsed) && Boolean(parsed.situation.trim() || parsed.why_it_matters.trim() || parsed.next_steps.length);
   const empty=state==="done" && !valid && (!text.trim() || (prep && structured));
   const taskRead=steps.find(step=>step.tool==="Read open call-prep tasks" && step.status==="ok");
+  const prepReads=prep ? steps.filter(step=>step.tool.startsWith("Read ") && step.tool!=="Read open call-prep tasks") : [];
   const running=steps.filter(step=>step.status==="running");
   return <dialog className="generation-result" ref={dialog} aria-labelledby="generation-title" onClose={close} onKeyDown={e=>{if(e.key==="Escape")e.stopPropagation();}}>
     <header><h2 id="generation-title">{title}</h2><button aria-label="Close action" onClick={()=>dialog.current?.close()}><X size={24}/></button></header>
@@ -81,7 +82,7 @@ function ActionResult({request,close}:{request:Request;close:()=>void}){
       <p className="sub">{prep?[detail.clientName,detail.reason].filter(Boolean).join(" · "):detail.q}</p>
       {(state==="streaming" || state==="idle") && <div className="generation-progress">
         <p role="status"><Loader2 size={16} className="animate-spin"/>{progress || "Sending request…"} <small>{elapsed}s</small></p>
-        {(running.length ? running : steps.slice(-2)).map((step,i)=><small key={step.callId||i}>{step.server} · {step.tool} · {step.status==="ok"?"completed":step.status}</small>)}
+        {prepReads.length ? <ul className="prep-read-list">{prepReads.map(step=><li key={step.callId || step.tool}><strong>{step.tool}</strong><span>{step.status==="ok" ? step.preview : step.status==="running" ? "Reading…" : "Could not retrieve records"}</span></li>)}</ul> : (running.length ? running : steps.slice(-2)).map((step,i)=><small key={step.callId||i}>{step.server} · {step.tool} · {step.status==="ok"?"completed":step.status}</small>)}
       </div>}
       {prep && taskRead?.preview && <details className="prep-task-summary" open={!valid || undefined}><summary>Open Salesforce tasks</summary><ul>{taskRead.preview.split("\n").map((line,i)=><li key={i}>{line}</li>)}</ul></details>}
       {(error || empty) && <div role="alert"><p>{error || "The response contained no usable briefing."}</p><button className="chip" onClick={()=>retry(n=>n+1)}>Try again</button></div>}

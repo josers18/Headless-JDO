@@ -274,16 +274,15 @@ function SignalRow({
             clientName={signal.client_name}
           />
         </p>
-        <small className="signal-source">{sourceHover} {signal.id.startsWith("006")?"opportunity":signal.id.startsWith("500")?"case":signal.id.startsWith("00T")?"task":"activity"}
+        <div className="signal-footer flex flex-wrap items-center justify-between gap-x-2"><small className="signal-source">{sourceHover} {signal.id.startsWith("006")?"opportunity":signal.id.startsWith("500")?"case":signal.id.startsWith("00T")?"task":"activity"}
           {displayName && <> · <button onClick={e=>{e.stopPropagation();onOpenDetail()}}>{displayName}</button></>}
         </small>
-      </div>
 
       <div
-        className="flex shrink-0 flex-col items-end gap-1"
+        className="signal-tools ml-auto flex flex-wrap items-center gap-1"
         data-actionrow-noclick
       >
-        <div className="hidden items-center gap-0.5 xl:group-hover:flex">
+        <div className="flex items-center gap-1">
           {signal.client_id && signal.kind === "transaction" && (
             <button
               type="button"
@@ -352,7 +351,7 @@ function SignalRow({
           <PrimaryIcon size={15} strokeWidth={2.1} />
         </button>
       </div>
-
+      </div></div>
     </li>
   );
 }
