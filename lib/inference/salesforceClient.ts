@@ -101,22 +101,38 @@ export function salesforceModelClient(model: string, surface?: string) {
       if (typeof content !== "string" || !content.trim())
         return Response.json({error:{message:"The selected Salesforce model returned an empty answer."}},{status:422});
       let calls: unknown;
+      const payload = content.trim().replace(/^`{3}(?:json)?\s*|\s*`{3}$/gi, "");
+      let plan;
+      try { plan = JSON.parse(payload); } catch { /* Ordinary narrative is valid. */ }
+      const wrappedCalls = Array.isArray(plan) && plan.some(item => item?.horizon_tool_calls !== undefined);
+      const nativeCalls = Array.isArray(plan) ? plan : plan?.tool_calls;
+      const nativeEnvelope = Array.isArray(nativeCalls) && nativeCalls.some(c => c?.type === "function" && c.function);
+      const toolEnvelope = wrappedCalls || nativeEnvelope || plan?.horizon_tool_calls !== undefined || plan?.tool_calls !== undefined ||
+        (!plan && /^[{\[]/.test(payload) && /"(?:horizon_tool_calls|tool_calls)"\s*:|"type"\s*:\s*"function"/.test(payload));
       if (choose) {
-        try {
-          const plan = JSON.parse(
-            content
-              .trim()
-              .replace(/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/g, ""),
-          );
-          if (dataQuery && typeof plan?.sql === "string" && /^\s*(SELECT|WITH)\b/i.test(plan.sql)) {
-            calls = [{name:queryTool!.name,arguments:{dataspace:"default",sql:plan.sql}}];
-          } else if (dataQuery && plan?.metadata === true && metadataTool) {
-            calls = [{name:metadataTool!.name,arguments:{dataspace:"default"}}];
-          } else {
-            calls = plan.horizon_tool_calls;
-          }
-        } catch {}
+        if (dataQuery && typeof plan?.sql === "string" && /^\s*(SELECT|WITH)\b/i.test(plan.sql)) {
+          calls = [{name:queryTool!.name,arguments:{dataspace:"default",sql:plan.sql}}];
+        } else if (dataQuery && plan?.metadata === true && metadataTool) {
+          calls = [{name:metadataTool!.name,arguments:{dataspace:"default"}}];
+        } else if (wrappedCalls) {
+          if (!plan.every((item: {horizon_tool_calls?: unknown} | null) => Array.isArray(item?.horizon_tool_calls)))
+            throw Error("Model selected an invalid application function.");
+          calls = plan.flatMap((item: {horizon_tool_calls: unknown[]}) => item.horizon_tool_calls);
+        } else if (nativeEnvelope) {
+          calls = nativeCalls.map((c: {function?: {name?:string;arguments?:unknown}} | null) => {
+            const fn = c?.function;
+            let args = fn?.arguments;
+            if (typeof args === "string") {
+              try { args = JSON.parse(args); } catch { args = null; }
+            }
+            return {name:fn?.name, arguments:args};
+          });
+        } else {
+          calls = plan?.horizon_tool_calls;
+        }
       }
+      if (toolEnvelope && !(Array.isArray(calls) && calls.length))
+        return Response.json({error:{message:"The selected Salesforce model returned a tool request instead of an answer."}},{status:422});
       const tools = Array.isArray(calls)
         ? calls.map((c, i) => {
             if (

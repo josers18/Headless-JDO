@@ -8,7 +8,7 @@ import {useSessionUsage} from "./SessionUsageProvider";
 import {isValidPrepPayload} from "@/lib/client/prepDraft";
 import {partialStringField} from "@/lib/partialStringField";
 import {tryParseJson} from "@/lib/client/jsonStream";
-import {sanitizeNarrative,stripActionsTail} from "@/lib/client/sanitizeNarrative";
+import {profileNarrative,sanitizeNarrative,stripActionsTail} from "@/lib/client/sanitizeNarrative";
 import {extractActions} from "@/lib/client/extractActions";
 import {extractFollowUps} from "@/lib/client/extractFollowUps";
 import {InlineActions,useInlineActions} from "./InlineActions";
@@ -64,7 +64,9 @@ function ActionResult({request,close}:{request:Request;close:()=>void}){
     const timer=setInterval(()=>setElapsed(Math.floor((Date.now()-began)/1000)),1000);
     return ()=>clearInterval(timer);
   },[state,attempt]);
-  const clean=sanitizeNarrative(narrative);
+  const profile = !prep && Boolean(detail.profileAccountId);
+  const clean = sanitizeNarrative(profile ? profileNarrative(narrative) : narrative);
+  const preview = sanitizeNarrative(profile ? profileNarrative(partial) : partial);
   const parsed=prep?tryParseJson<unknown>(clean):null;
   const {actions,prose}=extractActions(clean);
   const followUps=extractFollowUps(prose);
@@ -90,7 +92,7 @@ function ActionResult({request,close}:{request:Request;close:()=>void}){
       {(error || empty) && <div role="alert"><p>{error || "The response contained no usable briefing."}</p><button className="chip" onClick={()=>retry(n=>n+1)}>Try again</button></div>}
       {valid && isValidPrepPayload(parsed) && prep ? <PrepBriefingPanel clientId={detail.clientId} payload={parsed} actionStatus={actionStatus} onExecute={approveAction}/>:
         prep && structured ? <>{situation && <section><h3>Situation</h3><MarkdownView source={situation}/></section>}{why && <section><h3>Why it matters</h3><MarkdownView source={why}/></section>}</> :
-        (partial || text) && <MarkdownView source={text || sanitizeNarrative(partial)}/>}
+        (preview || text) && <MarkdownView source={text || preview}/>}
       {!prep && detail.profileAccountId && /^001[a-zA-Z0-9]{12}(?:[a-zA-Z0-9]{3})?$/.test(detail.profileAccountId) && state==="done" && text.trim() && !error &&
         <WhyNowActions accountId={detail.profileAccountId} name={detail.profileAccountName || "this account"} answer={text}/>}
       {!!actions.length && <InlineActions actions={actions} status={actionStatus} onApprove={approveAction} onDismiss={dismissAction}/>}

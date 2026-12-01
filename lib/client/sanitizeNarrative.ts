@@ -107,3 +107,9 @@ export function stripActionsTail(prose: string): string {
   }
   return s.trimEnd();
 }
+
+/** Profile explanations are prose. Withhold structured output, including incomplete streamed JSON. */
+export function profileNarrative(raw: string): string {
+  const text = raw.trim();
+  return /^(?:`{1,3}(?:json)?\s*)?(?:\{|\[\s*(?:\{|$))/i.test(text) || /^`{1,3}(?:j(?:s(?:on?)?)?)?$/i.test(text) ? "" : text;
+}

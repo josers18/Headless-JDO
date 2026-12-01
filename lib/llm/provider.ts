@@ -105,7 +105,8 @@ export async function runAgentWithMcp(
   const selected=await workspaceRuntime(input.route);
   const chosenModel=selected?.model ?? (resolveInferenceBackend(input)==="bedrock" ? await bedrockSectionModel(input.route) : undefined);
   const signalInvestigation = input.route === "ask" && Boolean(input.signalId);
-  const sectionModel = selected?.mode === "models" && (signalInvestigation || ["brief","pulse","priority","arc","drafts","insights","prep"].includes(input.route ?? ""))
+  const profileInvestigation = input.route === "ask" && /^001[a-zA-Z0-9]{12}(?:[a-zA-Z0-9]{3})?$/.test(input.accountId ?? "");
+  const sectionModel = selected?.mode === "models" && (profileInvestigation || signalInvestigation || ["brief","pulse","priority","arc","drafts","insights","prep"].includes(input.route ?? ""))
     ? selected.model : undefined;
   if((selected?.mode==="coworker" && input.route!=="approved-action") || sectionModel){
     if (sectionModel) input.onEvent?.({type:"inference_meta",inference:{backend:"models",model:sectionModel}});
