@@ -12,6 +12,16 @@ type LayoutResponse = {
   layouts: { Account?: Record<string, { Full?: { View?: Layout } }> };
 };
 
+function layoutLabel(text:string) {
+  return text.replace(/&(?:amp|quot|apos|lt|gt|nbsp|#\d+|#x[\da-f]+);/gi, entity => {
+    const key = entity.slice(1,-1).toLowerCase();
+    const named:Record<string,string> = {amp:"&",quot:'"',apos:"'",lt:"<",gt:">",nbsp:" "};
+    if (key in named) return named[key]!;
+    const code = key.startsWith("#x") ? parseInt(key.slice(2),16) : Number(key.slice(1));
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+  });
+}
+
 function readable(field?: Field): string {
   if (!field || field.value == null) return "";
   if (field.displayValue) return field.displayValue;
@@ -52,6 +62,6 @@ export function profileLayout(payload: LayoutResponse, id: string): ProfileGroup
       });
       }
     ));
-    return fields.length ? [{title:section.heading || "Account information", fields}] : [];
+    return fields.length ? [{title:layoutLabel(section.heading || "Account information"), fields:fields.map(field=>({...field,label:layoutLabel(field.label)}))}] : [];
   });
 }

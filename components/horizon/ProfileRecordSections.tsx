@@ -1,6 +1,7 @@
 "use client";
+import { AccountDetails } from "./AccountDetails";
 import { useEffect, useState } from "react";
-import { BookUser, Building2, CalendarDays, ChevronDown, CircleDollarSign, Compass, Fingerprint, Flag, Layers, MapPin, Settings, ShieldCheck, Wallet, type LucideIcon } from "lucide-react";
+import { BookUser, Building2, CalendarDays, CircleDollarSign, Compass, Fingerprint, Flag, Layers, MapPin, Settings, ShieldCheck, Wallet, type LucideIcon } from "lucide-react";
 import type { readProfileSections } from "@/lib/salesforce/profilePreview";
 
 type Sections = Awaited<ReturnType<typeof readProfileSections>>;
@@ -44,12 +45,7 @@ export function ProfileRecordSections({id}:{id:string}) {
         <SectionIcon title={title}/>{title}
       </button>)}
     </div>}
-    {active==="Account details" && <section className="record-panel"><h3>Account details</h3>
-      <div className="record-groups">{records?.groups.map((group,i)=><details className="profile-field-group" key={group.title+i} open={i===0}>
-        <summary><SectionIcon title={group.title}/><span>{group.title}</span><small>{group.fields.length} fields</small><ChevronDown size={15} aria-hidden="true"/></summary>
-        <dl className="profile-values">{group.fields.map((field,j)=><div key={j}><dt>{field.label}</dt><dd>{field.value}</dd></div>)}</dl>
-      </details>)}</div>
-    </section>}
+    {active==="Account details" && records && <AccountDetails groups={records.groups}/>}
     {list && <section className="record-panel"><h3>{list.title}</h3>
       <ul className={list.title==="Recent life events" ? "profile-timeline" : "profile-account-ledger"}>{list.rows.map(row=>{
         const balance = row.fields.find(f=>f.label==="Balance");

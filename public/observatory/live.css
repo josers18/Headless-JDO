@@ -373,3 +373,28 @@ body[data-model-marks=color] .model-mark .model-mark-color {display:block}
 .profile-insights h4 {font:600 14px var(--ui);margin:0 0 4px}
 .profile-insights section p,.profile-insights li {color:var(--muted);font-size:14px}
 .profile-insights button {color:var(--brand-link,var(--violet))}
+
+/* Read the account layout as a continuous record, with one section per subject. */
+.account-dossier {display:grid;gap:22px}
+.profile-body .account-dossier > h3 {margin:0}
+.dossier-chapter {min-width:0}
+.dossier-chapter h4 {display:flex;align-items:center;gap:9px;margin:0 0 12px;padding-bottom:9px;border-bottom:1px solid var(--rule);font:650 15px/1.4 var(--ui);color:var(--ink)}
+.dossier-chapter h4 svg {color:var(--brand-link,var(--violet));flex:none}
+.dossier-facts {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:15px 20px;margin:0}
+.dossier-facts dt,.dossier-addresses h5 {margin:0 0 2px;color:var(--muted);font:500 12px/1.4 var(--ui)}
+.dossier-facts dd {margin:0;color:var(--ink);font:500 14px/1.45 var(--ui);overflow-wrap:anywhere;white-space:pre-line}
+.dossier-agencies {overflow:hidden;border:1px solid var(--rule);border-radius:10px}
+.dossier-agency {display:grid;grid-template-columns:minmax(76px,.8fr) 4fr;gap:15px;padding:12px 15px}
+.dossier-agency:nth-child(odd) {background:color-mix(in srgb,var(--active-bg) 45%,var(--surface))}
+.dossier-agency + .dossier-agency {border-top:1px solid var(--rule)}
+.dossier-agency h5 {color:var(--ink);margin:0;font:650 15px/1.5 var(--ui)}
+.dossier-agency .dossier-facts {grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px}
+.dossier-agency dd {font-variant-numeric:tabular-nums}
+.dossier-addresses {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:16px}
+.dossier-addresses > div {border-left:2px solid var(--brand-link,var(--violet));padding:1px 12px}
+.dossier-addresses address {white-space:pre-line;color:var(--ink);font:500 14px/1.5 var(--ui);overflow-wrap:anywhere}
+@container (max-width:500px) {
+  .dossier-agency {grid-template-columns:1fr;gap:7px}
+  .dossier-agency .dossier-facts {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dossier-facts {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
