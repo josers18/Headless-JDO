@@ -410,3 +410,7 @@ body[data-model-marks=color] .model-mark .model-mark-color {display:block}
 #workspace-nav.expanded .runtime-shortcuts {grid-template-columns:repeat(3,minmax(0,1fr))}
 #workspace-nav.expanded .runtime-shortcuts > span {grid-column:1/-1;text-align:left}
 #workspace-nav.expanded .runtime-shortcuts button {flex-direction:column;min-height:44px}
+#workspace-nav .runtime-shortcuts button {height:40px;min-width:40px}
+.runtime-shortcuts img {width:28px;height:28px;object-fit:contain;filter:grayscale(1);opacity:.76;background:#eee;border-radius:5px;padding:2px;box-sizing:content-box}
+.runtime-shortcuts button[aria-pressed=true] img {filter:none;opacity:1;background:white}
+.runtime-name-tip {position:fixed;z-index:20;pointer-events:none;max-width:185px;padding:7px 10px;border:1px solid var(--rule);border-radius:6px;background:var(--surface);color:var(--ink);box-shadow:0 3px 12px #0003;font:600 12px/1.35 var(--ui)}

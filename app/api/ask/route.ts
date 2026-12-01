@@ -14,6 +14,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type AskBody = {
+  profileAccountId?: string;
   signalId?: string;
   messages?: unknown;
   q?: string;
@@ -95,6 +96,7 @@ export async function POST(req: NextRequest) {
       userId: token.user_id ?? bankerUserId,
       sessionId,
       route: "ask",
+      accountId: typeof body.profileAccountId === "string" && /^001[a-zA-Z0-9]{12}(?:[a-zA-Z0-9]{3})?$/.test(body.profileAccountId) ? body.profileAccountId : undefined,
       signalId: typeof body.signalId === "string" && /^(500|00T|006)[a-zA-Z0-9]{12}(?:[a-zA-Z0-9]{3})?$/.test(body.signalId) ? body.signalId : undefined,
       signalQuestion:rawUtterance,
       maxIterations: 12,

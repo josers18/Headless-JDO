@@ -14,6 +14,7 @@ export const HORIZON_FOCUS_CLIENT = "horizon:focus-client";
 export const HORIZON_SIGN_OUT = "horizon:sign-out";
 
 export type HorizonAskSubmitDetail = {
+  profileAccountId?: string;
   signalId?: string;
   q: string;
   title?: string;

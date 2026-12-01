@@ -31,9 +31,9 @@ export async function saveLoginState(value: string) {
   });
 }
 
-export async function agentRequest(token: string, path: string, method: string, body?: unknown) {
+export async function agentRequest(token: string, path: string, method: string, body?: unknown, signal?:AbortSignal) {
   return observeBackend("Agent API",method+" "+path.replace(/(sessions|agents)\/[^/]+/g,"$1/:id"),{method},()=>fetch(agentApi + path, {
-    method, cache: "no-store", signal: AbortSignal.timeout(50000),
+    method, cache: "no-store", signal: signal ?? AbortSignal.timeout(50000),
     headers: {
       Authorization: "Bearer " + token, "Content-Type": "application/json",
       Accept: path.endsWith("/stream") ? "text/event-stream" : "application/json", ...(method === "DELETE" ? { "x-session-end-reason": "UserRequest" } : {}),
@@ -42,9 +42,9 @@ export async function agentRequest(token: string, path: string, method: string, 
   }));
 }
 
-export function startAgentSession(token: string, id: string, instance: string) {
+export function startAgentSession(token: string, id: string, instance: string, signal?:AbortSignal) {
   return agentRequest(token, "/agents/" + encodeURIComponent(id) + "/sessions", "POST", {
     externalSessionKey: randomUUID(), instanceConfig: { endpoint: instance }, bypassUser: false,
     streamingCapabilities: { chunkTypes: ["Text","LightningChunk"] },
-  });
+  },signal);
 }

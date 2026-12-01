@@ -43,10 +43,11 @@ export async function searchAnswer(
   instance: string,
   question: string,
   notify?: (event:AgentProgress)=>void,
+  signal?:AbortSignal,
 ) {
   const agentId = process.env.SF_COWORKER_AGENT_ID;
   if (!agentId) throw Error("Search Agent is unavailable.");
-  const start = await startAgentSession(bearer, agentId, instance);
+  const start = await startAgentSession(bearer, agentId, instance,signal);
   if (!start.ok)
     throw Error("Search Agent session returned HTTP " + start.status);
   const { sessionId } = await start.json();
@@ -56,13 +57,13 @@ export async function searchAnswer(
   try {
     const response = await agentRequest(bearer, path + "/messages/stream", "POST", {
       message: { type: "Text", sequenceId: 1, text: question },
-    });
+    },signal);
     if (!response.ok)
       throw Error("Search Agent returned HTTP " + response.status);
     const {text,traceId} = await readAgentReply(response,notify);
     await rememberUsage(traceId ? "trace" : "session", traceId ?? sessionId);
     return text;
   } finally {
-    await agentRequest(bearer, path, "DELETE").catch(() => {});
+    await agentRequest(bearer, path, "DELETE",undefined,signal ? AbortSignal.timeout(2000) : undefined).catch(() => {});
   }
 }

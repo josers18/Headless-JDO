@@ -51,7 +51,7 @@ function ActionResult({request,close}:{request:Request;close:()=>void}){
     const el=dialog.current!;
     if(!el.open)el.showModal();
     const prep="clientId" in detail;
-    const body=prep?detail:{messages:[...(detail.messages??[]),{role:"user",content:detail.q}],context:detail.context,signalId:detail.signalId,source:detail.fromGhost?"ghost":undefined};
+    const body=prep?detail:{messages:[...(detail.messages??[]),{role:"user",content:detail.q}],context:detail.context,signalId:detail.signalId,profileAccountId:detail.profileAccountId,source:detail.fromGhost?"ghost":undefined};
     void start(prep?"/api/prep":"/api/ask",body,{description:prep?title+" · "+(detail.clientName||detail.clientId):detail.q,onUsage:bumpLive,onThreadSnapshot:messages=>{history.current=messages;}});
     return ()=>{cancel();};
   },[attempt,request,start,cancel,bumpLive,detail,title]);
@@ -74,7 +74,7 @@ function ActionResult({request,close}:{request:Request;close:()=>void}){
   const valid=prep && isValidPrepPayload(parsed) && Boolean(parsed.situation.trim() || parsed.why_it_matters.trim() || parsed.next_steps.length);
   const empty=state==="done" && !valid && (!text.trim() || (prep && structured));
   const taskRead=steps.find(step=>step.tool==="Read open call-prep tasks" && step.status==="ok");
-  const signal=!prep && Boolean(detail.signalId);
+  const signal=!prep && Boolean(detail.signalId || detail.profileAccountId);
   const recordReads=(prep || signal) ? steps.filter(step=>step.tool.startsWith("Read ") && step.tool!=="Read open call-prep tasks") : [];
   const running=steps.filter(step=>step.status==="running");
   return <dialog className="generation-result" ref={dialog} aria-labelledby="generation-title" onClose={close} onKeyDown={e=>{if(e.key==="Escape")e.stopPropagation();}}>

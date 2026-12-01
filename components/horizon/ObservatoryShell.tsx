@@ -8,7 +8,7 @@ import Script from "next/script";
 
 import { LiveModelTelemetry } from "./LiveModelTelemetry";
 import { bedrockProvider } from "@/lib/bedrockProviders";
-import { Bot, Boxes, Cloud, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { WorkspaceAsk } from "./WorkspaceAsk";
@@ -22,9 +22,9 @@ const labels = {
   models: "Agentforce Models API",
 };
 const runtimeShortcuts = [
-  { mode: "horizon", label: "Bedrock", Icon: Cloud },
-  { mode: "coworker", label: "Coworker", Icon: Bot },
-  { mode: "models", label: "Models API", Icon: Boxes },
+  { mode: "horizon", asset: "amazon" },
+  { mode: "coworker", asset: "agentforce" },
+  { mode: "models", asset: "salesforce" },
 ] as const;
 
 async function fetchModels(signal?: AbortSignal): Promise<{id:string;label:string}[]> {
@@ -133,6 +133,11 @@ export function ObservatoryShell({
     return () => controller.abort();
   }, [chosen]);
   const [switching,setSwitching] = useState<WorkspaceMode | null>(null);
+  const [tip,setTip] = useState<{name:string;left:number;top:number} | null>(null);
+  function showRuntimeName(button:HTMLButtonElement,name:string) {
+    const bounds=button.getBoundingClientRect();
+    setTip({name,left:Math.min(bounds.right+8,window.innerWidth-195),top:Math.max(4,bounds.top)});
+  }
   async function quickSwitch(target:WorkspaceMode) {
     if (switching || target===mode) return;
     setSwitching(target);
@@ -190,11 +195,11 @@ export function ObservatoryShell({
             onClick={() => {setMenu(false);router.push(href as "/" | "/ask" | "/analyze");}}><StudyGlyph kind={mark}/>{name}</button>)}
           <div className="runtime-shortcuts" role="group" aria-label="Runtime">
             <span aria-hidden="true">Runtime</span>
-            {runtimeShortcuts.map(({mode:target,label,Icon})=>(
-              <button key={target} type="button" title={labels[target]} aria-label={labels[target]}
+            {runtimeShortcuts.map(({mode:target,asset})=>(
+              <button key={target} type="button" onMouseEnter={e=>showRuntimeName(e.currentTarget,labels[target])} onMouseLeave={()=>setTip(null)}
+                onFocus={e=>showRuntimeName(e.currentTarget,labels[target])} onBlur={()=>setTip(null)} onKeyDown={e=>{if(e.key==="Escape")setTip(null);}} aria-label={labels[target]}
                 aria-pressed={mode===target} disabled={switching!==null} onClick={()=>void quickSwitch(target)}>
-                {switching===target ? <Loader2 size={16} className="animate-spin" aria-hidden/> : <Icon size={16} aria-hidden/>}
-                {label}
+                {switching===target ? <Loader2 size={16} className="animate-spin" aria-hidden/> : <img src={"/providers/"+asset+".svg"} alt="" width={28} height={28}/>}
               </button>
             ))}
           </div>
@@ -205,6 +210,7 @@ export function ObservatoryShell({
         <div className="controls"><PortfolioSwitcher/><WorkspaceAsk runtime={mode} label={labels[mode]} />
           <button data-theme-open aria-label="Theme and branding">Theme</button><UserMenu bankerName={banker.name} bankerEmail={banker.email}/></div>
       </header>
+      {tip && <span role="tooltip" className="runtime-name-tip" style={{left:tip.left,top:tip.top}}>{tip.name}</span>}
       {children}
       <dialog
         ref={settings}

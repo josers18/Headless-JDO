@@ -466,7 +466,8 @@ export function ClientDetailSheet({
                     void dispatchAction({
                       kind: "investigate",
                       label: "Why now?",
-                      question: `Why is ${detail?.name ?? clientName ?? "this client"} worth attention right now? Look at data_360 for transactional/behavioral changes and salesforce_crm for recent activity.`,
+                      profileAccountId: sheetAccountId,
+                      question: `Why is ${detail?.name ?? clientName ?? "this client"} worth attention right now?`,
                       context: `Client id: ${clientId}`,
                     })
                   }
