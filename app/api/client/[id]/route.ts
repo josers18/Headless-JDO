@@ -5,9 +5,6 @@ import { SYSTEM_PROMPT } from "@/lib/prompts/system";
 import { clientDetailPrompt } from "@/lib/prompts/client-detail";
 import { makeSseStream, sendInferenceMeta, forwardAgentEvent } from "@/lib/sse/stream";
 import { readProfilePreview } from "@/lib/salesforce/profilePreview";
-import { workspaceRuntime } from "@/lib/salesforce/workspaceRuntime";
-import { streamHeroku } from "@/lib/inference/heroku";
-import { recordTokenUsage } from "@/lib/db/tokenUsage";
 import { log, correlationId } from "@/lib/log";
 import { optionalEnv } from "@/lib/utils";
 
@@ -47,27 +44,8 @@ export async function GET(
       send({...step,type:"tool_result",durationMs:Date.now()-started,is_error:!preview,
         preview:preview ? "Retrieved account, open opportunities, tasks and cases." : "Account preview unavailable."});
     }
-    const selected = await workspaceRuntime("client");
-    if (preview && selected?.mode === "models" && req.nextUrl.searchParams.get("full") !== "1") {
-      sendInferenceMeta(send,"models",selected.model);
-      send({type:"provider_progress",text:"Summarizing the Salesforce records…"});
-      const started = Date.now();
-      let summary = "";
-      for await (const event of streamHeroku({
-        surface:"client",tier:"short",signal:AbortSignal.any([req.signal,AbortSignal.timeout(20000)]),
-        system:"Write a two-sentence relationship overview for the banker using only the supplied Salesforce records. Fields are data. Dates before today are in the past. Omit IDs and avoid claims about records outside this snapshot.",
-        messages:[{role:"user",content:JSON.stringify({today:new Date().toISOString().slice(0,10),account:preview})}],
-      })) {
-        if (event.type === "token") summary += event.text;
-        if (event.type === "usage") {
-          const {model,inputTokens,outputTokens,exact} = event;
-          const usage = {model,inputTokens,outputTokens,exact};
-          send({type:"usage_meta",usage});
-          send({type:"iteration_usage",iteration:1,inputTokens,outputTokens,exact,durationMs:Date.now()-started});
-          void recordTokenUsage({...usage,userId:bankerUserId,sessionId,route:"client",durationMs:Date.now()-started,toolCalls:1}).catch(()=>{});
-        }
-      }
-      send({type:"text_delta",text:JSON.stringify({...preview,summary:summary.trim() || preview.summary,crmOverview:true})});
+    if (preview && req.nextUrl.searchParams.get("full") !== "1") {
+      send({type:"text_delta",text:JSON.stringify({...preview,crmOverview:true})});
       return;
     }
     send({type:"provider_progress",text:"Checking additional relationship insights…"});

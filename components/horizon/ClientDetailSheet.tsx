@@ -1,4 +1,5 @@
 "use client";
+import { ProfileRecordSections } from "./ProfileRecordSections";
 import { StudyGlyph } from "./StudyGlyph";
 import { createPortal } from "react-dom";
 
@@ -514,6 +515,8 @@ export function ClientDetailSheet({
                 <button type="button" onClick={retry}>Try again</button></div>}
             </section>
 
+
+          {/^001[A-Za-z0-9]{12}(?:[A-Za-z0-9]{3})?$/.test(clientId) && <ProfileRecordSections key={clientId} id={clientId}/>}
 
           {detail?.profile && Object.values(detail.profile).some(Boolean) && (
             <div className="facts">

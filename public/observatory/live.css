@@ -320,3 +320,13 @@ body[data-model-marks=color] .model-mark .model-mark-color {display:block}
   .profile-body .client-record > :last-child {grid-column:2}
   .profile-actions button {min-height:44px;padding:7px 10px}
 }
+
+.client-profile .profile-identity {display:block;position:static;height:auto}
+.profile-record-sections {margin-top:18px}
+.profile-field-group {border-bottom:1px solid var(--rule);padding:10px 0}
+.profile-field-group summary {cursor:pointer;font-weight:600}
+.profile-values {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px 22px;margin:10px 0}
+.profile-values dt {color:var(--muted);font-size:12px}
+.profile-values dd {color:var(--ink);margin:3px 0 0;font-size:14px;overflow-wrap:anywhere;white-space:pre-line}
+.profile-related-record {padding:12px 0;border-bottom:1px solid var(--rule)}
+.profile-record-sections button {color:var(--brand-link,var(--violet));text-decoration:underline}

@@ -18,7 +18,8 @@
 import type { Step, IterationUsage, RunUsage } from "@/components/horizon/ReasoningTrail";
 import type { InferenceMeta } from "@/lib/client/useAgentStream";
 
-const STORAGE_KEY = "horizon:clientDetailCache:v1";
+const CACHE_PREFIX = "horizon:clientDetailCache:";
+const STORAGE_KEY = CACHE_PREFIX + "v2";
 
 export interface CachedClientDetail {
   clientId: string;
@@ -74,7 +75,7 @@ export function writeCachedClientDetail(entry: CachedClientDetail): void {
 export function clearClientDetailCache(): void {
   if (typeof window === "undefined") return;
   try {
-    for(const k of Object.keys(sessionStorage))if(k.startsWith(STORAGE_KEY))sessionStorage.removeItem(k);
+    for(const k of Object.keys(sessionStorage))if(k.startsWith(CACHE_PREFIX))sessionStorage.removeItem(k);
   } catch {
     /* ignore */
   }
