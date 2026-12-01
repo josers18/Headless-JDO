@@ -8,7 +8,7 @@ import Script from "next/script";
 
 import { LiveModelTelemetry } from "./LiveModelTelemetry";
 import { bedrockProvider } from "@/lib/bedrockProviders";
-import { X } from "lucide-react";
+import { Bot, Boxes, Cloud, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { WorkspaceAsk } from "./WorkspaceAsk";
@@ -21,6 +21,19 @@ const labels = {
   coworker: "Coworker · Search Agent",
   models: "Agentforce Models API",
 };
+const runtimeShortcuts = [
+  { mode: "horizon", label: "Bedrock", Icon: Cloud },
+  { mode: "coworker", label: "Coworker", Icon: Bot },
+  { mode: "models", label: "Models API", Icon: Boxes },
+] as const;
+
+async function fetchModels(signal?: AbortSignal): Promise<{id:string;label:string}[]> {
+  const response = await fetch("/api/agent/conversation", {signal});
+  const body = await response.json();
+  if (!response.ok) throw Error(body.error || "Could not load Salesforce models.");
+  return body.models;
+}
+
 const pages = [
   { href: "/", name: "Today", mark: "brief" },
   { href: "/ask", name: "Ask My Data", mark: "ask" },
@@ -109,33 +122,46 @@ export function ObservatoryShell({
   useEffect(() => {
     if (chosen !== "models") return;
     const controller = new AbortController();
-    fetch("/api/agent/conversation", { signal: controller.signal })
-      .then(async (r) => {
-        const body = await r.json();
-        if (!r.ok) throw Error(body.error);
-        setModels(body.models);
-        setChoice((v) =>
-          body.models.some((m: { id: string }) => m.id === v)
-            ? v
-            : body.models[0]?.id || "",
-        );
+    fetchModels(controller.signal)
+      .then(available => {
+        setModels(available);
+        setChoice(value => available.some(m => m.id === value) ? value : available[0]?.id || "");
       })
       .catch((e) => {
         if (!controller.signal.aborted) setError(e.message);
       });
     return () => controller.abort();
   }, [chosen]);
-  function apply() {
-    if (chosen === "models" && !choice) return;
-    const saved=readPrefs(chosen);
-    const next={...prefs,general:choice};
-    const configChanged=chosen!=="coworker" && JSON.stringify(saved)!==JSON.stringify(next);
-    const switched = configChanged || telemetryRuntime(mode,model) !== telemetryRuntime(chosen,choice || model);
+  const [switching,setSwitching] = useState<WorkspaceMode | null>(null);
+  async function quickSwitch(target:WorkspaceMode) {
+    if (switching || target===mode) return;
+    setSwitching(target);
+    const saved = readPrefs(target);
+    let general = saved.general;
+    try {
+      if (target==="horizon" && !bedrockChoices.includes(general)) general=bedrockChoices[0] || "";
+      if (target==="models") {
+        const available = models.length ? models : await fetchModels(AbortSignal.timeout(10000));
+        general = [saved.general,model].find(id=>available.some(m=>m.id===id)) || available[0]?.id || "";
+        if (!general) throw Error("No Salesforce models are available for this connection.");
+      }
+      applyRuntime(target,{...saved,general});
+    } catch(e) {
+      setSwitching(null);
+      setMenu(false);
+      selectRuntime(target);
+      setError(e instanceof Error ? e.message : "Could not switch runtime.");
+      settings.current?.show();
+    }
+  }
+  function applyRuntime(target:WorkspaceMode,next:ModelPreferences) {
+    const configChanged=target!=="coworker" && JSON.stringify(readPrefs(target))!==JSON.stringify(next);
+    const switched = configChanged || telemetryRuntime(mode,model) !== telemetryRuntime(target,next.general || model);
     for (const [key, val] of [
       ...(switched ? [["hz-telemetry-run", crypto.randomUUID()]] : []),
-      ["hz-runtime", chosen],
-      ...(chosen!=="coworker" ? [["hz-models-"+chosen,JSON.stringify(next)]] : []),
-      ...(chosen==="models" ? [["hz-model",choice]] : []),
+      ["hz-runtime", target],
+      ...(target!=="coworker" ? [["hz-models-"+target,JSON.stringify(next)]] : []),
+      ...(target==="models" ? [["hz-model",next.general]] : []),
     ] as const)
       document.cookie =
         key +
@@ -162,6 +188,16 @@ export function ObservatoryShell({
         <nav id="workspace-nav" aria-label="Workspace" className={menu ? "expanded" : undefined}>
           {pages.map(({ href,name,mark }) => <button key={href} aria-current={(href === "/" ? pathname === "/" : pathname.startsWith(href)) ? "page" : undefined}
             onClick={() => {setMenu(false);router.push(href as "/" | "/ask" | "/analyze");}}><StudyGlyph kind={mark}/>{name}</button>)}
+          <div className="runtime-shortcuts" role="group" aria-label="Runtime">
+            <span aria-hidden="true">Runtime</span>
+            {runtimeShortcuts.map(({mode:target,label,Icon})=>(
+              <button key={target} type="button" title={labels[target]} aria-label={labels[target]}
+                aria-pressed={mode===target} disabled={switching!==null} onClick={()=>void quickSwitch(target)}>
+                {switching===target ? <Loader2 size={16} className="animate-spin" aria-hidden/> : <Icon size={16} aria-hidden/>}
+                {label}
+              </button>
+            ))}
+          </div>
           <button className="rail-utility" data-feed-open onClick={() => setMenu(false)}><StudyGlyph kind="signals"/>Live feed</button>
           <button data-open-telemetry aria-expanded={telemetry} aria-controls="site-telemetry" onClick={() => {setMenu(false);setTelemetry(v=>!v);}}><StudyGlyph kind="pipeline"/>Telemetry</button>
           <button aria-label="Settings" onClick={() => {setMenu(false);openSettings();}}><span className="cog" aria-hidden="true">⚙</span>Settings</button>
@@ -217,7 +253,7 @@ export function ObservatoryShell({
         <button
           className="primary"
           disabled={chosen === "models" && !models.some((m) => m.id === choice)}
-          onClick={apply}
+          onClick={()=>applyRuntime(chosen,{...prefs,general:choice})}
         >
           Apply runtime
         </button>
