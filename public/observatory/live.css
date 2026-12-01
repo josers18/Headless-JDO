@@ -285,3 +285,38 @@ body[data-model-marks=color] .model-mark .model-mark-color {display:block}
 .analyze-question-list button {flex:none;max-width:min(78vw,32rem);border:1px solid var(--rule);border-radius:12px;line-height:1.25}
 .study-header~main:has(.analyze-dock) {padding-bottom:calc(var(--analyze-dock-height,9rem) + 2rem)}
 .analyze-canvas {scroll-padding-bottom:var(--analyze-dock-height,9rem)}
+
+/* Customer profile */
+.client-profile:has(.profile-identity) {padding:0}
+.profile-identity {padding:16px clamp(18px,4cqi,36px) 24px;background:linear-gradient(112deg,var(--active-bg),var(--surface));border-bottom:1px solid var(--rule)}
+.profile-bar,.profile-nameplate,.profile-identifiers,.profile-actions {display:flex;align-items:center}
+.profile-bar {justify-content:space-between;color:var(--muted);font-size:13px;font-weight:600}
+.profile-bar button {width:36px;height:36px;display:grid;place-items:center;border-radius:50%;color:var(--ink)}
+.profile-bar button:hover {background:var(--active-bg)}
+.profile-nameplate {gap:18px;margin:14px 0 22px}
+.profile-seal {display:grid;place-items:center;flex:none;width:64px;height:64px;border-radius:50%;border:1px solid var(--brand-link,var(--violet));background:var(--paper);color:var(--brand-link,var(--violet));font:500 25px Georgia,serif}
+.profile-nameplate .client-heading h2 {margin:0 0 7px;font-size:clamp(27px,5cqi,40px);color:var(--ink)}
+.profile-identifiers {flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--muted)}
+.profile-identifiers code {font:inherit;font-variant-numeric:tabular-nums}
+.profile-identifiers a,.profile-actions button {display:inline-flex;align-items:center;gap:7px}
+.profile-actions {flex-wrap:wrap;gap:8px}
+.profile-actions button {min-height:38px;padding:7px 13px;border:1px solid var(--rule);border-radius:7px;background:var(--surface);color:var(--ink);font-size:14px;font-weight:600}
+.profile-actions button:first-child {background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.profile-actions button:hover {border-color:var(--brand-link,var(--violet));text-decoration:underline}
+.profile-body {padding:22px clamp(18px,4cqi,36px) 20px}
+.profile-body .relationship-summary h3,.profile-body .profile-section h3 {font-size:21px;margin:0 0 10px}
+.relationship-summary > p {max-width:72ch;font-size:15px;line-height:1.6;color:var(--ink)}
+.relationship-summary > button {margin-top:10px;color:var(--brand-link,var(--violet));font-size:14px}
+.profile-body .profile-section {padding:17px 0 0}
+.profile-body .client-record {display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;padding:12px 0}
+.profile-body .client-record .profile-link {text-align:left;overflow-wrap:anywhere}
+.profile-body .client-record > :last-child {font-variant-numeric:tabular-nums}
+.profile-body .client-record:last-child {border-bottom:0}
+.profile-body > .mt-10 {margin-top:20px}
+@container (max-width:480px) {
+  .profile-nameplate {gap:12px}
+  .profile-seal {width:44px;height:44px;font-size:18px}
+  .profile-body .client-record {grid-template-columns:20px minmax(0,1fr);gap:4px 9px}
+  .profile-body .client-record > :last-child {grid-column:2}
+  .profile-actions button {min-height:44px;padding:7px 10px}
+}

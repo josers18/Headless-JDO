@@ -15,6 +15,10 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   Check,
+  ExternalLink,
+  Mail,
+  Phone,
+  ScanSearch,
   Loader2,
   Minus,
   X,
@@ -412,13 +416,9 @@ export function ClientDetailSheet({
 
   const initials = useMemo(() => {
     const n = detail?.name ?? clientName ?? "";
-    return n
-      .split(/\s+/)
-      .map((p) => p[0])
-      .filter(Boolean)
-      .slice(0, 2)
-      .join("")
-      .toUpperCase();
+    const parts = n.trim().split(/\s+/);
+    return [parts[0], ...(parts.length > 1 ? [parts[parts.length - 1]] : [])]
+      .map(part => part?.charAt(0)).join("").toUpperCase();
   }, [detail?.name, clientName]);
 
   return createPortal(
@@ -431,10 +431,67 @@ export function ClientDetailSheet({
         onClick={(e) => e.stopPropagation()}
       >
         <article className="client-profile">
-          <div className="drawerhead"><small>Customer profile</small><button className="drawer-x" aria-label="Close" onClick={onClose}><X size={24}/></button></div>
-          <div className="client-cover"><span className="client-monogram">{initials || "—"}</span>
-            <div className="client-heading"><small>{clientId}</small><h2>{recordHref ? <a href={recordHref} target="_blank" rel="noopener noreferrer">{plainText(detail?.name ?? clientName) || "Customer"}</a> : plainText(detail?.name ?? clientName) || "Customer"}</h2></div>
-          </div><div className="client-overview"><div className="client-event"><span className="client-event-icon"><StudyGlyph kind="life"/></span><div><h3>Relationship overview</h3>
+          <header className="profile-identity">
+            <div className="profile-bar">
+              <span>Customer profile</span>
+              <button type="button" aria-label="Close" onClick={onClose}><X size={20}/></button>
+            </div>
+            <div className="profile-nameplate">
+              <span className="profile-seal" aria-hidden="true">{initials || "—"}</span>
+              <div className="client-heading">
+                <h2>{plainText(detail?.name ?? clientName) || "Customer"}</h2>
+                <div className="profile-identifiers">
+                  <span>Account ID <code>{sheetAccountId}</code></span>
+                  {recordHref && <a href={recordHref} target="_blank" rel="noopener noreferrer">Open in Salesforce <ExternalLink size={13}/></a>}
+                </div>
+              </div>
+            </div>
+            <div className="profile-actions">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void dispatchAction({
+                      kind: "prep",
+                      label: "Prep me",
+                      clientId,
+                      clientName: detail?.name ?? clientName,
+                    })
+                  }
+                >
+                  <Phone size={15}/> Prepare a call
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void dispatchAction({
+                      kind: "investigate",
+                      label: "Why now?",
+                      question: `Why is ${detail?.name ?? clientName ?? "this client"} worth attention right now? Look at data_360 for transactional/behavioral changes and salesforce_crm for recent activity.`,
+                      context: `Client id: ${clientId}`,
+                    })
+                  }
+                >
+                  <ScanSearch size={15}/> Why now?
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void dispatchAction({
+                      kind: "draft_email",
+                      label: "Draft email",
+                      clientId,
+                      clientName: detail?.name ?? clientName,
+                      reason: "Warm check-in based on this week's signals.",
+                    })
+                  }
+                >
+                  <Mail size={15}/> Draft email
+                </button>
+            </div>
+          </header>
+          <div className="profile-body">
+            <section className="relationship-summary">
+              <h3>Relationship overview</h3>
               {detail?.summary && /\*\*|\]\(|^#{1,6} /m.test(detail.summary) ? <MarkdownView source={detail.summary} className="mt-2"/> : detail?.summary ? (
                 <p className="mt-2 max-w-prose text-[14px] leading-relaxed text-text-muted">
                   <BriefRichText
@@ -455,56 +512,10 @@ export function ClientDetailSheet({
               }}>Explore additional sources</button>}
               {unavailable && <div role="status"><p>{detail ? "Salesforce records are available. Additional insights could not be loaded." : error || "The profile could not be loaded."}</p>
                 <button type="button" onClick={retry}>Try again</button></div>}
-              {/* C-2 — Prep me / Why now? / Draft email entry points right
-                  under the summary so the banker can pivot to action
-                  without scrolling. Routes through the action registry. */}
-              </div></div><div className="client-tools">
-                <button
-                  type="button"
-                  onClick={() =>
-                    void dispatchAction({
-                      kind: "prep",
-                      label: "Prep me",
-                      clientId,
-                      clientName: detail?.name ?? clientName,
-                    })
-                  }
-                  className="rounded-md border border-border-soft px-3 py-1.5 text-[12px] text-text-muted transition hover:border-accent/40 hover:text-text"
-                >
-                  Prep me
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    void dispatchAction({
-                      kind: "investigate",
-                      label: "Why now?",
-                      question: `Why is ${detail?.name ?? clientName ?? "this client"} worth attention right now? Look at data_360 for transactional/behavioral changes and salesforce_crm for recent activity.`,
-                      context: `Client id: ${clientId}`,
-                    })
-                  }
-                  className="rounded-md border border-border-soft px-3 py-1.5 text-[12px] text-text-muted transition hover:border-accent/40 hover:text-text"
-                >
-                  Why now?
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    void dispatchAction({
-                      kind: "draft_email",
-                      label: "Draft email",
-                      clientId,
-                      clientName: detail?.name ?? clientName,
-                      reason: "Warm check-in based on this week's signals.",
-                    })
-                  }
-                  className="rounded-md border border-border-soft px-3 py-1.5 text-[12px] text-text-muted transition hover:border-accent/40 hover:text-text"
-                >
-                  Draft email
-                </button>
-              </div></div>
+            </section>
 
-          {detail?.profile && (
+
+          {detail?.profile && Object.values(detail.profile).some(Boolean) && (
             <div className="facts">
               <ProfileCell label="Segment" value={detail.profile.segment} />
               <ProfileCell label="Since" value={detail.profile.relationship_since} />
@@ -555,19 +566,19 @@ export function ClientDetailSheet({
                   <li key={o.id} className="client-record"><StudyGlyph kind="pipeline"/>
                     <div>
                       <RecordNameLink
-                        id={o.id} fields={{Stage:o.stage,Amount:o.amount,"Close date":o.close_date}}
+                        id={o.id} fields={{Stage:o.stage,Amount:profileAmount(o.amount),"Close date":profileDate(o.close_date)}}
                         label={o.name}
                         base={base}
                         className="text-[14px]"
                       />
                       <div className="mt-0.5 text-[12px] text-text-muted">
                         {o.stage}
-                        {o.close_date ? ` · closes ${o.close_date}` : ""}
+                        {o.close_date ? ` · Target close ${profileDate(o.close_date)}` : ""}
                       </div>
                     </div>
-                    {o.amount && (
+                    {o.amount != null && o.amount !== "" && (
                       <div className="shrink-0 font-mono text-[12px] text-accent">
-                        {o.amount}
+                        {profileAmount(o.amount)}
                       </div>
                     )}
                   </li>
@@ -694,10 +705,25 @@ export function ClientDetailSheet({
               />
             </div>
           )}
+          </div>
         </article>
       </aside>
     </dialog>, document.body
   );
+}
+
+const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const recordDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
+
+function profileAmount(value?: string) {
+  const raw = String(value ?? "").trim().replace(/^\$/, "").replace(/,/g, "");
+  return /^-?\d+(?:\.\d+)?$/.test(raw) ? dollars.format(Number(raw)) : value;
+}
+
+function profileDate(value?: string) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const date = new Date(value + "T00:00:00Z");
+  return Number.isFinite(date.getTime()) ? recordDate.format(date) : value;
 }
 
 function Section({
@@ -720,7 +746,7 @@ function ProfileCell({
   value: string | null | undefined;
 }) {
   return (
-    <dl><dt>{label}</dt><dd>{plainText(value) || "—"}</dd></dl>
+    value ? <dl><dt>{label}</dt><dd>{plainText(value)}</dd></dl> : null
   );
 }
 
