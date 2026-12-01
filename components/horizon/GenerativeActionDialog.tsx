@@ -13,6 +13,7 @@ import {extractActions} from "@/lib/client/extractActions";
 import {extractFollowUps} from "@/lib/client/extractFollowUps";
 import {InlineActions,useInlineActions} from "./InlineActions";
 import {PrepBriefingPanel} from "./PrepBriefingPanel";
+import {WhyNowActions} from "./WhyNowActions";
 import {MarkdownView} from "./MarkdownView";
 import type {AskThreadMessage} from "@/types/ask-thread";
 import {ReasoningTrail} from "./ReasoningTrail";
@@ -90,6 +91,8 @@ function ActionResult({request,close}:{request:Request;close:()=>void}){
       {valid && isValidPrepPayload(parsed) && prep ? <PrepBriefingPanel clientId={detail.clientId} payload={parsed} actionStatus={actionStatus} onExecute={approveAction}/>:
         prep && structured ? <>{situation && <section><h3>Situation</h3><MarkdownView source={situation}/></section>}{why && <section><h3>Why it matters</h3><MarkdownView source={why}/></section>}</> :
         (partial || text) && <MarkdownView source={text || sanitizeNarrative(partial)}/>}
+      {!prep && detail.profileAccountId && /^001[a-zA-Z0-9]{12}(?:[a-zA-Z0-9]{3})?$/.test(detail.profileAccountId) && state==="done" && text.trim() && !error &&
+        <WhyNowActions accountId={detail.profileAccountId} name={detail.profileAccountName || "this account"} answer={text}/>}
       {!!actions.length && <InlineActions actions={actions} status={actionStatus} onApprove={approveAction} onDismiss={dismissAction}/>}
       {!prep && state==="done" && followUps.suggestions.map(q=><button type="button" className="chip" key={q}
         onClick={()=>dispatchHorizonAskSubmit({q,title:"Follow-up",messages:history.current})}>{q}</button>)}

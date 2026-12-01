@@ -72,6 +72,7 @@ export interface PrepAction extends BaseAction<"prep"> {
 }
 
 export interface DraftEmailAction extends BaseAction<"draft_email"> {
+  context?: string;
   clientId?: string;
   clientName?: string;
   reason: string;
@@ -118,6 +119,7 @@ export interface ExecuteAction extends BaseAction<"execute"> {
 
 export interface InvestigateAction extends BaseAction<"investigate"> {
   profileAccountId?: string;
+  profileAccountName?: string;
   signalId?: string;
   question: string;
   context?: string;
@@ -387,6 +389,7 @@ async function runAction(
         q: action.question,
         signalId: action.signalId,
         profileAccountId: action.profileAccountId,
+        profileAccountName: action.profileAccountName,
         context: action.context,
       });
       return;
@@ -422,7 +425,7 @@ async function runAction(
       dispatchHorizonAskSubmit({
         title: action.label,
         q: `Draft an email to ${target}. Reason: ${action.reason}. Keep it under 120 words, warm but professional, with one clear next step.`,
-        context: action.clientId ? `Client id: ${action.clientId}` : undefined,
+        context: [action.clientId && `Client id: ${action.clientId}`, action.context].filter(Boolean).join("\n") || undefined,
       });
       return;
     }

@@ -467,6 +467,7 @@ export function ClientDetailSheet({
                       kind: "investigate",
                       label: "Why now?",
                       profileAccountId: sheetAccountId,
+                      profileAccountName: plainText(detail?.name ?? clientName),
                       question: `Why is ${detail?.name ?? clientName ?? "this client"} worth attention right now?`,
                       context: `Client id: ${clientId}`,
                     })

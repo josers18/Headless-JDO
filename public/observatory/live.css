@@ -414,3 +414,8 @@ body[data-model-marks=color] .model-mark .model-mark-color {display:block}
 .runtime-shortcuts img {width:28px;height:28px;object-fit:contain;filter:grayscale(1);opacity:.76;background:#eee;border-radius:5px;padding:2px;box-sizing:content-box}
 .runtime-shortcuts button[aria-pressed=true] img {filter:none;opacity:1;background:white}
 .runtime-name-tip {position:fixed;z-index:20;pointer-events:none;max-width:185px;padding:7px 10px;border:1px solid var(--rule);border-radius:6px;background:var(--surface);color:var(--ink);box-shadow:0 3px 12px #0003;font:600 12px/1.35 var(--ui)}
+.why-actions {margin:1rem 0;padding-top:1rem;border-top:1px solid var(--rule)}
+.why-actions h3 {margin:0 0 .6rem;font:600 14px var(--ui)}
+.why-actions > div {display:flex;flex-wrap:wrap;gap:.5rem}
+.why-actions a,.why-actions button {display:inline-flex;align-items:center;gap:.4rem;border:1px solid var(--rule);border-radius:7px;background:var(--surface);color:var(--ink);text-decoration:none;padding:.5rem .75rem;font:600 14px var(--ui)}
+.why-actions a:hover,.why-actions button:hover {background:var(--active-bg)}

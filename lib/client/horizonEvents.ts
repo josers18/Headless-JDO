@@ -15,6 +15,7 @@ export const HORIZON_SIGN_OUT = "horizon:sign-out";
 
 export type HorizonAskSubmitDetail = {
   profileAccountId?: string;
+  profileAccountName?: string;
   signalId?: string;
   q: string;
   title?: string;
