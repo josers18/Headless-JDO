@@ -4,6 +4,7 @@ import { runAgentWithMcp } from "@/lib/llm/provider";
 import { SYSTEM_PROMPT } from "@/lib/prompts/system";
 import { clientDetailPrompt } from "@/lib/prompts/client-detail";
 import { makeSseStream, sendInferenceMeta, forwardAgentEvent } from "@/lib/sse/stream";
+import { readProfileInsights } from "@/lib/salesforce/profileInsights";
 import { readProfilePreview } from "@/lib/salesforce/profilePreview";
 import { log, correlationId } from "@/lib/log";
 import { optionalEnv } from "@/lib/utils";
@@ -44,8 +45,14 @@ export async function GET(
       send({...step,type:"tool_result",durationMs:Date.now()-started,is_error:!preview,
         preview:preview ? "Retrieved account, open opportunities, tasks and cases." : "Account preview unavailable."});
     }
-    if (preview && req.nextUrl.searchParams.get("full") !== "1") {
-      send({type:"text_delta",text:JSON.stringify({...preview,crmOverview:true})});
+    if (preview) {
+      let summary = preview.summary;
+      if (req.nextUrl.searchParams.get("full") === "1") {
+        send({type:"provider_progress",text:"Checking Data 360 and Salesforce activity…"});
+        const results = await readProfileInsights(clientId,token,AbortSignal.any([req.signal,AbortSignal.timeout(7000)]));
+        summary += "\n\n" + results.map(source => source.title + ": " + (source.items.join("; ") || source.error || "No matching records.")).join("\n\n");
+      }
+      send({type:"text_delta",text:JSON.stringify({...preview,summary,crmOverview:true})});
       return;
     }
     send({type:"provider_progress",text:"Checking additional relationship insights…"});

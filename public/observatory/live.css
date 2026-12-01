@@ -368,3 +368,8 @@ body[data-model-marks=color] .model-mark .model-mark-color {display:block}
   .ledger-balance {grid-column:2;text-align:left}
   .profile-timeline .ledger-entry:not(:last-child)::after {left:13px;top:34px}
 }
+.profile-insights {margin-top:10px}
+.profile-insights section {padding:9px 0;border-top:1px solid var(--rule)}
+.profile-insights h4 {font:600 14px var(--ui);margin:0 0 4px}
+.profile-insights section p,.profile-insights li {color:var(--muted);font-size:14px}
+.profile-insights button {color:var(--brand-link,var(--violet))}
