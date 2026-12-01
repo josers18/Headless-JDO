@@ -58,6 +58,8 @@ export async function readProfileSections(id:string, banker:StoredToken, signal:
     const {records} = await get("/services/data/v68.0/query?"+new URLSearchParams({q:soql}),title);
     return {title, rows:(records as Record<string, string | number | null>[]).map(record => ({
       id:String(record.Id), name:String(record.Name || record.EventType || title),
+      progress:typeof record.FinServ__ActualValue__c === "number" && typeof record.FinServ__TargetValue__c === "number" && record.FinServ__TargetValue__c > 0
+        ? Math.round(100 * record.FinServ__ActualValue__c / record.FinServ__TargetValue__c) : null,
       fields:Object.entries(columns).flatMap(([key,label])=>{
         const raw = record[key];
         if (raw == null || raw === "") return [];
@@ -67,11 +69,11 @@ export async function readProfileSections(id:string, banker:StoredToken, signal:
     }))};
   }
   const [layout,...lists] = await Promise.allSettled([
-    get("/services/data/v68.0/ui-api/record-ui/"+id+"?layoutTypes=Full&modes=View","Read account layout").then(data=>profileLayout(data,id)),
-    related("Financial accounts","SELECT Id,Name,FinServ__FinancialAccountType__c,FinServ__Balance__c,FinServ__Status__c FROM FinServ__FinancialAccount__c WHERE FinServ__PrimaryOwner__c='"+id+"' ORDER BY LastModifiedDate DESC LIMIT 20",{
-      FinServ__FinancialAccountType__c:"Type",FinServ__Status__c:"Status",FinServ__Balance__c:"Balance"}),
-    related("Financial goals","SELECT Id,Name,FinServ__Status__c,FinServ__TargetValue__c,FinServ__ActualValue__c,FinServ__TargetDate__c FROM FinServ__FinancialGoal__c WHERE FinServ__Household__c='"+id+"' OR (FinServ__Household__c=null AND FinServ__PrimaryOwner__c='"+id+"') ORDER BY LastModifiedDate DESC LIMIT 20",{
-      FinServ__Status__c:"Status",FinServ__TargetValue__c:"Target",FinServ__ActualValue__c:"Current value",FinServ__TargetDate__c:"Target date"}),
+    get("/services/data/v68.0/ui-api/record-ui/"+id+"?layoutTypes=Full&modes=View&optionalFields=Account.Owner.Name","Read account layout").then(data=>profileLayout(data,id)),
+    related("Financial accounts","SELECT Id,Name,FinServ__FinancialAccountType__c,FORMAT(FinServ__Balance__c) balanceDisplay,FinServ__Status__c FROM FinServ__FinancialAccount__c WHERE FinServ__PrimaryOwner__c='"+id+"' ORDER BY LastModifiedDate DESC LIMIT 20",{
+      FinServ__FinancialAccountType__c:"Type",FinServ__Status__c:"Status",balanceDisplay:"Balance"}),
+    related("Financial goals","SELECT Id,Name,FinServ__Status__c,FinServ__TargetValue__c,FinServ__ActualValue__c,FORMAT(FinServ__TargetValue__c) targetDisplay,FORMAT(FinServ__ActualValue__c) currentDisplay,FinServ__TargetDate__c FROM FinServ__FinancialGoal__c WHERE FinServ__Household__c='"+id+"' OR (FinServ__Household__c=null AND FinServ__PrimaryOwner__c='"+id+"') ORDER BY LastModifiedDate DESC LIMIT 20",{
+      FinServ__Status__c:"Status",targetDisplay:"Target",currentDisplay:"Current value",FinServ__TargetDate__c:"Target date"}),
     related("Recent life events","SELECT Id,EventType,EventDate,EventDescription FROM PersonLifeEvent WHERE PrimaryPerson.AccountId='"+id+"' ORDER BY EventDate DESC NULLS LAST LIMIT 20",{EventDate:"Event date",EventDescription:"Description"}),
   ] as const);
   const titles = ["Financial accounts","Financial goals","Recent life events"];

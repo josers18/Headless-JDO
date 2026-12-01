@@ -33,14 +33,24 @@ export function profileLayout(payload: LayoutResponse, id: string): ProfileGroup
   const seen = new Set(["Id", "Name"]);
   return layout.sections.flatMap(section => {
     const fields = section.layoutRows.flatMap(row => row.layoutItems.flatMap(item =>
-      (item.layoutComponents ?? []).flatMap(component => {
+      {
+      const components = item.layoutComponents ?? [];
+      if (components.some(c => c.apiName === "FirstName") && components.some(c => c.apiName === "LastName")) {
+        const value = components.map(c => readable(record.fields[c.apiName ?? ""])).filter(Boolean).join(" ");
+        components.forEach(c => { if (c.apiName) seen.add(c.apiName); });
+        return value ? [{label:item.label || "Name",value}] : [];
+      }
+      return components.flatMap(component => {
         const api = component.apiName;
         if (!["Field","CompoundField"].includes(component.componentType) || !api || seen.has(api)) return [];
-        const value = readable(record.fields[api]);
+        const relationship = api.endsWith("Id") ? record.fields[api.slice(0,-2)] : undefined;
+        const related = relationship?.value as {fields?:Record<string,Field>} | undefined;
+        const value = readable(related?.fields?.Name) || readable(record.fields[api]);
         if (!value || /social security|tax identification|tax id|passport number|national id|driver.s license number/i.test(item.label ?? api)) return [];
         seen.add(api);
-        return [{label:item.label || api, value}];
-      })
+        return [{label:components.length > 1 ? api.replace(/([a-z])([A-Z])/g,"$1 $2") : item.label || api, value}];
+      });
+      }
     ));
     return fields.length ? [{title:section.heading || "Account information", fields}] : [];
   });
