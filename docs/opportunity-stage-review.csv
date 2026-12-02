@@ -1,62 +1,62 @@
 Current stage,Active,Closed,Won,Default probability,Forecast category,Opportunities,Proposed reporting stage,Review
-Inerested,False,False,False,15,Pipeline,1,Prospecting,Validate with sales process owner
-Negotiation/Review,False,False,False,90,Pipeline,2,Negotiation,Validate with sales process owner
+Inerested,False,False,False,15,Pipeline,1,Prospecting,Mapping approved
+Negotiation/Review,False,False,False,90,Pipeline,2,Negotiation,Mapping approved
 Perception Analysis,False,False,False,70,Pipeline,0,,Check process and automation dependencies before retirement
 Id. Decision Makers,False,False,False,60,Pipeline,0,,Check process and automation dependencies before retirement
-Proposal/Price Quote,False,False,False,75,Pipeline,1,Proposal Issued,Validate with sales process owner
-Value Proposition,False,False,False,50,Pipeline,1,Qualification,Validate with sales process owner
+Proposal/Price Quote,False,False,False,75,Pipeline,1,Proposal Issued,Mapping approved
+Value Proposition,False,False,False,50,Pipeline,1,Qualification,Mapping approved
 Prospecting,True,False,False,10,Pipeline,4346,Prospecting,Retain
-Initial Due Diligence,True,False,False,35,Pipeline,1,Qualification,Validate with sales process owner
+Initial Due Diligence,True,False,False,35,Pipeline,1,Qualification,Mapping approved
 Term Sheet Issued,True,False,False,45,Pipeline,0,,Check process and automation dependencies before retirement
 Background Check,True,False,False,10,Pipeline,0,,Check process and automation dependencies before retirement
 OBA Review,True,False,False,15,Pipeline,0,,Check process and automation dependencies before retirement
 Prospect,True,False,False,,Omitted,0,,Check process and automation dependencies before retirement
 Pre-Approval,True,False,False,10,Pipeline,0,,Check process and automation dependencies before retirement
-Interested,True,False,False,15,Pipeline,10,Prospecting,Validate with sales process owner
+Interested,True,False,False,15,Pipeline,10,Prospecting,Mapping approved
 Submission,True,False,False,10,Pipeline,0,,Check process and automation dependencies before retirement
 Underwrite,True,False,False,50,Best Case,0,,Check process and automation dependencies before retirement
 Review,True,False,False,15,Pipeline,0,,Check process and automation dependencies before retirement
 Qualification,True,False,False,20,Pipeline,7149,Qualification,Retain
 Proposal Issued,True,False,False,20,Pipeline,7302,Proposal Issued,Retain
-Preparation,True,False,False,20,Pipeline,1,Proposal Issued,Validate with sales process owner
-Discovery,True,False,False,15,Pipeline,56,Qualification,Validate with sales process owner
+Preparation,True,False,False,20,Pipeline,1,Proposal Issued,Mapping approved
+Discovery,True,False,False,15,Pipeline,56,Qualification,Mapping approved
 Sales Pitch,True,False,False,35,Pipeline,0,,Check process and automation dependencies before retirement
-KYC / AML,True,False,False,50,Best Case,1,Review & Approval,Validate with sales process owner
-Loan Origination,True,False,False,70,Best Case,1,Review & Approval,Validate with sales process owner
+KYC / AML,True,False,False,50,Best Case,1,Review & Approval,Mapping approved
+Loan Origination,True,False,False,70,Best Case,1,Review & Approval,Mapping approved
 Solicitation,True,False,False,20,Pipeline,0,,Check process and automation dependencies before retirement
-Assessment Needed,True,False,False,25,Pipeline,4,Qualification,Validate with sales process owner
+Assessment Needed,True,False,False,25,Pipeline,4,Qualification,Mapping approved
 Opportunity Identified,True,False,False,25,Pipeline,0,,Check process and automation dependencies before retirement
-Underwriting Review,True,False,False,30,Pipeline,2,Review & Approval,Validate with sales process owner
+Underwriting Review,True,False,False,30,Pipeline,2,Review & Approval,Mapping approved
 Decisioning,True,False,False,40,Pipeline,0,,Check process and automation dependencies before retirement
 Engaged,True,False,False,30,Pipeline,0,,Check process and automation dependencies before retirement
-Needs Analysis,True,False,False,35,Pipeline,5,Qualification,Validate with sales process owner
+Needs Analysis,True,False,False,35,Pipeline,5,Qualification,Mapping approved
 Develop Proposal,True,False,False,50,Pipeline,0,,Check process and automation dependencies before retirement
 Best Interest Requirements,True,False,False,60,Pipeline,0,,Check process and automation dependencies before retirement
 Consent,True,False,False,50,Best Case,0,,Check process and automation dependencies before retirement
 Deal Mandated,True,False,False,50,Pipeline,0,,Check process and automation dependencies before retirement
-Proposed/Quote,True,False,False,50,Pipeline,1,Proposal Issued,Validate with sales process owner
+Proposed/Quote,True,False,False,50,Pipeline,1,Proposal Issued,Mapping approved
 Quote/Illustration,True,False,False,50,Pipeline,0,,Check process and automation dependencies before retirement
-Application,True,False,False,60,Pipeline,1,Review & Approval,Validate with sales process owner
+Application,True,False,False,60,Pipeline,1,Review & Approval,Mapping approved
 QDE,True,False,False,20,Pipeline,0,,Check process and automation dependencies before retirement
-DDE,True,False,False,30,Pipeline,1,Review & Approval,Validate with sales process owner
-Underwriting,True,False,False,80,Commit,2,Review & Approval,Validate with sales process owner
+DDE,True,False,False,30,Pipeline,1,Review & Approval,Mapping approved
+Underwriting,True,False,False,80,Commit,2,Review & Approval,Mapping approved
 Rate Negotiation,True,False,False,60,Best Case,0,,Check process and automation dependencies before retirement
 Documentation,True,False,False,60,Best Case,0,,Check process and automation dependencies before retirement
 Client Presentation,True,False,False,75,Best Case,0,,Check process and automation dependencies before retirement
 Agreed,True,False,False,75,Commit,0,,Check process and automation dependencies before retirement
 Processing Appointment,True,False,False,50,Pipeline,0,,Check process and automation dependencies before retirement
-Approval,True,False,False,85,Best Case,1,Review & Approval,Validate with sales process owner
+Approval,True,False,False,85,Best Case,1,Review & Approval,Mapping approved
 Proposal Accepted,True,False,False,75,Pipeline,0,,Check process and automation dependencies before retirement
 Decision Pending,True,False,False,75,Pipeline,0,,Check process and automation dependencies before retirement
-Proposal/Quote,True,False,False,75,Best Case,97,Proposal Issued,Validate with sales process owner
+Proposal/Quote,True,False,False,75,Best Case,97,Proposal Issued,Mapping approved
 Legal Documents In,True,False,False,75,Pipeline,0,,Check process and automation dependencies before retirement
-Closing/Funding,True,False,False,80,Commit,2,Negotiation,Validate with sales process owner
+Closing/Funding,True,False,False,80,Commit,2,Negotiation,Mapping approved
 Deal Execution,True,False,False,80,Pipeline,0,,Check process and automation dependencies before retirement
 Commitments Issued,True,False,False,85,Pipeline,0,,Check process and automation dependencies before retirement
 Fulfilling,True,False,False,90,Commit,0,,Check process and automation dependencies before retirement
 Booking,True,False,False,90,Commit,0,,Check process and automation dependencies before retirement
 Initiate Transfer,True,False,False,90,Commit,0,,Check process and automation dependencies before retirement
-Onboarding,True,False,False,95,Commit,1,Negotiation,Validate with sales process owner
+Onboarding,True,False,False,95,Commit,1,Negotiation,Mapping approved
 Appointed,True,False,False,90,Commit,0,,Check process and automation dependencies before retirement
 Negotiation,True,False,False,90,Commit,64,Negotiation,Retain
 Awaiting Funding,True,False,False,100,Pipeline,0,,Check process and automation dependencies before retirement
@@ -68,7 +68,7 @@ Loan Account Creation,True,False,False,90,Commit,0,,Check process and automation
 Customer Acceptance,True,False,False,90,Commit,0,,Check process and automation dependencies before retirement
 Ready for Disbursement,True,False,False,90,Commit,0,,Check process and automation dependencies before retirement
 Disbursed,True,True,True,100,Closed,0,,Check process and automation dependencies before retirement
-Verification,True,False,False,50,Pipeline,1,Review & Approval,Validate with sales process owner
+Verification,True,False,False,50,Pipeline,1,Review & Approval,Mapping approved
 Account Creation,True,False,False,70,Best Case,0,,Check process and automation dependencies before retirement
 Application Closed,True,True,True,100,Closed,0,,Check process and automation dependencies before retirement
 Application Discarded,True,True,False,100,Omitted,0,,Check process and automation dependencies before retirement
