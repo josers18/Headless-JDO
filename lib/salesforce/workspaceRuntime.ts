@@ -35,7 +35,7 @@ export async function workspaceConnection() {
   const banker = await ensureFreshToken();
   if (!banker) throw new RuntimeAccessError(401,"Sign in to Horizon to use this runtime.");
   const grant = await runtimeGrant(banker);
-  return { ...grant, user: banker.user_id! };
+  return { ...grant, user: banker.user_id!, mcpToken: banker.access_token };
 }
 
 export async function searchAnswer(

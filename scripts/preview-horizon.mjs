@@ -3,7 +3,8 @@ import http from 'node:http';
 import {previewAsk} from './preview-ask.mjs';
 import {websitePalette} from './website-palette.mjs';
 import {readFile} from 'node:fs/promises';
-import {researchOperation} from '../lib/mcp/visualResearch.ts';
+import {require as tsRequire} from 'tsx/cjs/api';
+const {researchOperation}=tsRequire('../lib/mcp/visualResearch.ts',import.meta.url);
 const bridge='http://[::1]:5173/api';
 const streams=new Map();
 function openStream(req,res,channel){

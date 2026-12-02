@@ -15,7 +15,7 @@ import { observeBackend } from "@/lib/serverActivity";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { MCP_URLS } from "@/lib/mcp/urls";
+import { MCP_URLS, isTableauReadTool } from "@/lib/mcp/urls";
 
 export interface TableauNextToolDef {
   name: string;
@@ -103,7 +103,7 @@ export async function openFirstPartyTableauNext(options: {
   return {
     async listTools(): Promise<TableauNextToolDef[]> {
       const { tools } = await client.listTools();
-      return tools.map((t) => ({
+      return tools.filter(t=>isTableauReadTool(t.name)).map((t) => ({
         name: t.name,
         description: t.description ?? undefined,
         inputSchema: (t.inputSchema as Record<string, unknown>) ?? {
@@ -117,6 +117,7 @@ export async function openFirstPartyTableauNext(options: {
       name: string,
       args: Record<string, unknown>
     ): Promise<TableauNextCallResult> {
+      if (!isTableauReadTool(name)) throw Error("Unsupported Tableau research tool.");
       const controller = new AbortController();
       const timeout = timeoutForTool(name);
       const timer = setTimeout(() => controller.abort(), timeout);

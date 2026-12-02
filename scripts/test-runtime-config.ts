@@ -14,22 +14,18 @@ async function main() {
   assert.equal(samplingParams(model, false).reasoning_effort, "medium");
   assert.equal(parseToolName("account_snapshot__getAccountSnapshot")?.server, "account_snapshot");
   const base = { status: "Enabled", visibility: "Shown", capability: "ChatCompletion", namespace: "sfdc_ai", label: "First model", name: "First" };
-  const originalFetch = globalThis.fetch;
   let pages = 0;
-  try {
-    globalThis.fetch = async input => {
-      const offset = new URL(String(input)).searchParams.get("offset");
-      assert.equal(offset, pages === 0 ? "0" : "3");
-      pages++;
-      return Response.json(pages === 1 ? {
-        totalSize: 4, nextPageUrl: "/next", configuredModels: [base, { ...base, name: "Hidden", visibility: "Hidden" }, { ...base, name: "Old", status: "Rerouted" }],
-      } : { totalSize: 4, configuredModels: [{ ...base, namespace: "", name: "Custom", label: "Custom model" }] });
-    };
-    assert.deepEqual((await loadModelCatalog("https://example.invalid", "test")).map(m => m.id), ["Custom", "sfdc_ai__First"]);
-    assert.equal(pages, 2);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+  const choices = await loadModelCatalog("test",async (token,path,params) => {
+    assert.equal(token,"test");
+    assert.match(path,/configured-models$/);
+    assert.equal(params.offset,pages === 0 ? "0" : "3");
+    pages++;
+    return pages === 1 ? {
+      totalSize:4,nextPageUrl:"/next",configuredModels:[base,{...base,name:"Hidden",visibility:"Hidden"},{...base,name:"Old",status:"Rerouted"}],
+    } : {totalSize:4,configuredModels:[{...base,namespace:"",name:"Custom",label:"Custom model"}]};
+  });
+  assert.deepEqual(choices.map(m=>m.id),["Custom","sfdc_ai__First"]);
+  assert.equal(pages,2);
   console.log("Runtime configuration and paginated model discovery passed.");
 }
 

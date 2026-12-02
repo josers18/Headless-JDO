@@ -65,7 +65,7 @@ export function PortfolioStages({onCalls}:{onCalls:(steps:Step[])=>void}) {
       } catch (error) {
         if (!ctrl.signal.aborted) {
           setError(true);
-          onCalls([{server:"Salesforce REST",tool:"Portfolio stages",status:"error",preview:error instanceof Error ? error.message : "Query unavailable"}]);
+          onCalls([{server:"platform.sobject-reads",tool:"soqlQuery",status:"error",preview:error instanceof Error ? error.message : "Query unavailable"}]);
         }
       }
     }

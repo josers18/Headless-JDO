@@ -11,8 +11,8 @@ export async function GET(req: Request) {
   const refs = await getRedis()?.smembers(channel + ":usage:" + id);
   if (!refs?.length) return Response.json({status:"unavailable"});
   try {
-    const {instance,bearer} = await workspaceConnection();
-    const usage = await lookupUsage(refs,instance,bearer);
+    const {mcpToken} = await workspaceConnection();
+    const usage = await lookupUsage(refs,mcpToken);
     return Response.json({status:usage?"reported":"pending",usage});
   } catch {
     return Response.json({status:"lookup failed"},{status:502});

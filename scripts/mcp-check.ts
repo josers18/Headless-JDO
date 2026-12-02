@@ -37,13 +37,7 @@ interface CheckResult {
   elapsedMs: number;
 }
 
-const MCP_URLS = {
-  salesforce_crm:
-    "https://api.salesforce.com/platform/mcp/v1/platform/sobject-all",
-  data_360: "https://api.salesforce.com/platform/mcp/v1/custom/Data360MCP",
-  tableau_next:
-    "https://api.salesforce.com/platform/mcp/v1/custom/AnalyticsMCP",
-} as const;
+import { MCP_URLS } from "../lib/mcp/urls";
 
 async function withTiming<T>(
   name: string,

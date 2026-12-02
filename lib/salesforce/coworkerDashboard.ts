@@ -1,8 +1,8 @@
+import { crmRows, dataRows } from "@/lib/mcp/jdoOperations";
 import { profileNarrative } from "@/lib/client/sanitizeNarrative";
 import { loadCachedDcMetadata } from "@/lib/llm/dcMetadataCache";
 import { selectedPortfolio } from "./portfolioOwner";
 import { salesforceModelClient } from "@/lib/inference/salesforceClient";
-import { observeBackend } from "@/lib/serverActivity";
 import { searchAnswer, workspaceConnection } from "./workspaceRuntime";
 import type { RunAgentInput, RunAgentOutput } from "../llm/provider";
 import { estimateTokens } from "../llm/tokenUsageCapture";
@@ -56,35 +56,36 @@ export async function coworkerDashboard(
       tool,
       input: args,
     });
-    const url = new URL("/services/data/v68.0/query", instance);
-    url.searchParams.set("q", soql);
-    const r = await observeBackend("Salesforce REST","SOQL",{soql},()=>fetch(url, {
-      headers: { Authorization: "Bearer " + bearer },
-      cache: "no-store",
-      signal: AbortSignal.timeout(14000),
-    }));
-    const preview = r.ok ? await r.text() : "Salesforce HTTP " + r.status;
-    const rows:Row[] = r.ok ? JSON.parse(preview).records : [];
+    let rows: Row[] = [];
+    let failed = false;
+    let preview: string;
+    try {
+      rows = await crmRows<Row>(input.salesforceToken,soql);
+      preview = JSON.stringify({records:rows});
+    } catch {
+      failed = true;
+      preview = "Salesforce MCP query failed.";
+    }
     const first = rows[0];
     const detail = first && [first.Subject || first.Name || first.EventType, first.StageName || first.Status || first.EventDate].filter(Boolean).join(" · ");
-    const userPreview = (route === "prep" || input.signalId) && tool.startsWith("Read ") && r.ok
+    const userPreview = (route === "prep" || input.signalId) && tool.startsWith("Read ") && !failed
       ? rows.length + (rows.length === 1 ? " record" : " records") + (detail ? " · " + detail : "")
       : preview.slice(0, 1400);
     toolCalls.push({
       server: "salesforce_crm",
       tool,
       input: args,
-      isError: !r.ok,
+      isError: failed,
       preview: preview.slice(0, 1400),
     });
     input.onEvent?.({
       type: "tool_result", callId, durationMs: Date.now() - startedAt,
       server: "salesforce_crm",
       tool,
-      is_error: !r.ok,
+      is_error: failed,
       preview: userPreview,
     });
-    if (!r.ok) throw Error("Salesforce query returned HTTP " + r.status);
+    if (failed) throw Error(preview);
     return rows;
   }
   async function readData360Account(accountId:string) {
@@ -98,11 +99,7 @@ export async function coworkerDashboard(
     input.onEvent?.({...meta,type:"tool_use",input:args});
     let preview="Data 360 account lookup unavailable.",isError=true;
     try {
-      const result=await observeBackend("Data 360","SQL",args,async()=>{
-        const response=await fetch(new URL("/services/data/v68.0/ssot/query-sql",instance),{method:"POST",headers:{Authorization:"Bearer "+bearer,"Content-Type":"application/json"},body:JSON.stringify({sql}),cache:"no-store",signal:AbortSignal.timeout(5000)});
-        if(!response.ok)throw Error("Data 360 returned HTTP "+response.status+".");
-        return (await response.json()).data;
-      });
+      const result = await dataRows(input.salesforceToken,sql);
       if(!Array.isArray(result))throw Error();
       const row=result[0];
       preview=row ? "Matched account · "+row.filter(Boolean).join(" · ") : "No matching account returned.";

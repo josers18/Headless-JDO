@@ -35,7 +35,7 @@ Use this User Id only inside SOQL filters, never in human-readable JSON fields: 
 Plan — emit ALL tool_calls below IN PARALLEL on iteration 1, then synthesize the JSON. Do NOT add follow-up tool calls; do NOT retry on errors. The browser caches successful sheets per session, so first open is paid once and reopens are instant — depth on first open matters.
 
 ${bankerStep}
-1. If account_snapshot__getAccountSnapshot is available, call it with the Account Id and use the returned account details. Otherwise use salesforce_crm.soqlQuery: SELECT Id, Name, Industry, AnnualRevenue, Type, LastActivityDate, OwnerId, Owner.Name FROM Account WHERE Id = '${cid}' LIMIT 1
+1. Use salesforce_crm.soqlQuery: SELECT Id, Name, Industry, AnnualRevenue, Type, LastActivityDate, OwnerId, Owner.Name FROM Account WHERE Id = '${cid}' LIMIT 1
 2. salesforce_crm.soqlQuery: SELECT Id, Name, StageName, Amount, CloseDate, Probability, LastActivityDate FROM Opportunity WHERE AccountId = '${cid}' AND IsClosed = false ORDER BY CloseDate ASC LIMIT 5
 3. salesforce_crm.soqlQuery: SELECT Id, Subject, Status, ActivityDate, Priority, WhoId, Who.Name FROM Task WHERE AccountId = '${cid}' AND CreatedDate = LAST_N_DAYS:60 ORDER BY ActivityDate DESC NULLS LAST LIMIT 5
 4. salesforce_crm.soqlQuery: SELECT Id, Subject, Status, Priority, CreatedDate FROM Case WHERE AccountId = '${cid}' AND IsClosed = false ORDER BY CreatedDate DESC LIMIT 5

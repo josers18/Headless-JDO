@@ -124,7 +124,7 @@ export async function runAgentWithMcp(
     salesforceToken: input.salesforceToken,
     includeHerokuToolkit: !selected,
     includeCrmAnalytics: input.route === "ask" && process.env.SF_CRM_ANALYTICS_ENABLED !== "false",
-    includeAccountSnapshot: input.route === "client" && process.env.SF_ACCOUNT_SNAPSHOT_ENABLED !== "false",
+    approvedWrite: input.route === "approved-action",
   });
 
   // Preload both catalogs from Redis in parallel (each refreshed every

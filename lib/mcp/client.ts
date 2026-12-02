@@ -21,7 +21,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { McpServerName } from "@/types/horizon";
-import { MCP_URLS } from "@/lib/mcp/urls";
+import { isTableauReadTool, JDO_MCP, MCP_URLS } from "@/lib/mcp/urls";
 import {
   classifyDcFieldKind,
   dcFieldKindToCompactTy,
@@ -78,7 +78,9 @@ interface EndpointSpec {
   transport: "streamable" | "sse" | "auto";
 }
 
-function endpointFor(server: McpServerName): EndpointSpec {
+function endpointFor(server: McpServerName, approvedWrite: boolean): EndpointSpec {
+  if (server === "account_snapshot") throw Error("Legacy snapshot server unavailable.");
+  if (server === "salesforce_crm" && approvedWrite) return {url:JDO_MCP["platform.sobject-all"],transport:"streamable"};
   if (server === "search_agent") throw Error("Search Agent uses the Agent API.");
   if (server === "heroku_toolkit") {
     const base = (process.env.INFERENCE_URL ?? "").replace(/\/$/, "");
@@ -124,9 +126,10 @@ async function buildTransport(
 async function openOne(
   server: McpServerName,
   token: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  approvedWrite = false
 ): Promise<Client> {
-  const spec = endpointFor(server);
+  const spec = endpointFor(server, approvedWrite);
   const connect = async (transport: Transport) => {
     const client = new Client(
       { name: "horizon", version: "0.1.0" },
@@ -180,8 +183,8 @@ export interface ConnectOptions {
   salesforceToken: string;
   /** Include the Heroku Inference toolkit as a 4th MCP server if INFERENCE_* are set. */
   includeHerokuToolkit?: boolean;
-  /** Offer the curated account snapshot on client detail requests. */
-  includeAccountSnapshot?: boolean;
+  /** Approved record actions use the write-capable CRM endpoint. */
+  approvedWrite?: boolean;
   includeCrmAnalytics?: boolean;
   /** Abort in-flight connects. */
   signal?: AbortSignal;
@@ -195,9 +198,6 @@ export async function connectMcpClients(
   const plan: Array<{ server: McpServerName; token: string }> = SF_SERVERS.map(
     (s) => ({ server: s, token: salesforceToken })
   );
-  if (opts.includeAccountSnapshot) {
-    plan.push({ server: "account_snapshot", token: salesforceToken });
-  }
   if (opts.includeCrmAnalytics) {
     plan.push({ server: "crm_analytics", token: salesforceToken });
   }
@@ -219,7 +219,7 @@ export async function connectMcpClients(
   const CONNECT_TIMEOUT_MS = 8_000;
   const settled = await Promise.allSettled(
     plan.map(({ server, token }) => {
-      const connect = openOne(server, token, signal).then((c) => ({
+      const connect = openOne(server, token, signal, opts.approvedWrite).then((c) => ({
         server,
         client: c,
       }));
@@ -300,7 +300,7 @@ export async function connectMcpClients(
         try {
           const res = await c.listTools();
           for (const t of res.tools) {
-            if (server === "account_snapshot" && t.name !== "getAccountSnapshot") continue;
+            if (server === "tableau_next" && !isTableauReadTool(t.name)) continue;
             const qualifiedName = `${server}${TOOL_SEP}${t.name}`;
             out.push({
               server,
@@ -333,13 +333,6 @@ export async function connectMcpClients(
     if (!toolIndex) await listAllTools();
     const entry = toolIndex?.get(qualifiedName);
     if (!entry) {
-      // Accept raw names as a last resort: split on __ if present.
-      const i = qualifiedName.indexOf(TOOL_SEP);
-      if (i > 0 && !qualifiedName.startsWith(`account_snapshot${TOOL_SEP}`)) {
-        const server = qualifiedName.slice(0, i) as McpServerName;
-        const name = qualifiedName.slice(i + TOOL_SEP.length);
-        return callViaClient(server, name, args);
-      }
       throw new Error(`mcp: unknown tool ${qualifiedName}`);
     }
     return callViaClient(entry.server, entry.name, args);

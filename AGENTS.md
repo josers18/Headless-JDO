@@ -6,6 +6,10 @@
 
 ---
 
+## JDO application development
+
+Horizon showcases Salesforce Headless 360. Route Salesforce record, analytics, metadata and CMS operations through the appropriate JDO MCP server. Use the signed-in banker's MCP token and reserve write tools for approved changes. Consult [the JDO inventory](docs/JDO_MCP.md) and verify the operation and payload against the server before introducing a direct API dependency.
+
 ## 0. Instructions to the Agent Reading This File
 
 You are setting up Horizon for a new user in their environment. Follow this guide top-to-bottom. **Stop and ask the user for every value listed in §3.1.** Do not invent or assume values. If a step requires a screen action the user must take in the Salesforce or Heroku UI, walk them through it explicitly and wait for confirmation before proceeding.

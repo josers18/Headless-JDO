@@ -1,3 +1,4 @@
+import { dataRows } from "@/lib/mcp/jdoOperations";
 import { headers } from "next/headers";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { activityChannel } from "@/lib/serverActivity";
@@ -24,7 +25,7 @@ export async function rememberUsage(source: Source, value: unknown) {
   } catch { /* Telemetry must not interrupt generation. */ }
 }
 
-export async function lookupUsage(refs: string[], instance: string, bearer: string): Promise<{inputTokens:number;outputTokens:number;exact:true;models:{model:string;inputTokens:number;outputTokens:number}[]}|null> {
+export async function lookupUsage(refs: string[], token: string): Promise<{inputTokens:number;outputTokens:number;exact:true;models:{model:string;inputTokens:number;outputTokens:number}[]}|null> {
   let inputTokens = 0, outputTokens = 0;
   const models=new Map<string,{model:string;inputTokens:number;outputTokens:number}>();
   function addModel(name:unknown,input:number,output:number) {
@@ -32,21 +33,13 @@ export async function lookupUsage(refs: string[], instance: string, bearer: stri
     const row=models.get(name) ?? {model:name,inputTokens:0,outputTokens:0};
     row.inputTokens+=input;row.outputTokens+=output;models.set(name,row);
   }
-  async function rows(sql:string) {
-    const response = await fetch(new URL("/services/data/v68.0/ssot/query-sql", instance), {
-      method:"POST", cache:"no-store", signal:AbortSignal.timeout(12000),
-      headers:{Authorization:"Bearer " + bearer,"Content-Type":"application/json"}, body:JSON.stringify({sql}),
-    });
-    if (!response.ok) throw Error("Data 360 usage lookup returned HTTP " + response.status);
-    return (await response.json()).data as unknown[][] | undefined;
-  }
   for(const ref of refs.filter(ref=>ref.startsWith("modelCall:"))) {
     const ids = ref.slice(10).split(",");
     if(!ids.every(id=>identifier.test(id)))return null;
     const values = ids.map(id=>"'"+id+"'").join(",");
-    const data=await rows("SELECT PromptInputTokenCount__c, PromptCompletionTokenCount__c, ModelProviderModelName__c FROM AiAgentGenerativeAiUsage_std__dlm WHERE FeatureDescriptorName__c = 'AIPlatformModelsConnectedApp' AND ModelProviderModelName__c IS NOT NULL AND (TelemetryTraceIdentifier__c IN ("+values+") OR RequestIdentifier__c IN ("+values+"))");
+    const data=await dataRows(token,"SELECT PromptInputTokenCount__c, PromptCompletionTokenCount__c, ModelProviderModelName__c FROM AiAgentGenerativeAiUsage_std__dlm WHERE FeatureDescriptorName__c = 'AIPlatformModelsConnectedApp' AND ModelProviderModelName__c IS NOT NULL AND (TelemetryTraceIdentifier__c IN ("+values+") OR RequestIdentifier__c IN ("+values+"))");
     if(!data?.length) {
-      const fallback=await lookupUsage(["generation:"+ids[0]],instance,bearer);
+      const fallback=await lookupUsage(["generation:"+ids[0]],token);
       if(!fallback)return null;
       inputTokens+=fallback.inputTokens;outputTokens+=fallback.outputTokens;
     } else for(const [i,o,name] of data) {
@@ -63,7 +56,7 @@ export async function lookupUsage(refs: string[], instance: string, bearer: stri
     const sql = source === "generation"
       ? "SELECT g.Id__c, q.PromptTokenCount__c, q.CompletionTokenCount__c FROM GenAiResponseGeneration_std__dlm g JOIN GenAiGatewayResponse_std__dlm r ON r.Id__c = g.AiGatewayResponseId__c JOIN GenAiGatewayRequest_std__dlm q ON q.Id__c = r.AiGatewayRequestId__c WHERE g.Id__c IN (" + values + ")"
       : "SELECT " + column + ", PromptInputTokenCount__c, PromptCompletionTokenCount__c, ModelProviderModelName__c FROM AiAgentGenerativeAiUsage_std__dlm WHERE " + column + " IN (" + values + ") AND ModelProviderModelName__c IS NOT NULL";
-    const data=await rows(sql);
+    const data=await dataRows(token,sql);
     const seen = new Set<string>();
     for (const [id,i,o,name] of data ?? []) {
       if (i == null || o == null || !Number.isFinite(Number(i)) || !Number.isFinite(Number(o))) return null;

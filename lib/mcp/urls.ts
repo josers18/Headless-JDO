@@ -1,22 +1,26 @@
-// Salesforce-hosted MCP endpoints. These are the live URLs for Horizon.
-// If Salesforce relocates them, update here only — every call site reads from this.
-//
-// Note on data_360 + tableau_next: we switched BOTH from the custom
-// `Data360MCP` / `AnalyticsMCP` servers to the first-party
-// `/platform/mcp/v1/data/data-cloud-queries` and
-// `/platform/mcp/v1/analytics/tableau-next` servers on 2026-04-30. The
-// first-party servers expose the same functional coverage with cleaner
-// snake_case tool names (analyze_data, list_semantic_models,
-// get_dc_metadata, post_dc_query_sql) and are reachable with the
-// standard mcp_api + cdp_api + sfap_api scopes without per-user
-// visibility filters.
-export const MCP_URLS = {
-  crm_analytics: "https://api.salesforce.com/platform/mcp/v1/analytics/crma-beta",
-  account_snapshot: "https://api.salesforce.com/platform/mcp/v1/custom/AFD360Demo",
-  salesforce_crm:
-    "https://api.salesforce.com/platform/mcp/v1/platform/sobject-all",
-  data_360:
-    "https://api.salesforce.com/platform/mcp/v1/data/data-cloud-queries",
-  tableau_next:
-    "https://api.salesforce.com/platform/mcp/v1/analytics/tableau-next",
+// JDO's Salesforce-hosted servers. Select by operation and user permissions.
+const base = "https://api.salesforce.com/platform/mcp/v1";
+export const JDO_MCP = {
+  "platform.headless-360": base + "/platform/headless-360",
+  "platform.salesforce-api-context": base + "/platform/salesforce-api-context",
+  "analytics.crma-beta": base + "/analytics/crma-beta",
+  "platform.content-readonly": base + "/platform/content-readonly",
+  "analytics.tableau-next-pilot": base + "/analytics/tableau-next-pilot",
+  "platform.metadata-experts": base + "/platform/metadata-experts",
+  "data.data-cloud-queries": base + "/data/data-cloud-queries",
+  "data.data360": base + "/data/data360",
+  "platform.content-write": base + "/platform/content-write",
+  "platform.sobject-all": base + "/platform/sobject-all",
+  "platform.sobject-reads": base + "/platform/sobject-reads",
 } as const;
+
+export const MCP_URLS = {
+  crm_analytics: JDO_MCP["analytics.crma-beta"],
+  salesforce_crm: JDO_MCP["platform.sobject-reads"],
+  data_360: JDO_MCP["data.data-cloud-queries"],
+  tableau_next: JDO_MCP["analytics.tableau-next-pilot"],
+} as const;
+
+export function isTableauReadTool(name: string) {
+  return /^(?:list_|get_)/.test(name) || ["analyze_data","run_semantic_query","run_query"].includes(name);
+}

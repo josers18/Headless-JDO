@@ -264,7 +264,7 @@ const tracePlans={
   queue:['Priority queue',['salesforce_crm','soqlQuery','Read outstanding work'],['data_360','post_dc_query_sql','Collect supporting signals']],
   arc:['Today’s arc',['salesforce_crm','soqlQuery','Read the banker’s calendar']],
   drafts:['Pre-drafted actions',['salesforce_crm','soqlQuery','Ground proposed actions in CRM records']],
-  session:['Session activity'],client:['Client profile',['account_snapshot','getAccountSnapshot','Read account snapshot if available'],['salesforce_crm','soqlQuery','Read opportunities, tasks and cases']],
+  session:['Session activity'],client:['Client profile',['platform.headless-360','dispatch_readonly','Read the assigned account layout'],['salesforce_crm','soqlQuery','Read opportunities, tasks and cases']],
   prep:['Meeting prep',['salesforce_crm','soqlQuery','Read meeting and client context']],
   ask:['Ask My Data',['data_360','post_dc_query_sql','Query the observations supporting the answer']],
   analyze:['Analyze',['tableau_next','analyze_data','Query the selected semantic model']]

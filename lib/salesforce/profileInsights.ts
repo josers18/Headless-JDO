@@ -1,5 +1,4 @@
-import { observeBackend } from "@/lib/serverActivity";
-import { runtimeGrant } from "./runtimeGrant";
+import { crmRows, dataRows } from "@/lib/mcp/jdoOperations";
 import type { StoredToken } from "./token";
 
 export interface ProfileSource {
@@ -10,43 +9,29 @@ export interface ProfileSource {
 
 export async function readProfileInsights(id: string, token: StoredToken, signal: AbortSignal) {
   if (!/^001[A-Za-z0-9]{12}(?:[A-Za-z0-9]{3})?$/.test(id)) throw Error("Invalid account ID");
-  const {instance,bearer} = await runtimeGrant(token).catch(()=>({instance:token.instance_url,bearer:token.access_token}));
-  async function read(title: string, source: string, work: (request: (path: string, sql?: string)=>Promise<Response>)=>Promise<string[]>): Promise<ProfileSource> {
+  async function read(title: string, work: ()=>Promise<string[]>): Promise<ProfileSource> {
     try {
-      const items = await observeBackend(source,title,{accountId:id},()=>work(async(path,sql)=>{
-        const response = await fetch(new URL(path,instance),{
-          method:sql ? "POST" : "GET",headers:{Authorization:"Bearer "+bearer,"Content-Type":"application/json"},
-          body:sql ? JSON.stringify({sql}) : undefined,signal,cache:"no-store",
-        });
-        if (!response.ok) throw Error("HTTP "+response.status);
-        return response;
-      }));
+      const items = await work();
       return {title,items};
-    } catch(error) {
-      const status = error instanceof Error && /^HTTP \d{3}$/.test(error.message) ? error.message : null;
-      return {title,items:[],error:signal.aborted ? "The lookup timed out." : status ? "Salesforce returned "+status+"." : "The source did not return a readable response."};
+    } catch {
+      return {title,items:[],error:signal.aborted ? "The lookup timed out." : "The source did not return a readable response."};
     }
   }
   return Promise.all([
-    read("Data 360 account","Data 360",async request=>{
+    read("Data 360 account",async ()=>{
       const sql = `SELECT "ssot__Name__c" FROM "ssot__Account__dlm" WHERE "ssot__Id__c" IN ('${id}','${id.slice(0,15)}') LIMIT 1`;
-      const response = await request("/services/data/v68.0/ssot/query-sql",sql);
-      const result = await response.json();
-      if (!Array.isArray(result.data)) throw Error("Invalid rows");
-      if (!result.data.length) return [];
-      return [String(result.data[0][0] || "Matching account found")];
+      const rows = await dataRows(token.access_token,sql,signal);
+      return rows.length ? [String(rows[0]?.[0] || "Matching account found")] : [];
     }),
-    read("Recent completed activities","Salesforce CRM",async request=>{
+    read("Recent completed activities",async ()=>{
       const q = "SELECT Subject,ActivityDate FROM Task WHERE AccountId='"+id+"' AND IsClosed=true ORDER BY ActivityDate DESC NULLS LAST LIMIT 3";
-      const response = await request("/services/data/v68.0/query?"+new URLSearchParams({q}));
-      const {records} = await response.json();
-      return records.map((r:{Subject:string;ActivityDate:string|null})=>[r.Subject,r.ActivityDate].filter(Boolean).join(" · "));
+      const records = await crmRows<{Subject:string;ActivityDate:string|null}>(token.access_token,q,signal);
+      return records.map(r=>[r.Subject,r.ActivityDate].filter(Boolean).join(" · "));
     }),
-    read("Recent closed opportunities","Salesforce CRM",async request=>{
+    read("Recent closed opportunities",async ()=>{
       const q = "SELECT Name,StageName,CloseDate FROM Opportunity WHERE AccountId='"+id+"' AND IsClosed=true ORDER BY CloseDate DESC LIMIT 3";
-      const response = await request("/services/data/v68.0/query?"+new URLSearchParams({q}));
-      const {records} = await response.json();
-      return records.map((r:{Name:string;StageName:string;CloseDate:string})=>[r.Name,r.StageName,r.CloseDate].filter(Boolean).join(" · "));
+      const records = await crmRows<{Name:string;StageName:string;CloseDate:string}>(token.access_token,q,signal);
+      return records.map(r=>[r.Name,r.StageName,r.CloseDate].filter(Boolean).join(" · "));
     }),
   ]);
 }

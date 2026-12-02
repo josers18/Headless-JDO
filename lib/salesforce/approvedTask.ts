@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { getRedis } from "@/lib/redis";
-import { observeBackend } from "@/lib/serverActivity";
+import { createCrmTask, TaskSubmissionRejected } from "@/lib/mcp/jdoOperations";
 import { workspaceConnection } from "./workspaceRuntime";
 import type { DraftAction } from "@/types/horizon";
 
@@ -15,7 +15,7 @@ export async function createApprovedTask(action: DraftAction) {
     action.body.length > 32000
   )
     return Response.json({ error: "Invalid follow-up task." }, { status: 400 });
-  const { bearer, instance, user } = await workspaceConnection();
+  const { mcpToken, instance, user } = await workspaceConnection();
   const redis = getRedis();
   if (!redis)
     return Response.json(
@@ -40,7 +40,7 @@ export async function createApprovedTask(action: DraftAction) {
     Response.json({
       result: JSON.stringify({ status: "ok", id }),
       toolCalls: [
-        { server: "salesforce_crm", tool: "Create Task", isError: false },
+        { server: "platform.sobject-all", tool: "createSobjectRecord", isError: false },
       ],
     });
   if (!(await redis.set(key, "pending", "EX", 86400, "NX"))) {
@@ -55,52 +55,19 @@ export async function createApprovedTask(action: DraftAction) {
       { status: 409 },
     );
   }
-  const res = await observeBackend(
-    "Salesforce REST",
-    "Create approved task",
-    { object: "Task", target: action.target_id },
-    () =>
-      fetch(instance + "/services/data/v68.0/sobjects/Task", {
-        method: "POST",
-        cache: "no-store",
-        signal: AbortSignal.timeout(18000),
-        headers: {
-          Authorization: "Bearer " + bearer,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          WhatId: action.target_id,
-          Subject: action.title,
-          Description: action.body,
-          OwnerId: user,
-        }),
-      }),
-  );
-  if (!res.ok) {
-    if (res.status >= 400 && res.status < 500) await redis.del(key);
-    return Response.json(
-      {
-        error:
-          "Salesforce returned HTTP " +
-          res.status +
-          ". Check the task before retrying.",
-      },
-      { status: res.status },
-    );
+  let id: string;
+  try {
+    id = await createCrmTask(mcpToken, {
+      WhatId:action.target_id, Subject:action.title, Description:action.body, OwnerId:user,
+    });
+  } catch (error) {
+    if (error instanceof TaskSubmissionRejected) {
+      await redis.del(key);
+      return Response.json({error:error.message},{status:502});
+    }
+    // A network failure can follow a successful create. Keep the pending receipt.
+    return Response.json({error:"Salesforce did not confirm the task. Check the account before retrying."},{status:502});
   }
-  const body = await res.json();
-  if (
-    body.success !== true ||
-    typeof body.id !== "string" ||
-    !/^00T[a-zA-Z0-9]{12}(?:[a-zA-Z0-9]{3})?$/.test(body.id)
-  )
-    return Response.json(
-      {
-        error:
-          "Salesforce did not return a task receipt. Check the account before retrying.",
-      },
-      { status: 409 },
-    );
-  await redis.set(key, body.id, "EX", 86400);
-  return confirmed(body.id);
+  await redis.set(key,id,"EX",86400);
+  return confirmed(id);
 }
