@@ -5,7 +5,9 @@ import { PortfolioPulse } from "@/components/horizon/PortfolioPulse";
 import { PreDraftedActions } from "@/components/horizon/PreDraftedActions";
 import { SignalFeed } from "@/components/horizon/SignalFeed";
 import { SectionInsight } from "@/components/horizon/SectionInsight";
-import { getBankerMenuProfile } from "@/lib/salesforce/token";
+import { getTokenCookie, resolveBankerDisplayName } from "@/lib/salesforce/token";
+import { selectedPortfolio } from "@/lib/salesforce/portfolioOwner";
+import { hourInTimeZone } from "@/lib/signoffPolicy";
 import { PulseStrip } from "@/components/horizon/PulseStrip";
 import { HorizonSignedIn } from "@/components/horizon/HorizonSignedIn";
 import { InsightsBatchProvider } from "@/components/horizon/InsightsBatchProvider";
@@ -18,12 +20,18 @@ import { SectionRail } from "@/components/horizon/SectionRail";
 export const dynamic = "force-dynamic";
 
 export default async function HorizonHome() {
-  const bankerMenu = await getBankerMenuProfile();
+  const token = await getTokenCookie();
+  const portfolio = await selectedPortfolio(token?.user_id);
+  const firstName = (portfolio?.name.trim() || resolveBankerDisplayName(token)).split(/\s+/)[0];
+  const now = new Date();
+  const timeZone = process.env.DEMO_BANKER_TZ || "America/New_York";
+  const hour = hourInTimeZone(now, timeZone);
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   return (
     <main className="study-home">
         <div className="mast"><div>
-          <p className="date">{new Intl.DateTimeFormat("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric",timeZone:process.env.DEMO_BANKER_TZ||"America/New_York"}).format(new Date())}</p>
-          <h1>{(()=>{const hour=Number(new Intl.DateTimeFormat("en-GB",{hour:"2-digit",timeZone:process.env.DEMO_BANKER_TZ||"America/New_York"}).format(new Date()));return hour<12?"Good morning":hour<18?"Good afternoon":"Good evening"})()}, {bankerMenu?.name.split(" ")[0]}.</h1></div>
+          <p className="date">{new Intl.DateTimeFormat("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric",timeZone}).format(now)}</p>
+          <h1>{greeting}, {firstName}.</h1></div>
         </div>
           <HorizonSignedIn>
             <SectionContentPresenceProvider>
