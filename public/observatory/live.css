@@ -43,7 +43,32 @@ body .section-rail[hidden] { visibility:hidden;display:none }
 #workspace-ask .workspace-conversation {position:static;transform:none;animation:none;margin:0;max-width:none;width:auto;box-shadow:none;background:none;border:0;padding:0}
 #ask-popout {z-index:90}
 #workspace-ask :is(.ask-inner,.salesforce-ask) {width:100%;min-width:0;}
-#workspace-ask .salesforce-transcript {overflow:auto;max-height:40dvh}
+/* Grow upwards with the reply. Only the transcript scrolls once the available height is used. */
+#ask-popout:popover-open {
+  --ask-bottom: max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  bottom: var(--ask-bottom);
+  max-height: calc(100dvh - var(--ask-bottom) - max(8px, env(safe-area-inset-top)));
+  overflow: hidden;
+}
+#workspace-ask, #workspace-ask > div:not([hidden]), #workspace-ask :is(.study-ask,.ask-inner,.salesforce-ask) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+#ask-popout .ask-head, #workspace-ask form { flex: none }
+#workspace-ask #ask-conversation, #workspace-ask .salesforce-transcript {
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+@media(max-width:999px) {
+  body.ask-pinned #ask-popout { --ask-bottom: max(8px, env(safe-area-inset-bottom)) }
+}
+/* Override the compact transcript rule shared with the static design. */
+body.ask-pinned #workspace-ask #ask-conversation { max-height: none }
 #workspace-ask .runtime-composer {display:flex;flex-wrap:wrap;align-items:center;width:100%;gap:8px}
 #workspace-ask .runtime-composer input {flex:1 1 0;width:auto}
 #workspace-ask .runtime-composer button {flex:none}
@@ -213,10 +238,10 @@ body dialog.generation-result:modal {position:fixed;inset:0;margin:auto;width:mi
 @media(max-width:740px){
  body.telemetry-open .site-telemetry {inset:auto 0 0;width:100%;height:42dvh;border-inline-start:0;border-block-start:1px solid var(--rule)}
  body.telemetry-open .obs-shell {height:58dvh;overflow:auto}
- body.telemetry-open #ask-popout {bottom:calc(42dvh + 8px)}
+ body.telemetry-open #ask-popout {--ask-bottom:calc(42dvh + 8px);bottom:var(--ask-bottom)}
  body.telemetry-open.feed-open .site-telemetry {bottom:32dvh;height:32dvh}
  body.telemetry-open.feed-open .obs-shell {height:36dvh}
- body.telemetry-open.feed-open #ask-popout {bottom:calc(64dvh + 8px)}
+ body.telemetry-open.feed-open #ask-popout {--ask-bottom:calc(64dvh + 8px);bottom:var(--ask-bottom)}
 }
 .obs-dialog .section-models{display:grid;gap:.7rem;min-width:0}
 .obs-dialog .section-models label:has(select){display:grid;grid-template-columns:minmax(8rem,1fr) minmax(0,1.6fr);align-items:center;gap:.8rem}

@@ -39,7 +39,7 @@ async function resolve(names) {
 }
 
 async function test() {
-  process.env.SF_ENTITY_FIND_ENABLED = "true";
+  delete process.env.SF_ENTITY_FIND_ENABLED;
   exact = [account,contact];
   assert.deepEqual(await resolve(["Taylor Sand"]),[account.Id]);
   assert.deepEqual(calls,["soqlQuery","soqlQuery"]);
@@ -58,7 +58,7 @@ async function test() {
   assert.equal(calls.length,5);
   prefix = [];
   assert.deepEqual(await resolve(["Invisible"]),[]);
-  delete process.env.SF_ENTITY_FIND_ENABLED;
+  process.env.SF_ENTITY_FIND_ENABLED = "false";
   prefix = [account];
   assert.deepEqual(await resolve(["Tay"]),[account.Id]);
   assert.equal(calls.length,4);

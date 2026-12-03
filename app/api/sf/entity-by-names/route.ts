@@ -139,7 +139,7 @@ async function resolveNames(req: Request) {
   }
 
   const unresolved = unique.filter(name => !allRows.some(row => norm(row.Name) === norm(name)));
-  if (unresolved.length === 1 && process.env.SF_ENTITY_FIND_ENABLED === "true") {
+  if (unresolved.length === 1 && process.env.SF_ENTITY_FIND_ENABLED !== "false") {
     const name = unresolved[0]!;
     try {
       const found = await findCrmEntities(token.access_token, name, req.signal);
