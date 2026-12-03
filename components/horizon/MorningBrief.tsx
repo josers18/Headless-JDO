@@ -292,7 +292,7 @@ export function MorningBrief() {
         </div>
       )}
 
-      {brief?.signoff && (
+      {heroItem && brief?.signoff && (
         <div className="relative mt-8 max-w-prose text-[13px] italic leading-relaxed text-text-muted">
           {brief.signoff}
         </div>
@@ -462,7 +462,8 @@ export function MorningBrief() {
         </section>
       )}
 
-      {!heroItem && extraBrief}
+      {!heroItem && brief?.signoff && <p className="relative mt-4 text-text-muted">{brief.signoff}</p>}
+      {!heroItem && brief?.older_backlog && extraBrief}
 
       {isComplete && brief && document.getElementById("life") && createPortal(
         <section

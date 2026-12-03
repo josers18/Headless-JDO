@@ -1,3 +1,4 @@
+import { parseMorningBrief } from "@/lib/morningBriefResult";
 import {getTokenCookie} from "@/lib/salesforce/token";
 /**
  * lib/sse/sectionCache.ts — server-side daily cache for SSE section routes.
@@ -92,6 +93,8 @@ export async function readCachedSection(
     ) {
       return null;
     }
+    if (route === "brief" && (parsed.events.some(e=>e.type==="error") ||
+      !parseMorningBrief(parsed.events.map(e=>e.type==="text_delta"?e.text:"").join("")))) return null;
     return parsed;
   } catch (err) {
     log.warn("section_cache.read_error", {
