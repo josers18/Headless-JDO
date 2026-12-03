@@ -9,6 +9,7 @@
  * telemetry, and the autonomy guardrails in C-3 attach here.
  */
 
+import { inferSalesforceObjectFromId } from "@/lib/salesforce/recordLink";
 import {
   dispatchHorizonAskSubmit,
   dispatchHorizonPrepSubmit,
@@ -105,6 +106,7 @@ export interface RefreshAction extends BaseAction<"refresh"> {
 }
 
 export interface DoForMeAction extends BaseAction<"do_for_me"> {
+  draftId: string;
   /** The same shape we'd have drafted — just flagged for auto-execution. */
   plan:
     | { kind: "task"; clientId?: string; subject: string; dueHint?: string }
@@ -282,6 +284,7 @@ export function canAutoExecute(a: DoForMeAction): boolean {
  * module that knows the `do_for_me → draft` translation.
  */
 function doForMeToDraft(a: DoForMeAction): {
+  id?: string;
   kind: string;
   target_object: string;
   target_id: string;
@@ -293,7 +296,8 @@ function doForMeToDraft(a: DoForMeAction): {
   if (plan.kind === "task") {
     return {
       kind: "task",
-      target_object: "Task",
+      id: a.draftId,
+      target_object: plan.clientId ? inferSalesforceObjectFromId(plan.clientId) ?? "" : "Task",
       target_id: plan.clientId ?? "",
       title: plan.subject,
       body: plan.dueHint ? `Due ${plan.dueHint}. ${a.reason}` : a.reason,

@@ -1,3 +1,4 @@
+import { trackUsage } from "../serverActivity";
 /**
  * Analyze SSE protocol. Isolated from Ask My Data's lib/sse/askData.ts
  * so the vocabulary can evolve independently (governance trail + chart
@@ -75,6 +76,7 @@ export function makeAnalyzeStream(
   const stream = new ReadableStream({
     async start(controller) {
       const send = (event: AnalyzeSseEvent) => {
+        if (event.type === "iteration_usage") trackUsage({id:crypto.randomUUID(), kind:"reported_model_turn"}, "analyze-ask");
         if (!closed) controller.enqueue(encoder.encode(analyzeEncode(event)));
       };
       heartbeat = setInterval(() => {

@@ -1,4 +1,6 @@
 import { observeMcpTool } from "@/lib/serverActivity";
+import { existingReadConnection } from "./jdoOperations";
+import { inferSalesforceObjectFromId } from "@/lib/salesforce/recordLink";
 /**
  * lib/mcp/client.ts — thin wrapper over the official MCP SDK client.
  *
@@ -20,7 +22,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
-import type { McpServerName } from "@/types/horizon";
+import type { DraftAction, McpServerName } from "@/types/horizon";
 import { mcpServerForEndpoint, isTableauReadTool, JDO_MCP, MCP_URLS } from "@/lib/mcp/urls";
 import {
   classifyDcFieldKind,
@@ -185,9 +187,41 @@ export interface ConnectOptions {
   includeHerokuToolkit?: boolean;
   /** Approved record actions use the write-capable CRM endpoint. */
   approvedWrite?: boolean;
+  approvedDraft?: DraftAction;
   includeCrmAnalytics?: boolean;
+  /** Only connect to these servers and only expose the listed tools. */
+  toolScope?: Partial<Record<McpServerName, readonly string[]>>;
   /** Abort in-flight connects. */
   signal?: AbortSignal;
+}
+
+function matchesApprovedDraft(draft: DraftAction | undefined, tool: string, args: Record<string, unknown>) {
+  if (!draft || typeof draft.body !== "string" || typeof draft.title !== "string" ||
+      !/^[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?$/.test(draft.target_id) ||
+      !args.body || typeof args.body !== "object" || Array.isArray(args.body)) return false;
+  const body = args.body as Record<string, unknown>;
+  const object = args["sobject-name"];
+  const target = inferSalesforceObjectFromId(draft.target_id);
+  if (!target || !["Account", "Contact", "Opportunity", "Task", "Case"].includes(target)) return false;
+  if (!["Note", "Email"].includes(draft.target_object) && target !== draft.target_object) return false;
+  const matchesFields = (required: Record<string, unknown>) =>
+    Object.keys(body).length === Object.keys(required).length &&
+    Object.entries(required).every(([key, value]) => body[key] === value);
+  if (tool !== "createSobjectRecord") return false;
+  if (draft.kind === "update" && String(draft.target_object) === "Note")
+    return object === "Note" && matchesFields({ParentId:draft.target_id, Title:draft.title, Body:draft.body, IsPrivate:true});
+  if (draft.kind === "email") {
+    if (object !== "EmailMessage") return false;
+    const email = {Subject:draft.title, TextBody:draft.body, Status:"5"};
+    if (target === "Contact")
+      return Array.isArray(body.ToIds) && body.ToIds.length === 1 && body.ToIds[0] === draft.target_id &&
+        matchesFields({...email, ToIds:body.ToIds});
+    const relation = target === "Case" ? "ParentId" : "RelatedToId";
+    return matchesFields({...email, [relation]:draft.target_id});
+  }
+  const relation = draft.target_id.startsWith("003") ? "WhoId" : "WhatId";
+  return draft.kind === "call" && object === "Task" &&
+    matchesFields({[relation]:draft.target_id, Subject:draft.title, Description:draft.body});
 }
 
 export async function connectMcpClients(
@@ -195,16 +229,17 @@ export async function connectMcpClients(
 ): Promise<McpRegistry> {
   const { salesforceToken, includeHerokuToolkit = true, signal } = opts;
 
-  const plan: Array<{ server: McpServerName; token: string }> = SF_SERVERS.map(
+  const servers = opts.toolScope ? Object.keys(opts.toolScope) as McpServerName[] : SF_SERVERS;
+  const plan: Array<{ server: McpServerName; token: string }> = servers.map(
     (s) => ({ server: s, token: salesforceToken })
   );
-  if (opts.includeCrmAnalytics) {
+  if (!opts.toolScope && opts.includeCrmAnalytics) {
     plan.push({ server: "crm_analytics", token: salesforceToken });
   }
   const inferenceKey = process.env.INFERENCE_KEY;
   if (
     process.env.INFERENCE_PROVIDER !== "bedrock" &&
-    includeHerokuToolkit &&
+    !opts.toolScope && includeHerokuToolkit &&
     inferenceKey &&
     process.env.INFERENCE_URL
   ) {
@@ -217,24 +252,25 @@ export async function connectMcpClients(
   // MCPs to connect (<500ms typical) and still lets a slow server fail
   // before other sections' routes fire their own connects.
   const CONNECT_TIMEOUT_MS = 8_000;
+  const borrowed = new Set<Client>();
   const settled = await Promise.allSettled(
     plan.map(({ server, token }) => {
-      const connect = openOne(server, token, signal, opts.approvedWrite).then((c) => ({
-        server,
-        client: c,
-      }));
-      const timeout = new Promise<never>((_, reject) =>
-        setTimeout(
-          () =>
-            reject(
-              new Error(
-                `mcp.connect.timeout — ${server} exceeded ${CONNECT_TIMEOUT_MS}ms`
-              )
-            ),
-          CONNECT_TIMEOUT_MS
-        )
-      );
-      return Promise.race([connect, timeout]);
+      const endpoint = !opts.approvedWrite && opts.toolScope && mcpServerForEndpoint(endpointFor(server, false).url);
+      const shared = endpoint && existingReadConnection(endpoint as keyof typeof JDO_MCP, token);
+      const client = shared ? shared.then(c => { borrowed.add(c); return c; }) : openOne(server, token, signal, opts.approvedWrite);
+      let timer: ReturnType<typeof setTimeout>;
+      let timedOut = false;
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          timedOut = true;
+          reject(new Error(`mcp.connect.timeout — ${server} exceeded ${CONNECT_TIMEOUT_MS}ms`));
+        }, CONNECT_TIMEOUT_MS);
+      });
+      const connect = client.then(async connected => {
+        if (timedOut && !shared) await connected.close().catch(() => {});
+        return {server, client: connected};
+      });
+      return Promise.race([connect, timeout]).finally(() => clearTimeout(timer));
     })
   );
   const clients = new Map<McpServerName, Client>();
@@ -300,6 +336,7 @@ export async function connectMcpClients(
         try {
           const res = await c.listTools();
           for (const t of res.tools) {
+            if (opts.toolScope && !opts.toolScope[server]?.includes(t.name)) continue;
             if (server === "tableau_next" && !isTableauReadTool(t.name)) continue;
             const qualifiedName = `${server}${TOOL_SEP}${t.name}`;
             out.push({
@@ -326,6 +363,7 @@ export async function connectMcpClients(
     return out;
   }
 
+  let mutationDispatched = false;
   async function callTool(
     qualifiedName: string,
     args: Record<string, unknown>
@@ -334,6 +372,11 @@ export async function connectMcpClients(
     const entry = toolIndex?.get(qualifiedName);
     if (!entry) {
       throw new Error(`mcp: unknown tool ${qualifiedName}`);
+    }
+    if (opts.approvedWrite) {
+      if (mutationDispatched || !matchesApprovedDraft(opts.approvedDraft, entry.name, args))
+        throw new Error("This operation or its fields do not match the approved draft.");
+      mutationDispatched = true;
     }
     return callViaClient(entry.server, entry.name, args);
   }
@@ -407,7 +450,7 @@ export async function connectMcpClients(
 
   async function close() {
     await Promise.allSettled(
-      [...clients.values()].map((c) => c.close().catch(() => {}))
+      [...clients.values()].filter(c => !borrowed.has(c)).map((c) => c.close().catch(() => {}))
     );
   }
 

@@ -4,7 +4,7 @@ import {previewAsk} from './preview-ask.mjs';
 import {websitePalette} from './website-palette.mjs';
 import {readFile} from 'node:fs/promises';
 import {require as tsRequire} from 'tsx/cjs/api';
-const {researchOperation}=tsRequire('../lib/mcp/visualResearch.ts',import.meta.url);
+const {researchOperation,datasetDrilldown,decodeResearchResult}=tsRequire('../lib/mcp/visualResearch.ts',import.meta.url);
 const bridge='http://[::1]:5173/api';
 const streams=new Map();
 function openStream(req,res,channel){
@@ -26,12 +26,26 @@ async function observed(req,source,title,fields,work){
 async function research(req,res){
   if(req.headers.host!=='127.0.0.1:4391'||req.headers.origin!=='http://127.0.0.1:4391'){res.writeHead(403).end();return}
   let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>160000){res.writeHead(413).end();return}}
-  const {op,id='',question='',query}=JSON.parse(raw);
+  const {op,id='',question='',query,field=''}=JSON.parse(raw);
   const operation=researchOperation(op,id,question,query);
   const start=performance.now();
   const orgs=await observed(req,'Backend HTTP','Read connected orgs',{path:'/api/orgs'},async()=>(await fetch(bridge+'/orgs',{signal:AbortSignal.timeout(3000)})).json());
   const org=orgs.orgs.find(item=>item.myDomain==='https://storm-16a17dc388fbe6.demo.my.salesforce.com');
   if(!org)throw Error('Matching org unavailable');
+  if(op==='dataset-fields'||op==='dataset-breakdown'){
+    let lastTool;
+    const data=await datasetDrilldown(async(name,args)=>{
+      lastTool=name;
+      const result=await observed(req,'MCP',name,{server:operation.url},async()=>{
+        const response=await fetch(bridge+'/mcp/call',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({orgId:org.id,url:operation.url,name,arguments:args}),signal:AbortSignal.timeout(65000)});
+        if(!response.ok)throw Error('CRM Analytics unavailable.');
+        return (await response.json()).result;
+      });
+      if(result.isError)throw Error('CRM Analytics read failed.');
+      return decodeResearchResult(result);
+    },id,op==='dataset-breakdown'?field:undefined);
+    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify({server:operation.url,tool:lastTool,result:{structuredContent:data}}));return;
+  }
   const upstreamStart=performance.now();
   const {upstream,body}=await observed(req,'MCP',operation.name,{server:operation.url,arguments:operation.args},async()=>{
     const upstream=await fetch(bridge+(op==='widget-query'?'/mcp/app-call':'/mcp/call'),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({orgId:org.id,url:operation.url,name:operation.name,arguments:operation.args}),signal:AbortSignal.timeout(70000)});

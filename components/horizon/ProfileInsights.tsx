@@ -16,11 +16,14 @@ export function ProfileInsights({id}:{id:string}) {
     setError("");
     try {
       const response = await fetch("/api/client/"+encodeURIComponent(id)+"/insights",{
-        signal:AbortSignal.any([controller.signal,AbortSignal.timeout(12000)]),cache:"no-store",
+        signal:AbortSignal.any([controller.signal,AbortSignal.timeout(22000)]),cache:"no-store",
       });
       if (!response.ok) throw Error(response.status===401 ? "Sign in again to check these sources." : "The source lookup failed.");
       const result: ProfileSource[] = await response.json();
-      if (!controller.signal.aborted) setSources(result);
+      if (!controller.signal.aborted) {
+        setSources(result);
+        if (!result.length) setError("This Salesforce account is unavailable.");
+      }
     } catch(e) {
       if (!controller.signal.aborted) setError(e instanceof Error && e.name==="TimeoutError" ? "The source lookup timed out." : e instanceof Error ? e.message : "The lookup failed.");
     } finally {

@@ -4,7 +4,7 @@ class HorizonVisuals extends HTMLElement {
   connectedCallback(){
     if(this.shadowRoot)return;
     this.attachShadow({mode:'open'});
-    this.shadowRoot.innerHTML='<style>:host{display:block;min-width:0;max-width:100%;overflow-wrap:anywhere;color:inherit;font:14px/1.5 inherit}details{margin:12px 0;border:1px solid var(--rule,#7776);border-radius:7px;padding:10px 14px}summary,button{cursor:pointer}[hidden]{display:none!important}select,button,input{font:inherit;color:inherit;background:var(--surface,var(--hz-surface,Canvas));border:1px solid #8887;border-radius:5px;padding:5px 9px;max-width:100%}.list,.output{max-width:100%;overflow-x:auto}.line>*{min-width:0}.line{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}input{flex:1;min-width:130px}iframe{display:block;border:0;width:100%;background:var(--surface,var(--hz-surface,Canvas))}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;border-bottom:1px solid #8886;padding:5px}p{margin:6px 0}</style><details><summary>Visual research</summary><p class="identity"></p><div class="line"><label>Source <select class="source"><option value="assets">Tableau visualizations</option><option value="models">Ask Tableau Analytics Agent</option><option value="datasets">CRM Analytics datasets</option></select></label><button class="load">Load catalog</button></div><div class="list"></div><p role="status"></p><div class="output"></div></details>';
+    this.shadowRoot.innerHTML='<style>:host{display:block;min-width:0;max-width:100%;overflow-wrap:anywhere;color:inherit;font:14px/1.5 inherit}details{margin:12px 0;border:1px solid var(--rule,#7776);border-radius:7px;padding:10px 14px}summary,button{cursor:pointer}[hidden]{display:none!important}select,button,input{font:inherit;color:inherit;background:var(--surface,var(--hz-surface,Canvas));border:1px solid #8887;border-radius:5px;padding:5px 9px;max-width:100%}.list,.output{max-width:100%;overflow-x:auto}.line>*{min-width:0}.line{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}input{flex:1;min-width:130px}iframe{display:block;border:0;width:100%;background:var(--surface,var(--hz-surface,Canvas))}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;border-bottom:1px solid #8886;padding:5px}p{margin:6px 0}</style><details><summary>Visual research</summary><p class="identity"></p><div class="line"><label>Source <select class="source"><option value="assets">Tableau visualizations</option><option value="models">Ask Tableau Analytics Agent</option><option value="dashboards">CRM Analytics dashboards</option><option value="datasets">CRM Analytics datasets</option></select></label><button class="load">Load catalog</button></div><div class="list"></div><p role="status"></p><div class="output"></div></details>';
     this.el('.identity').textContent=this.hasAttribute('preview')?'Live org reads through the local AFD360 connection.':'Live org reads under your Horizon session.';
     if(location.protocol==='file:'){
       this.el('.identity').textContent='The live visual catalog is available in the served preview.';
@@ -13,7 +13,6 @@ class HorizonVisuals extends HTMLElement {
     const kind=this.getAttribute('asset-kind');
     if(kind){
       const names={assets:'Tableau visualizations',dashboards:'CRM Analytics dashboards',datasets:'CRM Analytics datasets',models:'Tableau Analytics Agent'};
-      if(kind==='dashboards')this.el('.source').add(new Option(names[kind],kind));
       this.el('.source').value=kind;
       this.el('summary').textContent=names[kind];
       this.el('.identity').hidden=true;this.el('.source').parentElement.hidden=true;
@@ -27,8 +26,8 @@ class HorizonVisuals extends HTMLElement {
   dispose(){if(this.themeListener)document.removeEventListener('horizon-theme-change',this.themeListener);this.controller?.abort();if(this.listener)window.removeEventListener('message',this.listener);clearTimeout(this.timer)}
   async readOperation(payload,signal){
     const start=performance.now(),started=new Date().toISOString(),traceId=crypto.randomUUID();
-    const module=this.getAttribute('trace-module') || 'Visual research';
-    if(module)document.dispatchEvent(new CustomEvent('horizon-visual-trace',{detail:{module,traceId,started,operation:payload.op,request:payload,status:'Running'}}));
+    const traceModule=this.getAttribute('trace-module') || 'Visual research';
+    if(traceModule)document.dispatchEvent(new CustomEvent('horizon-visual-trace',{detail:{module:traceModule,traceId,started,operation:payload.op,request:payload,status:'Running'}}));
     let body,httpStatus,error;
     try{
       const response=await fetch('/api/visual-research',{method:'POST',headers:{'Content-Type':'application/json','x-horizon-run':traceId},body:JSON.stringify(payload),signal});
@@ -37,12 +36,12 @@ class HorizonVisuals extends HTMLElement {
       return body;
     }catch(e){error=e.message;throw e}
     finally{
-      if(module){
+      if(traceModule){
         const result=body?.result;
         const payloadText=JSON.stringify(result??null);
         const usage=result?._meta?.usage??result?.structuredContent?.usage;
         const counts=Object.fromEntries(Object.entries(usage||{}).filter(([k,v])=>/token/i.test(k)&&typeof v==='number'));
-        document.dispatchEvent(new CustomEvent('horizon-visual-trace',{detail:{module,traceId,started,
+        document.dispatchEvent(new CustomEvent('horizon-visual-trace',{detail:{module:traceModule,traceId,started,
           elapsed:Math.round(performance.now()-start),httpStatus,operation:payload.op,server:body?.server,tool:body?.tool,
           args:body?.args,request:payload,status:signal.aborted?'Cancelled':error||result?.isError?'Error':'Completed',
           error,usage:counts,telemetry:body?.telemetry,bytes:result?new TextEncoder().encode(payloadText).length:undefined,
@@ -50,11 +49,11 @@ class HorizonVisuals extends HTMLElement {
       }
     }
   }
-  async request(op,id='',question=''){
+  async request(op,id='',question='',field=''){
     this.dispose();this.controller=new AbortController();const signal=this.controller.signal;
     this.el('.output').replaceChildren();this.el('[role=status]').textContent='Reading Salesforce…';
     try{
-      const j=await this.readOperation({op,id,question},signal);
+      const j=await this.readOperation({op,id,question,field},signal);
       if(j.result.isError)throw Error(j.result.content?.find(c=>c.type==='text')?.text?.slice(0,300)||'Salesforce returned a tool error.');
       this.el('[role=status]').textContent=j.server+' / '+j.tool;return j;
     }catch(e){if(!signal.aborted)this.el('[role=status]').textContent=e.message;return null}
@@ -65,11 +64,14 @@ class HorizonVisuals extends HTMLElement {
     const j=await this.request(source);if(!j)return;
     const data=this.data(j),rows=data.visualizations||data.items||data.dashboards||data.datasets||[];
     if(!rows.length){box.textContent='No accessible assets returned.';return}
-    if(source==='dashboards'){
-      for(const r of rows){const p=document.createElement('p'),a=document.createElement('a');a.textContent=r.label||r.name;a.href='/api/analytics-dashboard?id='+encodeURIComponent(r.id);a.target='_blank';a.rel='noopener';p.append(a);box.append(p)}
-      return;
+    if(source==='dashboards'||source==='datasets'){
+      const picker=document.createElement('select');picker.setAttribute('aria-label',source==='dashboards'?'Dashboard':'Dataset');
+      for(const row of rows)picker.add(new Option(row.label||row.name,row.id));
+      const go=document.createElement('button');go.textContent=source==='dashboards'?'Explore dashboard':'Explore dataset';
+      go.onclick=()=>source==='dashboards'?this.dashboard(picker.value):this.dataset(picker.value);
+      picker.onchange=()=>{this.dispose();this.el('.output').replaceChildren();this.el('[role=status]').textContent=''};
+      box.append(picker,go);return;
     }
-    if(source==='datasets'){this.table(box,['Dataset','Type'],rows.map(r=>[r.label||r.name,r.datasetType]));return}
     const line=document.createElement('div');line.className='line';
     const select=document.createElement('select');select.setAttribute('aria-label','Research asset');
     for(const r of rows)select.add(new Option(r.label||r.name||r.apiName,source==='models'?r.apiName:r.id));
@@ -78,6 +80,45 @@ class HorizonVisuals extends HTMLElement {
     const go=document.createElement('button');go.textContent=source==='models'?'Ask analytic question':'Open visualization';
     go.onclick=async()=>{if(source==='models'&&!question.value.trim()){question.focus();return}const j=await this.request(source==='models'?'question':'visual',select.value,question.value);if(j)this.display(j)};
     line.append(go);box.append(line);
+  }
+  async dashboard(id){
+    const j=await this.request('dashboard',id);if(!j)return;
+    const data=this.data(j),out=this.el('.output');
+    const link=document.createElement('a');link.href='/api/analytics-dashboard?id='+encodeURIComponent(id);
+    link.textContent='Open '+(data.label||'dashboard')+' in Salesforce';link.target='_blank';link.rel='noopener';out.append(link);
+    const refs=Array.isArray(data.datasets)?data.datasets.filter(r=>r?.id):[];
+    if(!refs.length){const p=document.createElement('p');p.textContent='This dashboard lists no linked datasets.';out.append(p);return}
+    const line=document.createElement('div');line.className='line';
+    const picker=document.createElement('select');picker.setAttribute('aria-label','Linked dataset');
+    for(const row of refs)picker.add(new Option(row.label||row.name,row.id));
+    const button=document.createElement('button');button.textContent='Explore linked dataset';button.onclick=()=>this.dataset(picker.value);
+    line.append(picker,button);out.append(line);
+  }
+  async dataset(id){
+    const j=await this.request('dataset-fields',id);if(!j)return;
+    const d=this.data(j),out=this.el('.output'),title=document.createElement('p');
+    title.textContent=d.dataset+' · current dataset version '+d.version;out.append(title);
+    const pick=document.createElement('select');pick.setAttribute('aria-label','Group dataset records by');
+    pick.add(new Option('All records',''));
+    for(const dim of d.dimensions)pick.add(new Option(dim.label,dim.field));
+    const go=document.createElement('button');go.textContent='Count records';
+    const controls=document.createElement('div');controls.className='line';controls.append(pick,go);out.append(controls);
+    const results=document.createElement('div');out.append(results);
+    go.onclick=async()=>{
+      const field=pick.value,signal=this.controller.signal;
+      go.disabled=true;pick.disabled=true;results.textContent='Reading dataset…';
+      try{
+        const response=await this.readOperation({op:'dataset-breakdown',id,field},signal);
+        const data=this.data(response);if(signal.aborted)return;
+        if(!Array.isArray(data.rows))throw Error('Dataset breakdown unavailable.');
+        results.textContent=field?'Top 10 groups by record count across this dataset.':'Record count across this dataset.';
+        title.textContent=data.dataset+' · current dataset version '+data.version;
+        if(data.rows.length)this.table(results,data.columns,data.rows.map(r=>data.columns.map(c=>r[c])));
+        else results.textContent='No records returned.';
+        this.el('[role=status]').textContent=response.server+' / '+response.tool;
+      }catch(e){if(!signal.aborted)results.textContent=e.message}
+      finally{go.disabled=false;pick.disabled=false}
+    };
   }
   table(parent,cols,rows){
     const t=document.createElement('table');let tr=t.createTHead().insertRow();

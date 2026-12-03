@@ -12,6 +12,8 @@ import {profileNarrative,sanitizeNarrative,stripActionsTail} from "@/lib/client/
 import {extractActions} from "@/lib/client/extractActions";
 import {extractFollowUps} from "@/lib/client/extractFollowUps";
 import {InlineActions,useInlineActions} from "./InlineActions";
+import type {PrepMaterial} from "@/lib/salesforce/prepMaterials";
+import {PrepMaterials} from "./PrepMaterials";
 import {PrepBriefingPanel} from "./PrepBriefingPanel";
 import {WhyNowActions} from "./WhyNowActions";
 import {MarkdownView} from "./MarkdownView";
@@ -40,6 +42,7 @@ export function GenerativeActionDialog(){
 }
 
 function ActionResult({request,close}:{request:Request;close:()=>void}){
+  const [material,setMaterial]=useState<PrepMaterial|null>(null);
   const [attempt,retry]=useState(0);
   const [elapsed,setElapsed]=useState(0);
   const dialog=useRef<HTMLDialogElement>(null);
@@ -88,9 +91,10 @@ function ActionResult({request,close}:{request:Request;close:()=>void}){
         <p role="status"><Loader2 size={16} className="animate-spin"/>{progress || (signal ? "Opening the signal investigation…" : "Sending request…")} <small>{elapsed}s</small></p>
         {recordReads.length ? <ul className="prep-read-list">{recordReads.map(step=><li key={step.callId || step.tool}><strong>{step.tool}</strong><span>{step.status==="ok" ? step.preview : step.status==="running" ? "Reading…" : step.preview || "Could not retrieve records"}</span></li>)}</ul> : (running.length ? running : steps.slice(-2)).map((step,i)=><small key={step.callId||i}>{step.server} · {step.tool} · {step.status==="ok"?"completed":step.status}</small>)}
       </div>}
+      {prep && <PrepMaterials clientName={detail.clientName} selected={material} onSelect={setMaterial}/>}
       {prep && taskRead?.preview && <details className="prep-task-summary" open={!valid || undefined}><summary>Open Salesforce tasks</summary><ul>{taskRead.preview.split("\n").map((line,i)=><li key={i}>{line}</li>)}</ul></details>}
       {(error || empty) && <div role="alert"><p>{error || "The response contained no usable briefing."}</p><button className="chip" onClick={()=>retry(n=>n+1)}>Try again</button></div>}
-      {valid && isValidPrepPayload(parsed) && prep ? <PrepBriefingPanel clientId={detail.clientId} payload={parsed} actionStatus={actionStatus} onExecute={approveAction}/>:
+      {valid && isValidPrepPayload(parsed) && prep ? <PrepBriefingPanel material={material} clientId={detail.clientId} payload={parsed} actionStatus={actionStatus} onExecute={approveAction}/>:
         prep && structured ? <>{situation && <section><h3>Situation</h3><MarkdownView source={situation}/></section>}{why && <section><h3>Why it matters</h3><MarkdownView source={why}/></section>}</> :
         (preview || text) && <MarkdownView source={text || preview}/>}
       {!prep && detail.profileAccountId && /^001[a-zA-Z0-9]{12}(?:[a-zA-Z0-9]{3})?$/.test(detail.profileAccountId) && state==="done" && text.trim() && !error &&

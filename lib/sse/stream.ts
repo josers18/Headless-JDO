@@ -1,4 +1,4 @@
-import { mcpDispatchStream, type McpDispatch } from "@/lib/serverActivity";
+import { mcpDispatchStream, trackUsage, type McpDispatch } from "@/lib/serverActivity";
 import { converseModels, converseUrl } from "@/lib/inference/bedrockConverse";
 import { bedrockBaseURL } from "@/lib/inference/bedrock";
 import type { ReasoningStep, McpServerName } from "@/types/horizon";
@@ -14,7 +14,7 @@ import {
 
 export type SseEvent =
   | McpDispatch
-  | {type:"profile_snapshot";text:string}
+  | {type:"profile_snapshot"|"brief_snapshot";text:string}
   | { type:"provider_progress"|"provider_chunk"|"provider_reset"; text:string }
   | { type: "cached" }
   | { type: "text_delta"; text: string }
@@ -177,6 +177,7 @@ export function makeSseStream(
       // resulting unhandled rejection chain pollutes the logs.
       let controllerClosed = false;
       const send = (e: SseEvent): void => {
+        if (e.type === "iteration_usage") trackUsage({id:crypto.randomUUID(), kind:"reported_model_turn"});
         if (controllerClosed) return;
         try {
           controller.enqueue(encoder.encode(sseEncode(e)));
@@ -229,7 +230,7 @@ export function makeCacheableSseStream(
     localDay: string;
     bypass?: boolean;
   },
-  writer: (send: (e: SseEvent) => void) => Promise<void>
+  writer: (send: (e: SseEvent) => void) => Promise<void | false>
 ): Response {
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
@@ -275,6 +276,7 @@ export function makeCacheableSseStream(
           cacheKey.localDay
         );
         if (!cached) return false;
+        trackUsage({id:crypto.randomUUID(), kind:"section_replay"}, cacheKey.route);
         safeSend({ type: "cached" });
         for (const e of cached.events) safeSend(e);
         safeSend({ type: "done" });
@@ -283,6 +285,7 @@ export function makeCacheableSseStream(
 
       const captured: SseEvent[] = [];
       let sawTextDelta = false;
+      let persistResult = true;
       let writerThrew = false;
 
       try {
@@ -292,11 +295,12 @@ export function makeCacheableSseStream(
           return;
         }
         const capturingSend = (e: SseEvent) => {
+          if (e.type === "iteration_usage") trackUsage({id:crypto.randomUUID(), kind:"reported_model_turn"}, cacheKey.route);
           if (e.type === "text_delta") sawTextDelta = true;
           captured.push(e);
           safeSend(e);
         };
-        await mcpDispatchStream.run(capturingSend,()=>writer(capturingSend));
+        persistResult = (await mcpDispatchStream.run(capturingSend,()=>writer(capturingSend))) !== false;
         safeSend({ type: "done" });
       } catch (err) {
         writerThrew = true;
@@ -318,7 +322,7 @@ export function makeCacheableSseStream(
       //      replays as an empty narrative on the next load — broken
       //      JSON parse on the client. Require text_delta presence.
       const safeToPersist =
-        !writerThrew &&
+        persistResult && !writerThrew &&
         !closedDueToError &&
         sawTextDelta &&
         captured.length > 0;

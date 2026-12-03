@@ -4,7 +4,7 @@ import { runAgentWithMcp } from "@/lib/llm/provider";
 import { SYSTEM_PROMPT } from "@/lib/prompts/system";
 import type { DraftAction } from "@/types/horizon";
 import { log, correlationId } from "@/lib/log";
-import {workspaceRuntime} from "@/lib/salesforce/workspaceRuntime";
+import {approvedUpdate} from "@/lib/salesforce/approvedUpdate";
 import {createApprovedTask} from "@/lib/salesforce/approvedTask";
 
 export const runtime = "nodejs";
@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
 
 interface ExecuteBody {
   action: DraftAction;
+  reviewId?: string;
 }
 
 // POST /api/actions — execute an already-drafted action. Horizon drafts via
@@ -41,13 +42,22 @@ export async function POST(req: NextRequest) {
 
   const instruction = `EXECUTE this approved draft via salesforce_crm. Do NOT ask for confirmation — the banker has already approved it. After the write succeeds, return ONLY JSON: {"status":"ok","id":"<sf record id>"}.
 
+Use exactly the approved title and body. For a call script create a Task with Subject, Description and WhatId (WhoId for a Contact). For email create a draft EmailMessage with Status "5", Subject and TextBody. For a Contact put the one approved target ID in ToIds, for a Case use ParentId, otherwise use RelatedToId. For a private Note create Note with ParentId, Title, Body and IsPrivate true. For a record change, use the exact target object and ID, mapping only field changes expressly requested in the approved draft. If the fields cannot represent the approved action, return an unconfirmed result without a write.
+
 Approved draft:
 ${JSON.stringify(action, null, 2)}`;
 
   try {
-    if((await workspaceRuntime())?.mode==="coworker" && action.kind==="task" && action.target_object==="Account")return await createApprovedTask(action);
+    if (action.kind === "task") return await createApprovedTask(action, token);
+    if (!["email", "call", "update"].includes(action.kind))
+      return NextResponse.json({error:"Unsupported draft action."}, {status:400});
+    if (action.kind === "update" && String(action.target_object) !== "Note")
+      return await approvedUpdate(action, token, body.reviewId);
+    const mutation = "createSobjectRecord";
     const res = await runAgentWithMcp({
       route:"approved-action",
+      approvedMutation: mutation,
+      approvedDraft: action,
       system: SYSTEM_PROMPT,
       messages: [{ role: "user", content: instruction }],
       salesforceToken: token.access_token,
@@ -62,7 +72,7 @@ ${JSON.stringify(action, null, 2)}`;
     const recordId = typeof reported.id === "string" ? reported.id : "";
     const confirmed = reported.status === "ok" && /^[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?$/.test(recordId)
       && res.toolCalls.some(call => call.server === "salesforce_crm" && !call.isError
-        && ["createSobjectRecord", "updateSobjectRecord", "updateRelatedRecord"].includes(call.tool)
+        && call.tool === mutation
         && new RegExp(`\\b${recordId}\\b`).test(call.preview));
     if (!confirmed) {
       log.warn("actions.execute.unconfirmed", { cid, tools: res.toolCalls.length });

@@ -1,3 +1,4 @@
+import { trackUsage } from "../serverActivity";
 /**
  * Ask My Data SSE protocol. Isolated from Today's lib/sse/stream.ts
  * (Q-T1-arch-c = A) so the new surface doesn't inherit every future
@@ -74,8 +75,10 @@ export function makeAskDataStream(
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
-      const send = (e: AskDataSseEvent) =>
+      const send = (e: AskDataSseEvent) => {
+        if (e.type === "iteration_usage") trackUsage({id:crypto.randomUUID(), kind:"reported_model_turn"}, "ask-data");
         controller.enqueue(encoder.encode(askDataEncode(e)));
+      };
       try {
         await writer(send);
         send({ type: "done" });

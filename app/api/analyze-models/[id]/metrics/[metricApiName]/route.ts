@@ -1,3 +1,5 @@
+import { selectedPortfolio } from "@/lib/salesforce/portfolioOwner";
+import { decodeResearchResult } from "@/lib/mcp/visualResearch";
 import { NextResponse } from "next/server";
 import { currentBankerUserId } from "@/lib/ask/currentUser";
 import { ensureFreshToken } from "@/lib/salesforce/token";
@@ -18,7 +20,7 @@ type RouteContext = {
  * the raw Tableau response into banker-readable fields + preserves
  * the raw blob so the "Show raw" toggle can surface everything.
  */
-export async function GET(_req: Request, ctx: RouteContext) {
+export async function GET(req: Request, ctx: RouteContext) {
   const userId = await currentBankerUserId();
   if (!userId) {
     return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
@@ -78,7 +80,29 @@ export async function GET(_req: Request, ctx: RouteContext) {
     if (!definition) {
       return NextResponse.json({ error: "not found" }, { status: 404 });
     }
-    return NextResponse.json({ definition });
+    const portfolio = await selectedPortfolio(userId);
+    const grain = new URL(req.url).searchParams.get("grain");
+    if (!grain) return NextResponse.json({definition, portfolio:portfolio?.name});
+    if (portfolio) return NextResponse.json({error:"This metric has no verified filter for the selected portfolio."},{status:422});
+    if (!["Day","Week","Month","Quarter","Year"].includes(grain) || !definition.timeGrains?.includes(grain))
+      return NextResponse.json({error:"Select a supported reporting period."},{status:400});
+    const modelResult = await mcp.callTool("get_semantic_model", {modelApiNameOrId:id});
+    if (modelResult.isError) return NextResponse.json({error:"Model unavailable."},{status:502});
+    const model = decodeResearchResult(modelResult);
+    if (typeof model.apiName !== "string") throw Error("Missing model API name.");
+    const query = await mcp.callTool("run_semantic_query", {semanticModelApiName:model.apiName,
+      structuredMetricQuery:{model_api_name:model.apiName, submetric_definition:{metric_api_name:definition.apiName},
+        time_grain:grain, limit_options:{limit:12}}});
+    if (query.isError) throw Error("Metric query failed.");
+    const response = decodeResearchResult(query);
+    const body = response.queryResults as {queryMetadata?:{fields?:Record<string,{label?:string;displayName?:string;placeInOrder:number}>};queryData?:{rows?:{values:unknown[]}[]}}|undefined;
+    if (response.status !== "SUCCESS" || !Array.isArray(body?.queryData?.rows) || !body.queryMetadata?.fields)
+      throw Error("Metric query returned no usable result.");
+    const fields = Object.entries(body.queryMetadata.fields).sort((a,b)=>a[1].placeInOrder-b[1].placeInOrder);
+    return NextResponse.json({columns:fields.map(([key,f])=>f.label||f.displayName||key),
+      rows:body.queryData.rows.slice(0,12).map(row=>fields.map(([,f])=>row.values[f.placeInOrder]))});
+  } catch {
+    return NextResponse.json({error:"The governed metric is unavailable for this session."},{status:502});
   } finally {
     await mcp.close();
   }

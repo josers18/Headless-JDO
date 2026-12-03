@@ -16,13 +16,18 @@ export class RuntimeAccessError extends Error {
 
 let cached: { bearer: string; instance: string; user: string; expires: number } | undefined;
 
+export function hasSignedRuntimeIdentity(banker: BankerIdentity): boolean {
+  const proof = signRuntimeIdentity(banker);
+  const age = Date.now() - banker.issued_at;
+  return Number.isFinite(age) && age >= -60000 && age <= 8 * 60 * 60 * 1000 && !!proof &&
+    typeof banker.runtimeProof === "string" && /^[a-f0-9]{64}$/.test(banker.runtimeProof) &&
+    timingSafeEqual(Buffer.from(proof), Buffer.from(banker.runtimeProof));
+}
+
 export async function runtimeGrant(banker: BankerIdentity) {
   const instance = process.env.SF_AGENT_LOGIN_URL;
   if (!instance || instance !== banker.instance_url) throw new RuntimeAccessError(403, "This Salesforce connection is configured for a different org.");
-  const proof = signRuntimeIdentity(banker);
-  const age = Date.now() - banker.issued_at;
-  if (!Number.isFinite(age) || age < -60000 || age > 8 * 60 * 60 * 1000 || !proof || !banker.runtimeProof || !/^[a-f0-9]{64}$/.test(banker.runtimeProof) ||
-      !timingSafeEqual(Buffer.from(proof), Buffer.from(banker.runtimeProof))) {
+  if (!hasSignedRuntimeIdentity(banker)) {
     throw new RuntimeAccessError(401, "Sign in to Horizon again to activate this Salesforce connection.");
   }
   if (!cached || cached.expires <= Date.now() || cached.instance !== instance) {

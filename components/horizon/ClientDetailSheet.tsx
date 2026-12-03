@@ -1,4 +1,5 @@
 "use client";
+import { submitDraftAction } from "@/lib/client/submitDraftAction";
 import { ProfileInsights } from "./ProfileInsights";
 import { ProfileRecordSections } from "./ProfileRecordSections";
 import { StudyGlyph } from "./StudyGlyph";
@@ -135,10 +136,7 @@ function draftFromRecommendation(
   clientId: string,
   index: number
 ): DraftAction {
-  const id =
-    typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? `sheet-rec-${crypto.randomUUID()}`
-      : `sheet-rec-${clientId}-${index}-${Date.now()}`;
+  const id = `sheet-rec-${clientId}-${index}`;
   const title = plainText(a.title as unknown).trim() || "Recommended action";
   return {
     id,
@@ -175,11 +173,8 @@ function SheetRecommendedActionRow({
   const run = useCallback(async () => {
     setStatus({ kind: "executing" });
     try {
-      const res = await fetch("/api/actions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: draft }),
-      });
+      const res = await submitDraftAction(draft);
+      if (!res) {setStatus({kind:"idle"});return;}
       const json = (await res.json().catch(() => null)) as {
         result?: string;
         error?: string;

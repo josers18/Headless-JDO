@@ -1,5 +1,6 @@
 "use client";
 
+import type { PrepMaterial } from "@/lib/salesforce/prepMaterials";
 import { MarkdownView } from "./MarkdownView";
 import { Check, Loader2, X } from "lucide-react";
 import type { DraftAction } from "@/types/horizon";
@@ -19,11 +20,13 @@ type PrepRowStatus =
  */
 export function PrepBriefingPanel({
   payload,
+  material,
   clientId,
   actionStatus,
   onExecute,
 }: {
   payload: PrepBriefingPayload;
+  material?: PrepMaterial | null;
   clientId: string;
   actionStatus: Record<string, PrepRowStatus>;
   onExecute: (d: DraftAction) => void | Promise<void>;
@@ -55,6 +58,9 @@ export function PrepBriefingPanel({
           <ul className="mt-3 space-y-3">
             {payload.next_steps.map((step, i) => {
               const draft = draftFromPrepStep(step, clientId, i);
+              if (draft.kind === "email" && material) {
+                draft.body += "\n\n" + [material.title, material.excerpt, material.publicUrl].filter(Boolean).join("\n");
+              }
               const st = actionStatus[draft.id] ?? { kind: "idle" as const };
               if (st.kind === "dismissed") return null;
               return (
@@ -70,6 +76,7 @@ export function PrepBriefingPanel({
                   </div>
                   <p className="mt-1 text-[13px] leading-snug text-text-muted">
                     {step.detail}
+                    {draft.kind === "email" && material && <span className="mt-2 block">{material.title} · {material.excerpt}</span>}
                   </p>
                   <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-border-soft/60 pt-3">
                     {st.kind === "idle" && (

@@ -31,7 +31,7 @@ Efficient plan — one pass, no retries on errors, do not guess custom fields:
 
    If the analyze call errors or times out: do NOT retry. Skip the Tableau tile and proceed to step 5 — the breaker handles it.
 
-   If the TABLEAU NEXT SEMANTIC MODELS catalog block is absent from the system prompt (cache miss), skip step 4 entirely and note "Governed comparisons unavailable this session." in the narrative.
+   If the TABLEAU NEXT SEMANTIC MODELS catalog is absent, call list_semantic_models once. Use analyze_data only if the list confirms Financial_Accounts. Count both calls against the five-call budget. If no matching model is visible, note "Governed comparisons unavailable this session." in the narrative.
 
 5. data_360 (REQUIRED unless step 4 already produced 3 strong tiles). This surfaces unified transaction flow that neither CRM nor Tableau can compute — the banker's most-asked-about number: "how much money is moving through my book right now?"
 

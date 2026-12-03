@@ -10,6 +10,8 @@ import { ReasoningTrail } from "./ReasoningTrail";
 import { BriefRichText } from "./BriefRichText";
 import { ClientDetailSheet } from "./ClientDetailSheet";
 import { GhostPrompt } from "./GhostPrompt";
+import { formatBriefDates, lifeEventItem } from "@/lib/briefPresentation";
+import { mcpServerName } from "@/lib/mcp/displayNames";
 import { useAgentStream } from "@/lib/client/useAgentStream";
 import { useSpokenNarration } from "@/lib/client/useSpokenNarration";
 import { tryParseJson } from "@/lib/client/jsonStream";
@@ -112,10 +114,10 @@ function coerceBriefItem(it: BriefItem): BriefItem {
     : original;
   return {
     ...it,
-    conversation_opener:plainText(it.conversation_opener).trim() || undefined,
-    headline,
-    why: plainText(it.why as unknown),
-    suggested_action: plainText(it.suggested_action as unknown),
+    conversation_opener:formatBriefDates(plainText(it.conversation_opener)).trim() || undefined,
+    headline: formatBriefDates(headline),
+    why: formatBriefDates(plainText(it.why)),
+    suggested_action: formatBriefDates(plainText(it.suggested_action)),
     client_id:
       it.client_id != null && plainText(it.client_id as unknown).trim() !== ""
         ? plainText(it.client_id as unknown).trim()
@@ -167,7 +169,12 @@ function normalizeBrief(raw: Brief | null): Brief | null {
     summaryLine.length > 0
       ? { task_count: Math.floor(ob.task_count), summary: summaryLine }
       : undefined;
-  const coercedItems = itemsArray.map(coerceBriefItem);
+  const coercedItems = itemsArray.map(item => {
+    const normalized = coerceBriefItem(item);
+    const milestone = lifeRows?.find(event => event.client_id === normalized.client_id &&
+      [event.event_type, event.client_name + " · " + event.event_type].some(label => label.toLowerCase() === normalized.headline.trim().toLowerCase()));
+    return milestone ? {...normalized, ...lifeEventItem(milestone)} : normalized;
+  });
   const next: Brief = {
     ...raw,
     items: coercedItems,
@@ -201,7 +208,7 @@ function resolveHeroIndex(brief: Brief): number {
 
 export function MorningBrief() {
   const {
-    narrative,
+    narrative, briefSnapshot,
     steps,
     iterationUsage,
     usage,
@@ -245,8 +252,8 @@ export function MorningBrief() {
   }, [reset, start]);
 
   const brief = useMemo(
-    () => normalizeBrief(tryParseJson<Brief>(narrative)),
-    [narrative]
+    () => normalizeBrief(tryParseJson<Brief>(narrative || briefSnapshot)),
+    [narrative, briefSnapshot]
   );
   const isLoading = state === "streaming" && !brief;
   const isComplete = Boolean(brief) && state !== "error";
@@ -261,9 +268,9 @@ export function MorningBrief() {
   const heroItem = brief?.items?.[heroIndex];
 
   const spokenText = useMemo(() => {
-    const b = normalizeBrief(tryParseJson<Brief>(narrative));
+    const b = normalizeBrief(tryParseJson<Brief>(narrative || briefSnapshot));
     return b ? briefToSpokenText(b) : "";
-  }, [narrative]);
+  }, [narrative, briefSnapshot]);
 
   function toggleVoice() {
     if (speaking) stop();
@@ -428,17 +435,8 @@ export function MorningBrief() {
           )}
 
           <details key={briefItemKey(heroItem)}>
-            <summary>Why this comes first</summary>
+            <summary>Sources and context</summary>
             <div>
-                <p className="text-text/90">
-                  <BriefRichText
-                    text={heroItem.why}
-                    clientId={heroItem.client_id}
-                    clientName={heroItem.client_name}
-                    entityLinks={heroItem.entity_links}
-                    probeCoListedNames
-                  />
-                </p>
                 {heroItem.sources && heroItem.sources.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-text-muted/80">
                     {heroItem.sources.map((s) => (
@@ -446,7 +444,7 @@ export function MorningBrief() {
                         key={s}
                         className="rounded border border-border-soft px-1.5 py-0.5"
                       >
-                        {s}
+                        {mcpServerName(s === "salesforce_crm" ? "platform.sobject-reads" : s === "data_360" ? "data.data-cloud-queries" : s)}
                       </span>
                     ))}
                   </div>
@@ -512,7 +510,7 @@ export function MorningBrief() {
           {(brief.recent_life_events?.length ?? 0)>3 && <button onClick={()=>setMoreLife(!moreLife)}>{moreLife?"Show fewer":"View all life events"}</button>}
           <ReasoningTrail component="Recent life events"
             steps={steps.filter(step => /life[ _-]?event/i.test(step.tool + " " + JSON.stringify(step.input)))}
-            note="Life-event queries are shown here. Morning brief records model usage for the shared run."/>
+            note="Salesforce reads used to find life events for this portfolio."/>
         </section>, document.getElementById("life")!
       )}
 

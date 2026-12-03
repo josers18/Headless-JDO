@@ -6,7 +6,7 @@ import type { SemanticModelMetricDefinition } from "@/lib/analyze/types";
 
 type FetchState =
   | { kind: "loading" }
-  | { kind: "ready"; definition: SemanticModelMetricDefinition }
+  | { kind: "ready"; definition: SemanticModelMetricDefinition; portfolio?: string }
   | { kind: "error"; message: string };
 
 /**
@@ -46,9 +46,9 @@ export function MetricDrawer({
         return;
       }
       const data = (await res.json()) as {
-        definition: SemanticModelMetricDefinition;
+        definition: SemanticModelMetricDefinition; portfolio?: string;
       };
-      setState({ kind: "ready", definition: data.definition });
+      setState({ kind: "ready", definition: data.definition, portfolio: data.portfolio });
     } catch (e) {
       setState({
         kind: "error",
@@ -142,16 +142,49 @@ export function MetricDrawer({
           )}
 
           {state.kind === "ready" && (
+            <>
+            <MetricSeries modelId={modelId} metric={state.definition} portfolio={state.portfolio} />
             <CuratedDefinition
               definition={state.definition}
               showRaw={showRaw}
               onToggleRaw={() => setShowRaw((v) => !v)}
-            />
+            /></>
           )}
         </div>
       </aside>
     </div>
   );
+}
+
+function MetricSeries({modelId, metric, portfolio}: {modelId:string; metric:SemanticModelMetricDefinition; portfolio?:string}) {
+  const grains = (metric.timeGrains ?? []).filter(g=>["Day","Week","Month","Quarter","Year"].includes(g));
+  const [grain,setGrain] = useState(grains.includes("Month") ? "Month" : grains[0] ?? "");
+  const [loading,setLoading] = useState(false);
+  const [error,setError] = useState("");
+  const [data,setData] = useState<{columns:string[];rows:unknown[][]}>();
+  async function loadSeries() {
+    setError("");setLoading(true);setData(undefined);
+    try {
+      const url = "/api/analyze-models/"+encodeURIComponent(modelId)+"/metrics/"+encodeURIComponent(metric.apiName);
+      const res = await fetch(url+"?grain="+encodeURIComponent(grain),{cache:"no-store"});
+      const value = await res.json();
+      if (!res.ok) throw Error(value.error ?? "Metric query unavailable.");
+      setData(value);
+    } catch (err) { setError(err instanceof Error ? err.message : "Metric query unavailable."); }
+    finally { setLoading(false); }
+  }
+  return <section className="mb-5 text-sm">
+    {portfolio ? <p>Metric history is unavailable for the selected portfolio, {portfolio}.</p> :
+     grains.length ? <>
+       <p>Metric history across this semantic model under your Salesforce permissions.</p>
+       <label>Reporting period <select disabled={loading} value={grain} onChange={e=>{setGrain(e.target.value);setData(undefined);setError("")}}>
+         {grains.map(g=><option key={g}>{g}</option>)}</select></label>{" "}
+       <button type="button" disabled={loading} onClick={()=>void loadSeries()}>{loading?"Reading…":"View up to 12 periods"}</button>
+       {error && <p role="status">{error}</p>}
+       {data && (data.rows.length ? <table><thead><tr>{data.columns.map((c,i)=><th key={i}>{c}</th>)}</tr></thead>
+         <tbody>{data.rows.map((row,i)=><tr key={i}>{row.map((v,j)=><td key={j}>{String(v??"")}</td>)}</tr>)}</tbody></table> : <p>No periods returned.</p>)}
+     </> : <p>This metric lists no reporting periods.</p>}
+  </section>;
 }
 
 function CuratedDefinition({

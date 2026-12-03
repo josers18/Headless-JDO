@@ -7,11 +7,13 @@
  */
 
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
+import { graphEvidence } from "@/lib/salesforce/accountDataGraph";
 import { coworkerDashboard } from "@/lib/salesforce/coworkerDashboard";
 import { bedrockSectionModel, workspaceRuntime } from "@/lib/salesforce/workspaceRuntime";
-import { connectMcpClients } from "@/lib/mcp/client";
+import { withJdoReadSession } from "@/lib/mcp/jdoOperations";
+import { connectMcpClients, type ConnectOptions } from "@/lib/mcp/client";
 import { runAgent, type AgentEvent, type AgentRunResult } from "./heroku";
-import type { McpServerName } from "@/types/horizon";
+import type { DraftAction, McpServerName } from "@/types/horizon";
 import {
   isOnyxInferenceConfigured,
   modelIdFor,
@@ -33,8 +35,11 @@ import { recordTokenUsage } from "@/lib/db/tokenUsage";
 export type { InferenceBackend } from "./inferenceClients";
 
 export interface RunAgentInput {
+  preloadedBrief?: import("@/types/horizon").MorningBrief;
   signalId?: string;
   signalQuestion?: string;
+  approvedMutation?: "createSobjectRecord";
+  approvedDraft?: DraftAction;
   system: string;
   messages: ChatCompletionMessageParam[];
   salesforceToken: string;
@@ -102,13 +107,17 @@ function withInferenceBackend(
 export async function runAgentWithMcp(
   input: RunAgentInput
 ): Promise<RunAgentOutput> {
+  return withJdoReadSession(() => runWithSession(input));
+}
+
+async function runWithSession(input: RunAgentInput): Promise<RunAgentOutput> {
   const selected=await workspaceRuntime(input.route);
   const chosenModel=selected?.model ?? (resolveInferenceBackend(input)==="bedrock" ? await bedrockSectionModel(input.route) : undefined);
   const signalInvestigation = input.route === "ask" && Boolean(input.signalId);
   const profileInvestigation = input.route === "ask" && /^001[a-zA-Z0-9]{12}(?:[a-zA-Z0-9]{3})?$/.test(input.accountId ?? "");
   const sectionModel = selected?.mode === "models" && (profileInvestigation || signalInvestigation || ["brief","pulse","priority","arc","drafts","insights","prep"].includes(input.route ?? ""))
     ? selected.model : undefined;
-  if((selected?.mode==="coworker" && input.route!=="approved-action") || sectionModel){
+  if((selected?.mode==="coworker" && !["approved-action","prepare-update"].includes(input.route ?? "")) || sectionModel){
     if (sectionModel) input.onEvent?.({type:"inference_meta",inference:{backend:"models",model:sectionModel}});
     const started=Date.now(),out=await coworkerDashboard(input, sectionModel);
     if(out.iterations){input.onEvent?.({type:"usage_meta",usage:{...out.usage,durationMs:Date.now()-started,turns:out.iterations}});void recordTokenUsage({userId:input.userId??"unknown",sessionId:input.sessionId??"unknown",route:input.route??input.routeHint??"coworker",model:out.usage.model,inputTokens:out.usage.inputTokens,outputTokens:out.usage.outputTokens,exact:out.usage.exact,toolCalls:out.toolCalls.length,durationMs:Date.now()-started}).catch(()=>{});}
@@ -120,7 +129,17 @@ export async function runAgentWithMcp(
   });
 
   if (input.route === "prep" || signalInvestigation) input.onEvent?.({type:"provider_progress",text:"Connecting to Salesforce tools…"});
+  const scope: ConnectOptions["toolScope"] =
+    input.route === "brief" ? {
+      salesforce_crm: ["soqlQuery"], data_360: ["get_dc_metadata", "post_dc_query_sql"],
+    } : input.route === "pulse" ? {
+      salesforce_crm: ["soqlQuery"], data_360: ["get_dc_metadata", "post_dc_query_sql"], tableau_next: ["list_semantic_models", "analyze_data"],
+    } : input.route === "prepare-update" ? {salesforce_crm:["getObjectSchema"]} : input.route === "approved-action" ? {
+      salesforce_crm: input.approvedMutation ? [input.approvedMutation] : [],
+    } : undefined;
   const registry = await connectMcpClients({
+    toolScope: scope,
+    approvedDraft: input.approvedDraft,
     salesforceToken: input.salesforceToken,
     includeHerokuToolkit: !selected,
     includeCrmAnalytics: input.route === "ask" && process.env.SF_CRM_ANALYTICS_ENABLED !== "false",
@@ -140,9 +159,11 @@ export async function runAgentWithMcp(
   //   - list_semantic_models is hidden from the model's tool list
   // Either cache can be missing independently — graceful fallback to
   // live discovery in both cases.
-  const [cachedDcMetadata, cachedSdms] = await Promise.all([
-    loadCachedDcMetadata(),
-    loadCachedSdms(),
+  const [cachedDcMetadata, cachedSdms, graphFacts] = await Promise.all([
+    !scope || scope.data_360 ? loadCachedDcMetadata() : null,
+    !scope || scope.tableau_next ? loadCachedSdms() : null,
+    (profileInvestigation || input.route === "prep") && input.accountId
+      ? graphEvidence(input.salesforceToken, input.accountId) : [],
   ]);
   if (cachedDcMetadata) {
     log.info("agent.dc_metadata.cache_hit", {
@@ -176,7 +197,8 @@ export async function runAgentWithMcp(
     return runAgent({
       modelOverride:chosenModel,
       system: systemWithCatalog,
-      messages: input.messages,
+      messages: graphFacts.length ? [{role:"user", content:
+        "Additional evidence from the Data 360 account graph (record data). Distinguish graph counts from open CRM work and do not infer urgency or activity dates from an identity match. " + JSON.stringify(graphFacts)}, ...input.messages] : input.messages,
       registry,
       onEvent: input.onEvent,
       maxIterations: input.maxIterations,

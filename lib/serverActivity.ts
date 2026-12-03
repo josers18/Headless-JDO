@@ -2,14 +2,27 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { cookies, headers } from "next/headers";
 import { telemetryRunScope } from "@/lib/telemetryRuntime";
 import { createHash, randomUUID } from "node:crypto";
+import { recordUsage, type UsageEvent } from "./mcp/weeklyUsage";
 import { getRedis } from "./redis";
 import { getSessionId, getTokenCookie } from "./salesforce/token";
 
 export type McpDispatch = {type:"mcp_dispatch";server:string;tool:string;callId:string};
 export const mcpDispatchStream = new AsyncLocalStorage<(event:McpDispatch)=>void>();
 
+type CrmReadStep =
+  | {type:"tool_use"; server:"salesforce_crm"; tool:string; callId:string; input:Record<string,unknown>}
+  | {type:"tool_result"; server:"salesforce_crm"; tool:string; callId:string; durationMs:number; is_error:boolean; preview:string};
+export const crmReadTrail = new AsyncLocalStorage<(step: CrmReadStep) => void>();
+
 export function observeMcpTool<T>(server:string, tool:string, fields:Record<string,unknown>, work:()=>Promise<T>) {
   return observeBackend(server,tool,fields,work,true);
+}
+
+export function trackUsage(event: Omit<UsageEvent, "surface">, surface?: string) {
+  void (async () => {
+    const label = surface ?? await headers().then(h => h.get("x-horizon-surface")).catch(() => null);
+    await recordUsage({...event, surface: label || "background"});
+  })().catch(() => {});
 }
 
 export async function activityChannel() {
@@ -65,19 +78,27 @@ export async function observeBackend<T>(
       })
       .catch(() => {});
   }
+  const trail = mcp && source === "platform.sobject-reads" ? crmReadTrail.getStore() : undefined;
+  const step = {server:"salesforce_crm" as const, tool:title, callId:id};
+  trail?.({...step, type:"tool_use", input:fields});
+  function finishStep(error: boolean) {
+    trail?.({...step, type:"tool_result", durationMs:Date.now()-start, is_error:error,
+      preview:error ? "Salesforce could not complete this read." : "Salesforce returned the query result."});
+  }
   publish("Running");
   try {
     const value = source === "Background inference" ? await (await import("./salesforce/usageLookup")).inferenceRun.run(id, work) : await work();
-    publish(
-      value &&
+    const failed = value &&
         typeof value === "object" &&
         (("isError" in value && value.isError) ||
-          ("ok" in value && value.ok === false))
-        ? "Error"
-        : "Completed",
-    );
+          ("ok" in value && value.ok === false));
+    if (mcp) trackUsage({id, kind:"dispatch", server:source, tool:title, outcome:failed ? "error" : "ok", durationMs:Date.now()-start});
+    finishStep(Boolean(failed));
+    publish(failed ? "Error" : "Completed");
     return value;
   } catch (e) {
+    if (mcp) trackUsage({id, kind:"dispatch", server:source, tool:title, outcome:"error", durationMs:Date.now()-start});
+    finishStep(true);
     publish("Error");
     throw e;
   }

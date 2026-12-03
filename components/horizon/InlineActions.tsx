@@ -1,4 +1,5 @@
 "use client";
+import { submitDraftAction } from "@/lib/client/submitDraftAction";
 import { useState } from "react";
 import { Check, Loader2, Mail, Pencil, Phone, ListTodo } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -10,11 +11,8 @@ export function useInlineActions(){
   async function approveAction(d: DraftAction) {
     setActionStatus((s) => ({ ...s, [d.id]: { kind: "executing" } }));
     try {
-      const res = await fetch("/api/actions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: d }),
-      });
+      const res = await submitDraftAction(d);
+      if (!res) {setActionStatus(s => ({...s,[d.id]:{kind:"idle"}}));return;}
       const json = (await res.json().catch(() => null)) as {
         result?: string;
         error?: string;

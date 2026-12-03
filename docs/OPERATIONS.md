@@ -212,3 +212,11 @@ After fixing prompt text, **bump** the relevant `*_PROMPT_VERSION` in `lib/promp
 ### Observatory production rollback
 
 On the existing `headless-jdo` app, release `v220` restores the initial port with all three Ask runtimes. Release `v216` restores the original Horizon. Use `heroku releases:rollback v220 --app headless-jdo` or substitute `v216`. Verify the release status and request `/api/health` after rollback. Salesforce writes made by bankers persist across a Heroku release rollback.
+
+### Weekly MCP usage
+
+Run `npm run mcp:usage` against the application's Redis instance for a rolling seven-day report. On Heroku use `heroku run npm run mcp:usage --app <app-name>`. The JSON groups fresh tool completions by API surface, JDO server and tool, with count, errors, error rate (0–1) and nearest-rank p95 duration in milliseconds. Profile reads use the `client` surface. Scheduled calls outside a request use `background`.
+
+The report counts one section replay per cache hit and one reported model turn per fresh SSE iteration-usage event. Providers that omit iteration usage have incomplete model-turn coverage. The eight-day Redis retention covers the reporting window. Collection begins on rollout, runs best effort, and includes instrumented physical tool completions. A process exit or Redis outage can lose measurements. Stored events contain a generated dispatch or event ID and operational dimensions. They omit request arguments, results, banker IDs and tokens.
+
+Run `node -r tsx/cjs scripts/check-portfolio-mappings.ts` in the configured app environment to check the CRM fields Horizon uses for portfolio and profile reads. The command consults Salesforce API Context for reference guidance and SObject Reads for the schema visible to the credential. It reports field coverage and exits unsuccessfully when a core mapping or both life-event sources are unavailable.

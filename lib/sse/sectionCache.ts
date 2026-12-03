@@ -1,4 +1,5 @@
 import { parseMorningBrief } from "@/lib/morningBriefResult";
+import { hasSignedRuntimeIdentity } from "@/lib/salesforce/runtimeGrant";
 import {getTokenCookie} from "@/lib/salesforce/token";
 /**
  * lib/sse/sectionCache.ts — server-side daily cache for SSE section routes.
@@ -43,6 +44,7 @@ const DEFAULT_TTL_SECONDS = 36 * 3600;
 
 /** Events we exclude from replay because they're not deterministic. */
 const NON_REPLAYABLE_TYPES = new Set<SseEvent["type"]>([
+  "brief_snapshot",
   "thread_snapshot", // ask-thread-only, irrelevant on Today routes
 ]);
 
@@ -66,11 +68,13 @@ async function buildKey(
   route: string,
   bankerUserId: string,
   localDay: string
-): Promise<string> {
-  const prefix = route === "brief" ? KEY_PREFIX + ":life-events-v2" : KEY_PREFIX;
+): Promise<string | null> {
+  const prefix = route === "brief" ? KEY_PREFIX + ":brief-preview-v3" : KEY_PREFIX;
   const r=await workspaceRuntime(route);
-  if(r){const grant=await workspaceConnection();return [prefix,r.mode,r.model,grant.user,bankerUserId,route,localDay].join(":");}
-  const actor=(await getTokenCookie().catch(()=>null))?.user_id ?? bankerUserId;
+  if(r){const grant=await workspaceConnection();return [prefix,r.mode,r.model,grant.instance,grant.user,bankerUserId,route,localDay].join(":");}
+  const banker = await getTokenCookie();
+  if (!banker?.user_id || !hasSignedRuntimeIdentity(banker)) return null;
+  const actor = [banker.instance_url, banker.user_id].join(":");
   if(usesBedrock()) return [prefix,"bedrock",await bedrockSectionModel(route),actor,bankerUserId,route,localDay].join(":");
   return `${prefix}:${route}:${actor}:${bankerUserId}:${localDay}`;
 }
@@ -84,6 +88,7 @@ export async function readCachedSection(
   if (!redis) return null;
   try {
     const key = await buildKey(route, bankerUserId, localDay);
+    if (!key) return null;
     const raw = await redis.get(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as CachedSection;
@@ -145,6 +150,7 @@ export async function writeCachedSection(
   };
   try {
     const key = await buildKey(route, bankerUserId, localDay);
+    if (!key) return;
     await redis.set(key, JSON.stringify(payload), "EX", DEFAULT_TTL_SECONDS);
     log.info("section_cache.write", {
       route,

@@ -147,6 +147,7 @@ function DraftIdleActions({
                   setOpen(false);
                   void dispatchAction({
                     kind: "do_for_me",
+                    draftId: draft.id,
                     label: "Do this for me",
                     plan: {
                       kind: "task",

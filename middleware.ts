@@ -1,8 +1,14 @@
+import { usageSurface } from "./lib/mcp/usageSurface";
 import { telemetryRuntime } from "./lib/telemetryRuntime";
 import { NextRequest, NextResponse } from "next/server";
 
 // Preserve bookmarked runtime links from the initial rollout.
 export function middleware(req: NextRequest) {
+  if (req.nextUrl.pathname.startsWith("/api/")) {
+    const requestHeaders = new Headers(req.headers);
+    requestHeaders.set("x-horizon-surface", usageSurface(req.nextUrl.pathname));
+    return NextResponse.next({ request: { headers: requestHeaders } });
+  }
   const mode = req.nextUrl.searchParams.get("runtime");
   if (!mode || !["horizon", "coworker", "models"].includes(mode))
     return NextResponse.next();
@@ -31,4 +37,4 @@ export function middleware(req: NextRequest) {
     });
   return response;
 }
-export const config = { matcher: "/" };
+export const config = { matcher: ["/", "/api/:path*"] };

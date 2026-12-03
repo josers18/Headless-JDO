@@ -1,5 +1,6 @@
 "use client";
 
+import { submitDraftAction } from "@/lib/client/submitDraftAction";
 import {
   createContext,
   useCallback,
@@ -116,11 +117,12 @@ export function DraftsProvider({ children }: { children: ReactNode }) {
     submitted.current.add(d.id);
     setStatuses((s) => ({ ...s, [d.id]: { kind: "executing" } }));
     try {
-      const res = await fetch("/api/actions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: d }),
-      });
+      const res = await submitDraftAction(d);
+      if (!res) {
+        submitted.current.delete(d.id);
+        setStatuses(s => ({...s,[d.id]:{kind:"idle"}}));
+        return;
+      }
       const json = (await res.json().catch(() => null)) as {
         result?: string;
         error?: string;

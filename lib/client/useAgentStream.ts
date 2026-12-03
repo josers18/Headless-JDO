@@ -24,7 +24,7 @@ export type InferenceMeta = { runId?:string; backend: InferenceBackend; model: s
  * start(url, body, opts)    → optional `onThreadSnapshot` for /api/ask
  */
 export interface AgentStreamState {
-  progress:string; partial:string;
+  progress:string; partial:string; briefSnapshot:string;
   narrative: string;
   steps: Step[];
   usage: RunUsage | null;
@@ -99,6 +99,7 @@ function backoffMs(attemptIndex: number): number {
 
 type IncomingEvent =
   | {type:"mcp_dispatch";server:string;tool:string;callId:string}
+  | {type:"brief_snapshot";text:string}
   | {type:"profile_snapshot";text:string}
   | {type:"provider_progress"|"provider_chunk"|"provider_reset";text:string}
   | { type: "text_delta"; text: string }
@@ -136,6 +137,7 @@ type IncomingEvent =
   | { type: "done" };
 
 export function useAgentStream(): AgentStreamState {
+  const [briefSnapshot,setBriefSnapshot] = useState("");
   const [progress,setProgress] = useState(""), [partial,setPartial] = useState("");
   const [narrative, setNarrative] = useState("");
   const [steps, setSteps] = useState<Step[]>([]);
@@ -154,6 +156,7 @@ export function useAgentStream(): AgentStreamState {
   const reset = useCallback(() => {
     abortRef.current?.abort();
     abortRef.current = null;
+    setBriefSnapshot("");
     setNarrative("");
     setSteps([]);
     setIterationUsage([]);
@@ -192,7 +195,8 @@ export function useAgentStream(): AgentStreamState {
       const ctrl = new AbortController();
       abortRef.current = ctrl;
       const report = observeTurn(url.split("?")[0] || url, ctrl.signal, opts?.description);
-      setNarrative("");setProgress("");setPartial("");
+      setBriefSnapshot("");
+    setNarrative("");setProgress("");setPartial("");
       setSteps([]);
       setIterationUsage([]);
       setUsage(null);
@@ -297,7 +301,8 @@ export function useAgentStream(): AgentStreamState {
 
       const applyEvent = (msg: IncomingEvent) => {
         if (abortRef.current !== ctrl || ctrl.signal.aborted) return;
-        if(msg.type === "profile_snapshot") opts?.onProfileSnapshot?.(msg.text);
+        if(msg.type === "brief_snapshot") setBriefSnapshot(msg.text);
+        else if(msg.type === "profile_snapshot") opts?.onProfileSnapshot?.(msg.text);
         else if(msg.type === "provider_progress") setProgress(msg.text);
         else if(msg.type === "provider_chunk") setPartial(value => value + msg.text);
         else if(msg.type === "provider_reset") setPartial("");
@@ -438,7 +443,7 @@ export function useAgentStream(): AgentStreamState {
   );
 
   return {
-    progress,partial,narrative,
+    progress,partial,narrative,briefSnapshot,
     steps,
     iterationUsage,
     usage,
