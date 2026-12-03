@@ -1,4 +1,5 @@
 "use client";
+import { mcpServerName, mcpToolName } from "@/lib/mcp/displayNames";
 import {ModelName,ModelNames} from "./ModelName";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -101,7 +102,7 @@ function TelemetryBody({view}:{view:"runs"|"models"|"wire"}){
           <b>{runCallLabel(r)}</b>
           {r.mcpTools?.length
             ? <span>{r.cached && <>Original run{r.mcpCallIds?.length ? " ("+r.mcpCallIds.length+" calls)" : ""} · </>}
-                {r.mcpTools.map((t,i)=><span key={t.server+"/"+t.tool}>{i>0 && " · "}{t.server} / <code>{t.tool}</code></span>)}</span>
+                {r.mcpTools.map((t,i)=><span key={t.server+"/"+t.tool}>{i>0 && " · "}{mcpServerName(t.server)} / {mcpToolName(t.tool)}</span>)}</span>
             : <span>{r.status==="Running"?"Awaiting MCP dispatch":"MCP unreported"}</span>}
         </span></summary>
         <TraceDetails steps={r.steps} usage={r.usage} iterationUsage={r.iterations} inferenceMeta={r.meta} durationMs={r.latency} turns={r.turns}
