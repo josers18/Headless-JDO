@@ -1,11 +1,11 @@
 "use client";
-import { mcpServerName, mcpToolName } from "@/lib/mcp/displayNames";
+import { TelemetryCallLabels } from "./TelemetryCallLabels";
 import {ModelName,ModelNames} from "./ModelName";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AgentLog } from "./AgentLog";
 import { TokenSpendPanel } from "./TokenSpendPanel";
-import { Activity, Radio, X } from "lucide-react";
+import { Activity, ChevronRight, Radio, X } from "lucide-react";
 import { ProviderIcon, runModelNames } from "./ProviderIcon";
 import { TraceDetails, TrailRow } from "./ReasoningTrail";
 import { modelStats, refreshModelUsage, runCallLabel, runDescription, runUsage, startTelemetry, subscribeTelemetry, telemetrySnapshot, totals } from "@/lib/client/siteTelemetry";
@@ -96,17 +96,17 @@ function TelemetryBody({view}:{view:"runs"|"models"|"wire"}){
         return <details className="telemetry-run" key={r.id}><summary>
         <span className="run-model-marks">{names.length ? names.map(model=><ProviderIcon key={model} model={model} size={20}/>) : <Activity size={18}/>}</span>
         <span className="run-identity"><strong>#{r.number} · {r.surface}</strong><small>{new Date(r.started).toLocaleTimeString()} · {names.length?<ModelNames ids={names}/>:(r.status==="Running"?"In progress":"Model unreported")}</small></span>
-        <span className="run-outcome"><small>{r.cached?"Cache replay · ":""}{r.status}</small><b>{amount}</b></span>
+        <span className="run-outcome"><ChevronRight aria-hidden="true" className="run-chevron" size={15}/><small>{r.cached?"Cache replay · ":""}{r.status}</small><b>{amount}</b></span>
         <span className="run-description">{runDescription(r)}{awaiting && <small>{expired ? " · Salesforce usage unavailable" : r.lookup === "retry" ? " · Retrying Data 360" : r.lookup === "unavailable" ? " · Waiting for a Salesforce usage reference" : " · Awaiting Data 360 usage"}</small>}{r.firstReport && <small> · Retrieved from Data 360 at {time(r.firstReport)}</small>}</span>
         <span className="run-call-summary">
           <b>{runCallLabel(r)}</b>
           {r.mcpTools?.length
             ? <span>{r.cached && <>Original run{r.mcpCallIds?.length ? " ("+r.mcpCallIds.length+" calls)" : ""} · </>}
-                {r.mcpTools.map((t,i)=><span key={t.server+"/"+t.tool}>{i>0 && " · "}{mcpServerName(t.server)} / {mcpToolName(t.tool)}</span>)}</span>
+                {r.mcpTools.map(t=><TelemetryCallLabels key={t.server+"/"+t.tool} server={t.server} tool={t.tool}/>)}</span>
             : <span>{r.status==="Running"?"Awaiting MCP dispatch":"MCP unreported"}</span>}
         </span></summary>
-        <TraceDetails steps={r.steps} usage={r.usage} iterationUsage={r.iterations} inferenceMeta={r.meta} durationMs={r.latency} turns={r.turns}
-          note={r.cached?"Original run telemetry. Replaying this result used 0 session tokens.":r.ended?"Observed in browser · "+((r.ended-r.started)/1000).toFixed(2)+" s":undefined}/>
+        <div className="telemetry-run-details"><TraceDetails steps={r.steps} usage={r.usage} iterationUsage={r.iterations} inferenceMeta={r.meta} durationMs={r.latency} turns={r.turns}
+          note={r.cached?"Original run telemetry. Replaying this result used 0 session tokens.":r.ended?"Observed in browser · "+((r.ended-r.started)/1000).toFixed(2)+" s":undefined}/></div>
       </details>;})}
       {!runs.length&&<p>Waiting for the first run.</p>}
     </>}

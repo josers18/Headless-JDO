@@ -424,3 +424,39 @@ body[data-model-marks=color] .model-mark .model-mark-color {display:block}
 .run-call-summary>b {color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .telemetry-run>summary .run-call-summary>span {flex:1 1 12rem}
 .trace-call>summary {overflow-wrap:anywhere}
+
+.site-telemetry .telemetry-run {
+  margin-block:.8rem;
+  padding:0;
+  border:1px solid color-mix(in srgb,var(--ink) 27%,var(--surface));
+  border-radius:.65rem;
+  background:var(--paper);
+}
+.site-telemetry .telemetry-run>summary {
+  padding:.8rem .85rem;
+  border-radius:inherit;
+  background:var(--surface);
+  list-style:none;
+}
+.telemetry-run[open]>summary {box-shadow:inset 3px 0 var(--violet)}
+.telemetry-run-details {padding:.8rem;border-top:1px solid var(--rule)}
+.telemetry-run .run-outcome {position:relative;padding-inline-end:1.2rem}
+.telemetry-run .run-chevron {position:absolute;right:0;top:.15rem}
+.telemetry-run[open]>summary .run-chevron,.trace-call[open]>summary>.call-chevron {transform:rotate(90deg)}
+.site-telemetry .telemetry-run>summary:focus-visible,.trace-call>summary:focus-visible {outline:2px solid var(--violet);outline-offset:2px}
+.telemetry-call-labels {display:inline-flex;align-items:center;gap:.3rem;flex-wrap:wrap;max-width:100%;vertical-align:middle}
+.telemetry-call-labels+.telemetry-call-labels {margin-inline-start:.3rem}
+.telemetry-call-labels .telemetry-server-label,.telemetry-call-labels .telemetry-tool-label {
+  display:inline-flex;align-items:center;gap:.28rem;flex:none;max-width:100%;
+  border:1px solid color-mix(in srgb,currentColor 36%,transparent);
+  background:color-mix(in srgb,currentColor 8%,transparent);
+  border-radius:.35rem;padding:.16rem .38rem;
+  font-size:.75rem;line-height:1.35;font-weight:600;overflow-wrap:anywhere;
+}
+.telemetry-server-label {color:light-dark(#165c78,#93dafa)}
+.telemetry-tool-label {color:light-dark(#794015,#f3c08c)}
+.component-trace .telemetry-call-labels svg,.telemetry-call-labels svg {flex:none;color:inherit}
+.component-trace .trace-call>summary {display:flex;align-items:center;gap:.35rem;list-style:none}
+.trace-call .call-chevron {flex:none}
+.component-trace .trace-call>summary small {margin-inline-start:auto}
+.telemetry-run>summary::-webkit-details-marker,.trace-call>summary::-webkit-details-marker {display:none}

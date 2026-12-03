@@ -1,5 +1,5 @@
 "use client";
-import { mcpServerName, mcpToolName } from "@/lib/mcp/displayNames";
+import { TelemetryCallLabels } from "./TelemetryCallLabels";
 import {ModelName,ModelNames} from "./ModelName";
 
 import { StudyGlyph } from "@/components/horizon/StudyGlyph";
@@ -371,10 +371,10 @@ export function TrailRow({ step }: { step: Step }) {
   const status = isHandledError(step) && step.status === "error" ? "Handled" :
     step.status === "error" ? "Failed" : step.status === "ok" ? "Completed" :
     step.status === "running" ? "Running" : "Recorded";
-  const {icon: Icon, label} = actionType(step);
+  const {label} = actionType(step);
   const endpoint = step.mcp && Object.hasOwn(JDO_MCP,step.server) ? JDO_MCP[step.server as keyof typeof JDO_MCP] : undefined;
   return <details className="trace-call">
-    <summary><Icon size={16}/> {step.mcp ? "MCP · " : ""}{mcpServerName(step.server) || label} · {mcpToolName(step.tool)} <small>{status}</small></summary>
+    <summary><ChevronRight className="call-chevron" size={14} aria-hidden="true"/><TelemetryCallLabels server={step.server || label} tool={step.tool}/><small>{status}</small></summary>
 
     {step.mcp && <p className="sub">API names · <code>{step.server} / {step.tool}</code></p>}
     {endpoint && <p className="sub">Endpoint · <code>{endpoint}</code></p>}
