@@ -101,7 +101,7 @@ function TelemetryBody({view}:{view:"runs"|"models"|"wire"}){
         <span className="run-call-summary">
           <b>{runCallLabel(r)}</b>
           {r.mcpTools?.length
-            ? <span>{r.cached && <>Original run{r.mcpCallIds?.length ? " ("+r.mcpCallIds.length+" calls)" : ""} · </>}
+            ? <span className="run-call-pairs">{r.cached && <span className="original-run-count">Original run{r.mcpCallIds?.length ? " ("+r.mcpCallIds.length+" calls)" : ""}</span>}
                 {r.mcpTools.map(t=><TelemetryCallLabels key={t.server+"/"+t.tool} server={t.server} tool={t.tool}/>)}</span>
             : <span>{r.status==="Running"?"Awaiting MCP dispatch":"MCP unreported"}</span>}
         </span></summary>

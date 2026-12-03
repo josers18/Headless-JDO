@@ -420,9 +420,11 @@ body[data-model-marks=color] .model-mark .model-mark-color {display:block}
 .why-actions a,.why-actions button {display:inline-flex;align-items:center;gap:.4rem;border:1px solid var(--rule);border-radius:7px;background:var(--surface);color:var(--ink);text-decoration:none;padding:.5rem .75rem;font:600 14px var(--ui)}
 .why-actions a:hover,.why-actions button:hover {background:var(--active-bg)}
 
-.telemetry-run>summary .run-call-summary {grid-column:2/-1;display:flex;align-items:baseline;flex-wrap:wrap;gap:.15rem .5rem;margin-top:.15rem;font-size:.76rem;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+.telemetry-run>summary .run-call-summary {grid-column:2/-1;display:grid;gap:.35rem;margin-top:.35rem;font-size:.76rem;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
 .run-call-summary>b {color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
-.telemetry-run>summary .run-call-summary>span {flex:1 1 12rem}
+.run-call-pairs {display:grid;grid-template-columns:fit-content(44%) minmax(0,1fr);gap:.35rem .5rem}
+.run-call-pairs>.telemetry-call-labels {display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:start;justify-items:start}
+.run-call-pairs>.original-run-count {grid-column:1/-1}
 .trace-call>summary {overflow-wrap:anywhere}
 
 .site-telemetry .telemetry-run {
@@ -445,7 +447,6 @@ body[data-model-marks=color] .model-mark .model-mark-color {display:block}
 .telemetry-run[open]>summary .run-chevron,.trace-call[open]>summary>.call-chevron {transform:rotate(90deg)}
 .site-telemetry .telemetry-run>summary:focus-visible,.trace-call>summary:focus-visible {outline:2px solid var(--violet);outline-offset:2px}
 .telemetry-call-labels {display:inline-flex;align-items:center;gap:.3rem;flex-wrap:wrap;max-width:100%;vertical-align:middle}
-.telemetry-call-labels+.telemetry-call-labels {margin-inline-start:.3rem}
 .telemetry-call-labels .telemetry-server-label,.telemetry-call-labels .telemetry-tool-label {
   display:inline-flex;align-items:center;gap:.28rem;flex:none;max-width:100%;
   border:1px solid color-mix(in srgb,currentColor 36%,transparent);
