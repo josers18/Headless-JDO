@@ -24,3 +24,7 @@ export const MCP_URLS = {
 export function isTableauReadTool(name: string) {
   return /^(?:list_|get_)/.test(name) || ["analyze_data","run_semantic_query","run_query"].includes(name);
 }
+
+export function mcpServerForEndpoint(endpoint: string) {
+  return Object.entries(JDO_MCP).find(([, url]) => url === endpoint)?.[0];
+}

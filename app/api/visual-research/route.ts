@@ -1,7 +1,8 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { ensureFreshToken } from '@/lib/salesforce/token';
-import { observeBackend } from "@/lib/serverActivity";
+import { mcpServerForEndpoint } from "@/lib/mcp/urls";
+import { observeMcpTool } from "@/lib/serverActivity";
 import { researchOperation } from '@/lib/mcp/visualResearch';
 
 export const dynamic='force-dynamic';
@@ -20,7 +21,8 @@ export async function POST(req: Request) {
     const tools=await client.listTools();
     const tool=tools.tools.find(t=>t.name===operation.name);
     if (!tool || (operation.name==='run_semantic_query' && (tool._meta?.ui as {visibility?:string[]}|undefined)?.visibility?.includes('app')===false)) return Response.json({error:'This tool is unavailable to the signed-in banker.'},{status:403});
-    const result=await observeBackend(new URL(operation.url).pathname.split("/").pop()!,tool.name,operation.args,()=>client.callTool({name:operation.name,arguments:operation.args},undefined,{timeout:65000,signal:req.signal}));
+    const server=mcpServerForEndpoint(operation.url)!;
+    const result=await observeMcpTool(server,tool.name,operation.args,()=>client.callTool({name:operation.name,arguments:operation.args},undefined,{timeout:65000,signal:req.signal}));
     const meta=tool._meta as {ui?:{resourceUri?:string};'ui/resourceUri'?:string}|undefined;
     const uri=meta?.ui?.resourceUri??meta?.['ui/resourceUri'];
     let html='';
@@ -30,7 +32,7 @@ export async function POST(req: Request) {
         if (part && 'text' in part && typeof part.text==='string') html=part.text;
       } catch { /* The structured result can still be inspected. */ }
     }
-    return Response.json({result,html,server:new URL(operation.url).pathname.split('/').pop(),tool:tool.name,args:operation.args},{headers:{'Cache-Control':'private, no-store'}});
+    return Response.json({result,html,server,tool:tool.name,args:operation.args},{headers:{'Cache-Control':'private, no-store'}});
   } catch {return Response.json({error:'Salesforce could not complete this read with the current banker session.'},{status:502});}
   finally {await client.close().catch(()=>{});}
 }

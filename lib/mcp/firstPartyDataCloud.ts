@@ -1,4 +1,4 @@
-import { observeBackend } from "@/lib/serverActivity";
+import { observeMcpTool } from "@/lib/serverActivity";
 /**
  * Ask My Data's MCP client: Salesforce-hosted Data 360 (data-cloud-queries).
  *
@@ -129,7 +129,7 @@ export async function openFirstPartyDataCloud(options: {
       const timeout = timeoutForTool(name);
       const timer = setTimeout(() => controller.abort(), timeout);
       try {
-        const raw = await observeBackend("Data 360",name,args,()=>client.callTool(
+        const raw = await observeMcpTool("data.data-cloud-queries",name,args,()=>client.callTool(
           { name, arguments: args },
           undefined,
           { timeout, signal: controller.signal }

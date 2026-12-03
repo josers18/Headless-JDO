@@ -419,3 +419,8 @@ body[data-model-marks=color] .model-mark .model-mark-color {display:block}
 .why-actions > div {display:flex;flex-wrap:wrap;gap:.5rem}
 .why-actions a,.why-actions button {display:inline-flex;align-items:center;gap:.4rem;border:1px solid var(--rule);border-radius:7px;background:var(--surface);color:var(--ink);text-decoration:none;padding:.5rem .75rem;font:600 14px var(--ui)}
 .why-actions a:hover,.why-actions button:hover {background:var(--active-bg)}
+
+.telemetry-run>summary .run-call-summary {grid-column:2/-1;display:flex;align-items:baseline;flex-wrap:wrap;gap:.15rem .5rem;margin-top:.15rem;font-size:.76rem;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+.run-call-summary>b {color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.telemetry-run>summary .run-call-summary>span {flex:1 1 12rem}
+.trace-call>summary {overflow-wrap:anywhere}

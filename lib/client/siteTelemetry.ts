@@ -2,9 +2,10 @@ import type { IterationUsage, RunUsage, Step } from "@/components/horizon/Reason
 
 type Meta = {model:string;backend:string;endpoint?:string};
 type Status = "Running"|"Completed"|"Cancelled"|"Error"|"Interrupted";
-export type Run = {id:string;number:number;description?:string;lookup?:string;checkedAt?:number;firstReport?:number;lastReport?:number;toolCount?:number;surface:string;started:number;status:Status;cached?:boolean;ended?:number;
+type McpTool = {server:string;tool:string};
+export type Run = {mcpCallIds?:string[];mcpTools?:McpTool[];id:string;number:number;description?:string;lookup?:string;checkedAt?:number;firstReport?:number;lastReport?:number;toolCount?:number;surface:string;started:number;status:Status;cached?:boolean;ended?:number;
   meta?:Meta;usage?:RunUsage;latency?:number;turns?:number;iterations:IterationUsage[];steps:Step[]};
-type Wire = {id:string;at:number;step:Step};
+type Wire = {id:string;runId?:string;at:number;step:Step};
 type Totals = {runs:number;tools:number;turns:number;input:number;output:number;reported:number;estimated:boolean};
 const emptyTotals = ():Totals => ({runs:0,tools:0,turns:0,input:0,output:0,reported:0,estimated:false});
 type Snapshot = {archived:Run[];lastNumber:number;runs:Run[];wire:Wire[];prior:Totals};
@@ -18,7 +19,7 @@ type Event = {type:string;description?:string;model?:string;backend?:string;endp
 type Entry = {at:number} & (
   {kind:"turn";detail:{id:string;surface:string;event:Event}} |
   {kind:"visual";detail:{traceId:string;module:string;operation:string;status:string;tool?:string;server?:string;elapsed?:number;args?:unknown;request?:unknown;preview?:string;usage?:Record<string,number>}} |
-  {kind:"backend";detail:{id:string;source:string;title:string;status:string;request?:string;latencyMs?:number}}
+  {kind:"backend";detail:{id:string;runId?:string;mcp?:boolean;source:string;title:string;status:string;request?:string;latencyMs?:number}}
 );
 declare global { interface Window {horizonTelemetryQueue?:Entry[];horizonTelemetryReceive?:(e:Entry)=>void} }
 let state = initial(), scope = "", frame = 0;
@@ -61,7 +62,7 @@ export function totals(runs:Run[], prior:Totals) {
   const sum={...prior};
   for(const r of runs){
     if(r.cached)continue;
-    sum.runs++;sum.tools+=r.toolCount??r.steps.length;sum.turns+=r.usage?.turns??r.turns??r.iterations.length;
+    sum.runs++;sum.tools+=r.mcpCallIds?.length??r.toolCount??r.steps.length;sum.turns+=r.usage?.turns??r.turns??r.iterations.length;
     const u=runUsage(r);
     if(u){sum.reported++;sum.input+=u.inputTokens;sum.output+=u.outputTokens;sum.estimated ||= !u.exact;}
   }
@@ -131,6 +132,19 @@ function parseRequest(value?: string) {
   if(!value)return;
   try{return safeInput(JSON.parse(value));}catch{return value;}
 }
+function withMcpTool(run:Run, server:string, tool:string, callId:string):Run {
+  const ids = run.mcpCallIds ?? [];
+  if (ids.includes(callId)) return run;
+  const tools = run.mcpTools ?? [];
+  return {...run,mcpCallIds:[...ids,callId],
+    mcpTools:tools.some(t=>t.server===server && t.tool===tool) ? tools : [...tools,{server,tool}]};
+}
+
+export function runCallLabel(run:Run) {
+  if (run.cached) return "0 new tool calls";
+  const count = run.mcpCallIds?.length ?? run.toolCount ?? run.steps.length;
+  return count.toLocaleString()+" "+(run.mcpCallIds?.length ? "MCP " : "")+(count===1 ? "tool call" : "tool calls");
+}
 function receive(entry:Entry) {
   const {at}=entry;
   if(entry.kind==="backend"){
@@ -149,8 +163,12 @@ function receive(entry:Entry) {
     }
     const old=state.wire.find(w=>w.id===d.id);
     if(old && old.step.status!=="running" && d.status==="Running")return;
-    const row:Wire={id:d.id,at:old?.at??at,step:{callId:d.id,server:d.source,tool:d.title,input:parseRequest(d.request),
+    const row:Wire={id:d.id,runId:d.runId,at:old?.at??at,step:{mcp:d.mcp,callId:d.id,server:d.source,tool:d.title,input:parseRequest(d.request),
       status:d.status==="Running"?"running":d.status==="Error"?"error":"ok",durationMs:d.status==="Running"?undefined:d.latencyMs}};
+    if (d.runId && d.mcp) {
+      const link=(r:Run)=>r.id===d.runId ? withMcpTool(r,d.source,d.title,d.id) : r;
+      state={...state,runs:state.runs.map(link),archived:state.archived.map(link)};
+    }
     state={...state,wire:[row,...state.wire.filter(w=>w.id!==d.id)].slice(0,200)};
   }else{
     const visual=entry.kind==="visual" ? entry.detail : null;
@@ -158,7 +176,10 @@ function receive(entry:Entry) {
     const retained=state.runs.find(r=>r.id===id);
     const previous=retained ?? state.archived.find(r=>r.id===id);
     const surface=entry.kind==="turn"?label(entry.detail.surface):entry.detail.module;
-    const r:Run={id,surface,number:state.lastNumber+1,started:at,status:"Running",steps:[],iterations:[],...previous};
+    let r:Run={id,surface,number:state.lastNumber+1,started:at,status:"Running",steps:[],iterations:[],...previous};
+    if (!previous) {
+      for (const call of state.wire) if (call.runId===id && call.step.mcp) r=withMcpTool(r,call.step.server,call.step.tool,call.id);
+    }
     if(visual){
       r.description=visual.operation;
       const u=visual.usage;
@@ -172,6 +193,9 @@ function receive(entry:Entry) {
       if(e.model||e.backend)r.meta={backend:e.backend??r.meta?.backend??"",model:e.model??r.meta?.model??"",endpoint:e.endpoint??r.meta?.endpoint};
       if(e.type==="start" && e.description)r.description=e.description;
       switch(e.type){
+        case "mcp_dispatch":
+          if(e.server && e.tool && e.callId) r=withMcpTool(r,e.server,e.tool,e.callId);
+          break;
         case "cached": r.cached=true;break;
         case "usage_meta": if(e.usage){r.usage=e.usage;r.latency=e.usage.durationMs??r.latency;
           if(e.usage.model)r.meta={backend:r.meta?.backend??"",endpoint:r.meta?.endpoint,model:e.usage.model};}break;

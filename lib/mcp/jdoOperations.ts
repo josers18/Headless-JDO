@@ -1,6 +1,6 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { observeBackend } from "@/lib/serverActivity";
+import { observeMcpTool } from "@/lib/serverActivity";
 import { JDO_MCP } from "./urls";
 
 type Server = keyof typeof JDO_MCP;
@@ -23,30 +23,28 @@ async function invoke(server: Server, name: string, args: JsonObject, token: str
   const stop = signal ? AbortSignal.any([signal, deadline]) : deadline;
   const isTaskWrite = name === "createSobjectRecord";
   const fields = isTaskWrite && object(args.body) ? {object:"Task",target:args.body.WhatId} : args;
-  return observeBackend(server, name, fields, async () => {
-    const client = new Client({name:"horizon", version:"1"});
-    try {
-      await client.connect(new StreamableHTTPClientTransport(new URL(JDO_MCP[server]), {
-        requestInit:{headers:{Authorization:"Bearer "+token},signal:stop},
-      }), {signal:stop}).catch(error => {
-        if (isTaskWrite) throw new TaskSubmissionRejected("Could not connect to Salesforce MCP.");
-        throw error;
-      });
-      const result = await client.callTool({name,arguments:args},undefined,{signal:stop});
-      const blocks = Array.isArray(result.content) ? result.content : [];
-      if (result.isError) {
-        const details = blocks.find(block => block.type === "text")?.text;
-        if (isTaskWrite && typeof details === "string" &&
-          /"errorCode"\s*:\s*"(?:REQUIRED_FIELD_MISSING|INVALID_FIELD|FIELD_CUSTOM_VALIDATION_EXCEPTION|INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY)"/.test(details))
-          throw new TaskSubmissionRejected("Salesforce rejected the task fields or access.");
-        throw Error(server+"."+name+" failed.");
-      }
-      let payload = result.structuredContent ?? decode(blocks.find(block => block.type === "text")?.text);
-      if (object(payload) && "defaultExc" in payload) payload = decode(payload.defaultExc);
-      if (object(payload) && "result" in payload) payload = decode(payload.result);
-      return payload;
-    } finally { await client.close().catch(()=>{}); }
-  });
+  const client = new Client({name:"horizon", version:"1"});
+  try {
+    await client.connect(new StreamableHTTPClientTransport(new URL(JDO_MCP[server]), {
+      requestInit:{headers:{Authorization:"Bearer "+token},signal:stop},
+    }), {signal:stop}).catch(error => {
+      if (isTaskWrite) throw new TaskSubmissionRejected("Could not connect to Salesforce MCP.");
+      throw error;
+    });
+    const result = await observeMcpTool(server,name,fields,()=>client.callTool({name,arguments:args},undefined,{signal:stop}));
+    const blocks = Array.isArray(result.content) ? result.content : [];
+    if (result.isError) {
+      const details = blocks.find(block => block.type === "text")?.text;
+      if (isTaskWrite && typeof details === "string" &&
+        /"errorCode"\s*:\s*"(?:REQUIRED_FIELD_MISSING|INVALID_FIELD|FIELD_CUSTOM_VALIDATION_EXCEPTION|INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY)"/.test(details))
+        throw new TaskSubmissionRejected("Salesforce rejected the task fields or access.");
+      throw Error(server+"."+name+" failed.");
+    }
+    let payload = result.structuredContent ?? decode(blocks.find(block => block.type === "text")?.text);
+    if (object(payload) && "defaultExc" in payload) payload = decode(payload.defaultExc);
+    if (object(payload) && "result" in payload) payload = decode(payload.result);
+    return payload;
+  } finally { await client.close().catch(()=>{}); }
 }
 
 export async function crmRows<T = JsonObject>(token: string, query: string, signal?: AbortSignal): Promise<T[]> {

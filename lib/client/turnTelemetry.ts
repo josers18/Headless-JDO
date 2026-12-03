@@ -11,7 +11,7 @@ export function observeTurn(surface: string, signal?: AbortSignal, description?:
   signal?.addEventListener("abort", cancel, { once: true });
   const report = <T extends { type: string }>(event: T) => {
     if (["done", "error", "cancelled"].includes(event.type)) signal?.removeEventListener("abort", cancel);
-    if (["done", "error", "cancelled", "inference_meta", "usage_meta", "iteration_usage", "tool_result", "tool_use", "tool_call", "run_latency", "cached"].includes(event.type)) send(event);
+    if (["mcp_dispatch", "done", "error", "cancelled", "inference_meta", "usage_meta", "iteration_usage", "tool_result", "tool_use", "tool_call", "run_latency", "cached"].includes(event.type)) send(event);
   };
   return Object.assign(report, {id});
 }

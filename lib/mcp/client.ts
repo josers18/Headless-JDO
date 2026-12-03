@@ -1,4 +1,4 @@
-import { observeBackend } from "@/lib/serverActivity";
+import { observeMcpTool } from "@/lib/serverActivity";
 /**
  * lib/mcp/client.ts — thin wrapper over the official MCP SDK client.
  *
@@ -21,7 +21,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { McpServerName } from "@/types/horizon";
-import { isTableauReadTool, JDO_MCP, MCP_URLS } from "@/lib/mcp/urls";
+import { mcpServerForEndpoint, isTableauReadTool, JDO_MCP, MCP_URLS } from "@/lib/mcp/urls";
 import {
   classifyDcFieldKind,
   dcFieldKindToCompactTy,
@@ -355,7 +355,8 @@ export async function connectMcpClients(
     const controller = new AbortController();
     const abortTimer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const res = await observeBackend(server,name,args,()=>c.callTool(
+      const endpoint = endpointFor(server, opts.approvedWrite === true).url;
+      const res = await observeMcpTool(mcpServerForEndpoint(endpoint) ?? server,name,args,()=>c.callTool(
         { name, arguments: args },
         undefined,
         {

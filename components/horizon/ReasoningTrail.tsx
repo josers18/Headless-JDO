@@ -6,9 +6,11 @@ import { useSyncExternalStore, useId, useMemo, useState } from "react";
 import { BarChart3, Bot, ChevronRight, Clock3, Database, FileSearch, Layers, Search, Workflow, Wrench } from "lucide-react";
 import { ProviderIcon, runModelNames } from "./ProviderIcon";
 import { subscribeTelemetry, telemetrySnapshot, runUsage } from "@/lib/client/siteTelemetry";
+import { JDO_MCP } from "@/lib/mcp/urls";
 import { formatToolLeafForDisplay } from "@/lib/utils";
 
 export interface Step {
+  mcp?: boolean;
   callId?: string;
   durationMs?: number;
   server: string;
@@ -369,9 +371,11 @@ export function TrailRow({ step }: { step: Step }) {
     step.status === "error" ? "Failed" : step.status === "ok" ? "Completed" :
     step.status === "running" ? "Running" : "Recorded";
   const {icon: Icon, label} = actionType(step);
+  const endpoint = step.mcp && Object.hasOwn(JDO_MCP,step.server) ? JDO_MCP[step.server as keyof typeof JDO_MCP] : undefined;
   return <details className="trace-call">
-    <summary><Icon size={16}/> {label} · {formatToolLeafForDisplay(step.tool)} <small>{status}</small></summary>
-    <p className="sub">{step.server}</p>
+    <summary><Icon size={16}/> {step.mcp ? "MCP · " : ""}{step.server || label} · {step.tool} <small>{status}</small></summary>
+
+    {endpoint && <p className="sub">Endpoint · <code>{endpoint}</code></p>}
     {step.callId && <p className="sub">Call ID · <code>{step.callId}</code></p>}
     <p className="sub">{step.tool}{step.durationMs != null && <> · <Clock3 size={13}/> {formatDuration(step.durationMs)}</>}</p>
     {step.resultTokens != null && <p className="sub">Estimated result size · {step.resultTokens.toLocaleString()} tokens</p>}

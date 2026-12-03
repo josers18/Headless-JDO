@@ -7,7 +7,7 @@ import { TokenSpendPanel } from "./TokenSpendPanel";
 import { Activity, Radio, X } from "lucide-react";
 import { ProviderIcon, runModelNames } from "./ProviderIcon";
 import { TraceDetails, TrailRow } from "./ReasoningTrail";
-import { modelStats, refreshModelUsage, runDescription, runUsage, startTelemetry, subscribeTelemetry, telemetrySnapshot, totals } from "@/lib/client/siteTelemetry";
+import { modelStats, refreshModelUsage, runCallLabel, runDescription, runUsage, startTelemetry, subscribeTelemetry, telemetrySnapshot, totals } from "@/lib/client/siteTelemetry";
 
 export function LiveModelTelemetry({open,close,runtimeLabel}:{open:boolean;close:()=>void;runtimeLabel:string}){
   useEffect(startTelemetry,[]);
@@ -76,7 +76,10 @@ function TelemetryBody({view}:{view:"runs"|"models"|"wire"}){
       {!all.length && !prior.runs && <p>Model usage appears when the first run starts.</p>}
     </>:view==="wire"?<>
       <h3>Backend calls</h3><p className="sub">Server requests as they arrive. A request can also appear under its originating run.</p>
-      {wire.map(w=><div key={w.id}><small>{new Date(w.at).toLocaleTimeString()}</small><TrailRow step={w.step}/></div>)}
+      {wire.map(w=>{
+        const owner=w.runId && all.find(r=>r.id===w.runId);
+        return <div key={w.id}><small>{new Date(w.at).toLocaleTimeString()}{owner && <> · #{owner.number} {owner.surface}</>}</small><TrailRow step={w.step}/></div>;
+      })}
       {!wire.length&&<p>Waiting for a backend call.</p>}
     </>:<>
       <h3>Execution history <small>{running} running · {replays} cache {replays===1?"replay":"replays"}</small></h3>
@@ -93,7 +96,14 @@ function TelemetryBody({view}:{view:"runs"|"models"|"wire"}){
         <span className="run-model-marks">{names.length ? names.map(model=><ProviderIcon key={model} model={model} size={20}/>) : <Activity size={18}/>}</span>
         <span className="run-identity"><strong>#{r.number} · {r.surface}</strong><small>{new Date(r.started).toLocaleTimeString()} · {names.length?<ModelNames ids={names}/>:(r.status==="Running"?"In progress":"Model unreported")}</small></span>
         <span className="run-outcome"><small>{r.cached?"Cache replay · ":""}{r.status}</small><b>{amount}</b></span>
-        <span className="run-description">{runDescription(r)}{awaiting && <small>{expired ? " · Salesforce usage unavailable" : r.lookup === "retry" ? " · Retrying Data 360" : r.lookup === "unavailable" ? " · Waiting for a Salesforce usage reference" : " · Awaiting Data 360 usage"}</small>}{r.firstReport && <small> · Retrieved from Data 360 at {time(r.firstReport)}</small>}</span></summary>
+        <span className="run-description">{runDescription(r)}{awaiting && <small>{expired ? " · Salesforce usage unavailable" : r.lookup === "retry" ? " · Retrying Data 360" : r.lookup === "unavailable" ? " · Waiting for a Salesforce usage reference" : " · Awaiting Data 360 usage"}</small>}{r.firstReport && <small> · Retrieved from Data 360 at {time(r.firstReport)}</small>}</span>
+        <span className="run-call-summary">
+          <b>{runCallLabel(r)}</b>
+          {r.mcpTools?.length
+            ? <span>{r.cached && <>Original run{r.mcpCallIds?.length ? " ("+r.mcpCallIds.length+" calls)" : ""} · </>}
+                {r.mcpTools.map((t,i)=><span key={t.server+"/"+t.tool}>{i>0 && " · "}{t.server} / <code>{t.tool}</code></span>)}</span>
+            : <span>{r.status==="Running"?"Awaiting MCP dispatch":"MCP unreported"}</span>}
+        </span></summary>
         <TraceDetails steps={r.steps} usage={r.usage} iterationUsage={r.iterations} inferenceMeta={r.meta} durationMs={r.latency} turns={r.turns}
           note={r.cached?"Original run telemetry. Replaying this result used 0 session tokens.":r.ended?"Observed in browser · "+((r.ended-r.started)/1000).toFixed(2)+" s":undefined}/>
       </details>;})}

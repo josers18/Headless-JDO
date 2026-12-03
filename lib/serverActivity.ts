@@ -1,8 +1,16 @@
-import { cookies } from "next/headers";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { cookies, headers } from "next/headers";
 import { telemetryRunScope } from "@/lib/telemetryRuntime";
 import { createHash, randomUUID } from "node:crypto";
 import { getRedis } from "./redis";
 import { getSessionId, getTokenCookie } from "./salesforce/token";
+
+export type McpDispatch = {type:"mcp_dispatch";server:string;tool:string;callId:string};
+export const mcpDispatchStream = new AsyncLocalStorage<(event:McpDispatch)=>void>();
+
+export function observeMcpTool<T>(server:string, tool:string, fields:Record<string,unknown>, work:()=>Promise<T>) {
+  return observeBackend(server,tool,fields,work,true);
+}
 
 export async function activityChannel() {
   const token = await getTokenCookie();
@@ -19,14 +27,20 @@ export async function observeBackend<T>(
   title: string,
   fields: Record<string, unknown>,
   work: () => Promise<T>,
+  mcp = false,
 ) {
   // Scheduler jobs have no browser session. Telemetry is best effort.
   const channel = activityChannel().catch(() => null),
     id = randomUUID(),
     start = Date.now();
+  if (mcp) mcpDispatchStream.getStore()?.({type:"mcp_dispatch",server:source,tool:title,callId:id});
+  const runId = mcp ? (async () => {
+    const { inferenceRun } = await import("./salesforce/usageLookup");
+    return inferenceRun.getStore() ?? (await headers()).get("x-horizon-run");
+  })().catch(()=>null) : undefined;
   function publish(status: string) {
     void channel
-      .then((key) => {
+      .then(async (key) => {
         if (!key) return;
         const raw = JSON.stringify(fields, (k, v) =>
           /authorization|credential|password|secret|access.token|refresh.token|api.key/i.test(
@@ -38,6 +52,8 @@ export async function observeBackend<T>(
         return getRedis()?.publish(
           key,
           JSON.stringify({
+            mcp,
+            runId:await runId,
             source,
             title,
             id,

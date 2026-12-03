@@ -1,4 +1,4 @@
-import { observeBackend } from "@/lib/serverActivity";
+import { observeMcpTool } from "@/lib/serverActivity";
 /**
  * Analyze's MCP client: Salesforce-hosted Tableau Next
  * (`/platform/mcp/v1/analytics/tableau-next`).
@@ -122,7 +122,7 @@ export async function openFirstPartyTableauNext(options: {
       const timeout = timeoutForTool(name);
       const timer = setTimeout(() => controller.abort(), timeout);
       try {
-        const raw = await observeBackend("Tableau Next",name,args,()=>client.callTool(
+        const raw = await observeMcpTool("analytics.tableau-next-pilot",name,args,()=>client.callTool(
           { name, arguments: args },
           undefined,
           { timeout, signal: options.signal ? AbortSignal.any([controller.signal, options.signal]) : controller.signal }

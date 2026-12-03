@@ -1,3 +1,4 @@
+import { mcpDispatchStream, type McpDispatch } from "@/lib/serverActivity";
 import { converseModels, converseUrl } from "@/lib/inference/bedrockConverse";
 import { bedrockBaseURL } from "@/lib/inference/bedrock";
 import type { ReasoningStep, McpServerName } from "@/types/horizon";
@@ -12,6 +13,7 @@ import {
 } from "@/lib/sse/sectionCache";
 
 export type SseEvent =
+  | McpDispatch
   | {type:"profile_snapshot";text:string}
   | { type:"provider_progress"|"provider_chunk"|"provider_reset"; text:string }
   | { type: "cached" }
@@ -192,7 +194,7 @@ export function makeSseStream(
         }
       };
       try {
-        await writer(send);
+        await mcpDispatchStream.run(send,()=>writer(send));
         send({ type: "done" });
       } catch (err) {
         send({
@@ -294,7 +296,7 @@ export function makeCacheableSseStream(
           captured.push(e);
           safeSend(e);
         };
-        await writer(capturingSend);
+        await mcpDispatchStream.run(capturingSend,()=>writer(capturingSend));
         safeSend({ type: "done" });
       } catch (err) {
         writerThrew = true;

@@ -31,7 +31,7 @@ class HorizonVisuals extends HTMLElement {
     if(module)document.dispatchEvent(new CustomEvent('horizon-visual-trace',{detail:{module,traceId,started,operation:payload.op,request:payload,status:'Running'}}));
     let body,httpStatus,error;
     try{
-      const response=await fetch('/api/visual-research',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal});
+      const response=await fetch('/api/visual-research',{method:'POST',headers:{'Content-Type':'application/json','x-horizon-run':traceId},body:JSON.stringify(payload),signal});
       httpStatus=response.status;body=await response.json();
       if(!response.ok||!body.result)throw Error(body.error||'The read failed.');
       return body;
