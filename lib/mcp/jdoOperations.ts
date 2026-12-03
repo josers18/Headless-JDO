@@ -16,6 +16,7 @@ function decode(value: unknown): unknown {
 }
 
 // Only a confirmed pre-dispatch failure or explicit Salesforce rejection permits retrying a write.
+export class UnsupportedCrmObject extends Error {}
 export class TaskSubmissionRejected extends Error {}
 
 async function invoke(server: Server, name: string, args: JsonObject, token: string, signal?: AbortSignal) {
@@ -35,6 +36,8 @@ async function invoke(server: Server, name: string, args: JsonObject, token: str
     const blocks = Array.isArray(result.content) ? result.content : [];
     if (result.isError) {
       const details = blocks.find(block => block.type === "text")?.text;
+      if (name === "soqlQuery" && typeof details === "string" && /\bINVALID_TYPE\b/.test(details))
+        throw new UnsupportedCrmObject("CRM object unavailable.");
       if (isTaskWrite && typeof details === "string" &&
         /"errorCode"\s*:\s*"(?:REQUIRED_FIELD_MISSING|INVALID_FIELD|FIELD_CUSTOM_VALIDATION_EXCEPTION|INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY)"/.test(details))
         throw new TaskSubmissionRejected("Salesforce rejected the task fields or access.");

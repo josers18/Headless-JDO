@@ -67,11 +67,12 @@ async function buildKey(
   bankerUserId: string,
   localDay: string
 ): Promise<string> {
+  const prefix = route === "brief" ? KEY_PREFIX + ":life-events-v2" : KEY_PREFIX;
   const r=await workspaceRuntime(route);
-  if(r){const grant=await workspaceConnection();return [KEY_PREFIX,r.mode,r.model,grant.user,bankerUserId,route,localDay].join(":");}
+  if(r){const grant=await workspaceConnection();return [prefix,r.mode,r.model,grant.user,bankerUserId,route,localDay].join(":");}
   const actor=(await getTokenCookie().catch(()=>null))?.user_id ?? bankerUserId;
-  if(usesBedrock()) return [KEY_PREFIX,"bedrock",await bedrockSectionModel(route),actor,bankerUserId,route,localDay].join(":");
-  return `${KEY_PREFIX}:${route}:${actor}:${bankerUserId}:${localDay}`;
+  if(usesBedrock()) return [prefix,"bedrock",await bedrockSectionModel(route),actor,bankerUserId,route,localDay].join(":");
+  return `${prefix}:${route}:${actor}:${bankerUserId}:${localDay}`;
 }
 
 export async function readCachedSection(
@@ -93,8 +94,10 @@ export async function readCachedSection(
     ) {
       return null;
     }
-    if (route === "brief" && (parsed.events.some(e=>e.type==="error") ||
-      !parseMorningBrief(parsed.events.map(e=>e.type==="text_delta"?e.text:"").join("")))) return null;
+    if (route === "brief") {
+      const brief = parseMorningBrief(parsed.events.map(e => e.type === "text_delta" ? e.text : "").join(""));
+      if (parsed.events.some(e => e.type === "error") || !Array.isArray(brief?.recent_life_events)) return null;
+    }
     return parsed;
   } catch (err) {
     log.warn("section_cache.read_error", {

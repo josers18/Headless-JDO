@@ -99,7 +99,7 @@ function normalizeLifeEvents(raw: unknown): BriefLifeEventRow[] | undefined {
     });
     if (out.length >= 6) break;
   }
-  return out.length > 0 ? out : undefined;
+  return out;
 }
 
 function coerceBriefItem(it: BriefItem): BriefItem {
@@ -495,9 +495,9 @@ export function MorningBrief() {
             })}</div>
           ) : (
             <p className="mt-4 max-w-prose text-[13px] leading-relaxed text-text-muted">
-              No life events were returned for your book in this horizon window,
-              or the agent omitted the list. CRM queries run in the reasoning trail
-              (PersonLifeEvent and FinServ life events). Use{" "}
+              {brief.recent_life_events
+                ? "No life events were found for this portfolio in the past 180 days or the next 365 days."
+                : "Salesforce life events could not be loaded."}{" "}
               <button
                 type="button"
                 className="text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent"
@@ -506,8 +506,7 @@ export function MorningBrief() {
                 }}
               >
                 Retry brief
-              </button>{" "}
-              after data changes.
+              </button>
             </p>
           )}
           {(brief.recent_life_events?.length ?? 0)>3 && <button onClick={()=>setMoreLife(!moreLife)}>{moreLife?"Show fewer":"View all life events"}</button>}

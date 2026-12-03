@@ -1,3 +1,4 @@
+import { portfolioLifeEvents } from "@/lib/salesforce/portfolioLifeEvents";
 import { parseMorningBrief } from "@/lib/morningBriefResult";
 import { recoverMorningBrief } from "@/lib/salesforce/recoverMorningBrief";
 import { selectedPortfolio } from "@/lib/salesforce/portfolioOwner";
@@ -82,14 +83,16 @@ export async function POST(req: NextRequest) {
         },
       });
       sendInferenceMeta(send, result.inferenceBackend, result.usage.model);
+      const events = await portfolioLifeEvents(token.access_token, bankerUserId, req.signal);
       let brief = parseMorningBrief(result.text);
       if (!brief) {
         log.warn("brief.invalid_final_output",{cid,model:result.usage.model,chars:result.text.length});
         send({type:"provider_progress",text:"Preparing the brief from Salesforce records…"});
         const name = viewing?.name ?? resolveBankerDisplayName(token);
         const band = localHour24 < 12 ? "Good morning" : localHour24 < 18 ? "Good afternoon" : "Good evening";
-        brief = await recoverMorningBrief(token.access_token,bankerUserId,band+", "+name.split(" ")[0]+".",req.signal);
+        brief = await recoverMorningBrief(token.access_token,bankerUserId,band+", "+name.split(" ")[0]+".",req.signal,events);
       }
+      brief.recent_life_events = events;
       send({type:"text_delta",text:JSON.stringify(brief)});
       log.info("brief.done", {
         cid,
