@@ -6,6 +6,7 @@ import { Bot, CornerDownLeft, Monitor, Route, Server, Wrench, X } from "lucide-r
 import { runCallLabel, runDescription, runUsage, subscribeTelemetry, telemetrySnapshot, type Run, type Wire } from "@/lib/client/siteTelemetry";
 import { trajectoryHops } from "@/lib/client/trajectory";
 import { mcpServerName, mcpToolName } from "@/lib/mcp/displayNames";
+import { AgentFlow } from "./AgentFlow";
 import { SessionDiagram } from "./SessionDiagram";
 import { ModelName } from "./ModelName";
 import { actionType, TrailRow, type Step } from "./ReasoningTrail";
@@ -35,7 +36,8 @@ function RunMap({run,wire,archived}:{run:Run;wire:Wire[];archived:boolean}) {
   const total=run.cached?"0 session tokens":usage?(usage.exact?"":"≈ ")+(usage.inputTokens+usage.outputTokens).toLocaleString()+" tokens":undefined;
   return <article className="trajectory-map"><h2>#{run.number} · {run.surface}</h2>
     <p>{metric(time(run.started),run.meta?.backend,runCallLabel(run),total)}</p>
-    <ol><Stage kind="source" label="Request source" icon={<Monitor/>}><strong>{run.surface}</strong><p>{runDescription(run)}</p>{run.sourcePath&&<code>{run.sourcePath}</code>}</Stage>
+    <AgentFlow run={run} wire={wire}/>
+    <h3>Execution details</h3><ol><Stage kind="source" label="Request source" icon={<Monitor/>}><strong>{run.surface}</strong><p>{runDescription(run)}</p>{run.sourcePath&&<code>{run.sourcePath}</code>}</Stage>
       {run.cached && <Stage kind="source" label="Cache replay" icon={<CornerDownLeft/>}><p>Returned a saved response. Any model and tool details below describe the original execution.</p></Stage>}
       {!run.iterations.length && run.meta?.model && run.meta.model!=="Salesforce CRM" &&
         <Stage kind="model" label="Run-level inference" icon={<Bot/>}><strong><ModelName id={run.meta.model}/></strong><p>{metric(run.meta.backend,run.turns!=null?run.turns+" reported turns":undefined)}</p></Stage>}
@@ -77,7 +79,7 @@ export function CallTrajectory({initial,onSelect}:{initial?:string;onSelect?:(id
       <nav className="trajectory-index" aria-label="Session calls"><h2>Session calls</h2>{entries.map(e=><button type="button" key={e.id} aria-current={selected.id===e.id?"true":undefined} onClick={()=>{setPick(e.id);onSelect?.(e.id);}}>
         <strong>{e.label}</strong><small>{time(e.at)} · {e.status}</small></button>)}</nav>
       <div className="trajectory-canvas" key={selected.id}>{selected.run?<RunMap run={selected.run} wire={wire} archived={archived.some(r=>r.id===selected.run.id)}/>:selected.call&&
-        <article className="trajectory-map"><h2>Backend request</h2><p>{time(selected.at)} · Originating run unavailable</p><ol><Stage kind="tool" icon={<Server/>} label={selected.call.step.mcp?"MCP dispatch":"Backend operation"}><TrailRow step={selected.call.step}/><p>{operationPurpose(selected.call.step)}</p></Stage></ol></article>}
+        <article className="trajectory-map"><h2>Backend request</h2><p>{time(selected.at)} · Originating run unavailable</p><AgentFlow call={selected.call} wire={wire}/><ol><Stage kind="tool" icon={<Server/>} label={selected.call.step.mcp?"MCP dispatch":"Backend operation"}><TrailRow step={selected.call.step}/><p>{operationPurpose(selected.call.step)}</p></Stage></ol></article>}
       </div></div>}
   </div>;
 }
