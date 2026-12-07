@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type { Run, Wire } from "../lib/client/siteTelemetry";
-import { trajectoryHops } from "../lib/client/trajectory";
+import { backendProcesses, trajectoryHops } from "../lib/client/trajectory";
 
 const run:Run = {
   id:"run-a", number:1, surface:"Ask Horizon", started:1, status:"Completed",
@@ -21,3 +21,7 @@ assert(merged.kind==="call");
 assert.deepEqual([merged.at,merged.step.server,merged.step.preview,merged.step.durationMs],[3,physical.server,"Found",18]);
 assert.equal(trajectoryHops({...run,iterations:[],dispatches:[],steps:[]},[]).length,0);
 console.log("Trajectory ordering, physical-call correlation, repeated calls and session isolation passed.");
+
+const standalone = (id:string,processId:string):Wire=>({id,processId,caller:"/api/sf/labels",at:6,step:physical});
+const grouped=backendProcesses([run],[...wire,standalone("one","p"),standalone("two","p"),standalone("concurrent","q")]);
+assert.deepEqual(grouped.map(g=>g.calls.map(c=>c.id)),[["other"],["one","two"],["concurrent"]]);

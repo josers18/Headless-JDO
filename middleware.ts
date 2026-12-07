@@ -4,17 +4,20 @@ import { NextRequest, NextResponse } from "next/server";
 
 // Preserve bookmarked runtime links from the initial rollout.
 export function middleware(req: NextRequest) {
-  if (req.nextUrl.pathname.startsWith("/api/")) {
-    const requestHeaders = new Headers(req.headers);
-    requestHeaders.set("x-horizon-surface", usageSurface(req.nextUrl.pathname));
-    const path=req.nextUrl.pathname;
-    const detailRoutes=["/api/sf/entity-by-names","/api/sf/labels","/api/telemetry/usage"];
-    requestHeaders.set("x-horizon-caller",detailRoutes.includes(path)?path:usageSurface(path));
-    return NextResponse.next({ request: { headers: requestHeaders } });
+  const path=req.nextUrl.pathname;
+  const requestHeaders=new Headers(req.headers);
+  // Identify the invocation, even for ordinary data reads with no inference run.
+  requestHeaders.set("x-horizon-process",crypto.randomUUID());
+  requestHeaders.set("x-horizon-caller",path.replace(
+    /^(\/api\/(?:client|ask-threads|analyze-models|brand)|\/(?:ask|analyze|prep\/materials))\/[^/]+/,
+    "$1/:id").replace(/(\/metrics)\/[^/]+$/, "$1/:metric"));
+  if(path.startsWith("/api/")){
+    requestHeaders.set("x-horizon-surface",usageSurface(path));
+    return NextResponse.next({request:{headers:requestHeaders}});
   }
   const mode = req.nextUrl.searchParams.get("runtime");
-  if (!mode || !["horizon", "coworker", "models"].includes(mode))
-    return NextResponse.next();
+  if (path!=="/" || !mode || !["horizon", "coworker", "models"].includes(mode))
+    return NextResponse.next({request:{headers:requestHeaders}});
   const target = new URL(process.env.APP_URL || req.nextUrl.origin);
   target.pathname = req.nextUrl.pathname;
   target.search = req.nextUrl.search;
@@ -40,4 +43,4 @@ export function middleware(req: NextRequest) {
     });
   return response;
 }
-export const config = { matcher: ["/", "/api/:path*"] };
+export const config = { matcher: ["/", "/api/:path*", "/analyze/:path*", "/ask/:path*", "/prep/materials/:path*", "/telemetry", "/callback", "/slack"] };

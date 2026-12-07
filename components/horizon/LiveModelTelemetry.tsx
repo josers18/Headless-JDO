@@ -10,7 +10,7 @@ import { TokenSpendPanel } from "./TokenSpendPanel";
 import { Activity, ChevronRight, Route, Radio, X } from "lucide-react";
 import { ProviderIcon, runModelNames } from "./ProviderIcon";
 import { TraceDetails, TrailRow } from "./ReasoningTrail";
-import { modelStats, refreshModelUsage, runCallLabel, runDescription, runUsage, startTelemetry, subscribeTelemetry, telemetrySnapshot, totals } from "@/lib/client/siteTelemetry";
+import { backendCaller, modelStats, refreshModelUsage, runCallLabel, runDescription, runUsage, startTelemetry, subscribeTelemetry, telemetrySnapshot, totals } from "@/lib/client/siteTelemetry";
 
 export function LiveModelTelemetry({open,close,runtimeLabel}:{open:boolean;close:()=>void;runtimeLabel:string}){
   useEffect(startTelemetry,[]);
@@ -84,7 +84,7 @@ function TelemetryBody({view,openTrajectory}:{view:"runs"|"models"|"wire";openTr
       <h3>Backend calls</h3><p className="sub">Server requests as they arrive. A request can also appear under its originating run.</p>
       {wire.map(w=>{
         const owner=all.find(r=>r.id===w.runId || r.id===w.id || r.mcpCallIds?.includes(w.id));
-        return <div key={w.id}><small>{new Date(w.at).toLocaleTimeString()}{owner && <> · #{owner.number} {owner.surface}</>}</small> <button className="trajectory-trigger" title="View call trajectory" aria-label={"View trajectory for "+w.step.tool} onClick={()=>openTrajectory(owner?"run-"+owner.id:"wire-"+w.id)}><Route size={16}/></button><TrailRow step={w.step}/></div>;
+        return <div key={w.id}><small>{new Date(w.at).toLocaleTimeString()}{owner ? <> · #{owner.number} {owner.surface}</> : backendCaller(w) && <> · {backendCaller(w)}</>}</small> <button className="trajectory-trigger" title="View call trajectory" aria-label={"View trajectory for "+w.step.tool} onClick={()=>openTrajectory(owner?"run-"+owner.id:"wire-"+w.id)}><Route size={16}/></button><TrailRow step={w.step}/></div>;
       })}
       {!wire.length&&<p>Waiting for a backend call.</p>}
     </>:<>

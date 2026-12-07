@@ -5,7 +5,7 @@ type Status = "Running"|"Completed"|"Cancelled"|"Error"|"Interrupted";
 type McpTool = {server:string;tool:string};
 export type Run = {sourcePath?:string;dispatches?:Step[];mcpCallIds?:string[];mcpTools?:McpTool[];id:string;number:number;description?:string;lookup?:string;checkedAt?:number;firstReport?:number;lastReport?:number;toolCount?:number;surface:string;started:number;status:Status;cached?:boolean;ended?:number;
   meta?:Meta;usage?:RunUsage;latency?:number;turns?:number;iterations:IterationUsage[];steps:Step[]};
-export type Wire = {id:string;runId?:string;caller?:string;at:number;step:Step};
+export type Wire = {id:string;runId?:string;caller?:string;processId?:string;at:number;step:Step};
 type Totals = {runs:number;tools:number;turns:number;input:number;output:number;reported:number;estimated:boolean};
 const emptyTotals = ():Totals => ({runs:0,tools:0,turns:0,input:0,output:0,reported:0,estimated:false});
 type Snapshot = {archived:Run[];lastNumber:number;runs:Run[];wire:Wire[];prior:Totals};
@@ -21,7 +21,8 @@ export function backendCaller(call?:Wire) {
     "/api/telemetry/usage":"Model usage lookup","portfolio-owner":"Portfolio switcher",
     "portfolio-stage":"Portfolio stages","sf":"CRM lookup"
   };
-  return callers[id]??labels[id]??id;
+  const route=id.startsWith("/api/")?id.slice(5):id;
+  return callers[id]??callers[route]??labels[route]??id;
 }
 type Event = {requestTokens?:number;responseTokens?:number;type:string;description?:string;model?:string;backend?:string;endpoint?:string;usage?:RunUsage & {model?:string};durationMs?:number;
   turns?:number;inputTokens?:number;outputTokens?:number;exact?:boolean;iteration?:number;server?:string;tool?:string;name?:string;
@@ -29,7 +30,7 @@ type Event = {requestTokens?:number;responseTokens?:number;type:string;descripti
 type Entry = {at:number} & (
   {kind:"turn";detail:{id:string;surface:string;event:Event}} |
   {kind:"visual";detail:{traceId:string;module:string;operation:string;status:string;tool?:string;server?:string;elapsed?:number;args?:unknown;request?:unknown;preview?:string;usage?:Record<string,number>}} |
-  {kind:"backend";detail:{id:string;runId?:string;caller?:string;mcp?:boolean;source:string;title:string;status:string;request?:string;requestTokens?:number;responseTokens?:number;latencyMs?:number}}
+  {kind:"backend";detail:{id:string;runId?:string;caller?:string;processId?:string;mcp?:boolean;source:string;title:string;status:string;request?:string;requestTokens?:number;responseTokens?:number;latencyMs?:number}}
 );
 declare global { interface Window {horizonTelemetryQueue?:Entry[];horizonTelemetryReceive?:(e:Entry)=>void} }
 let state = initial(), scope = "", frame = 0;
@@ -173,7 +174,7 @@ function receive(entry:Entry) {
     }
     const old=state.wire.find(w=>w.id===d.id);
     if(old && old.step.status!=="running" && d.status==="Running")return;
-    const row:Wire={id:d.id,runId:d.runId??old?.runId,caller:d.caller??old?.caller,at:old?.at??at,step:{requestTokens:d.requestTokens,responseTokens:d.responseTokens,mcp:d.mcp,callId:d.id,server:d.source,tool:d.title,input:parseRequest(d.request),
+    const row:Wire={id:d.id,processId:d.processId??old?.processId,runId:d.runId??old?.runId,caller:d.caller??old?.caller,at:old?.at??at,step:{requestTokens:d.requestTokens,responseTokens:d.responseTokens,mcp:d.mcp,callId:d.id,server:d.source,tool:d.title,input:parseRequest(d.request),
       observedAt:old?.at??at,status:d.status==="Running"?"running":d.status==="Error"?"error":"ok",durationMs:d.status==="Running"?undefined:d.latencyMs}};
     if (d.runId && d.mcp) {
       const link=(r:Run)=>r.id===d.runId ? withMcpTool(r,d.source,d.title,d.id) : r;

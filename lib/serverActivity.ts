@@ -15,6 +15,8 @@ type CrmReadStep =
   | {type:"tool_result"; server:"salesforce_crm"; tool:string; callId:string; durationMs:number; is_error:boolean; preview:string};
 export const crmReadTrail = new AsyncLocalStorage<(step: CrmReadStep) => void>();
 
+const backendProcess=new AsyncLocalStorage<{id:string;caller:string}>();
+
 export function observeMcpTool<T>(server:string, tool:string, fields:Record<string,unknown>, work:()=>Promise<T>, args=fields) {
   return observeBackend(server,tool,fields,work,true,args);
 }
@@ -49,7 +51,10 @@ export async function observeBackend<T>(
     id = randomUUID(),
     start = Date.now();
   if (mcp) mcpDispatchStream.getStore()?.({type:"mcp_dispatch",server:source,tool:title,callId:id});
-  const caller=headers().then(h=>h.get("x-horizon-caller")).catch(()=>null);
+  const processContext=backendProcess.getStore()??await headers().then(h=>{
+    const processId=h.get("x-horizon-process"), caller=h.get("x-horizon-caller");
+    return processId && caller ? {id:processId,caller} : undefined;
+  }).catch(()=>undefined)??{id,caller:source+" · "+title};
   const runId = (async () => {
     const { inferenceRun } = await import("./salesforce/usageLookup");
     return inferenceRun.getStore() ?? (await headers()).get("x-horizon-run");
@@ -77,7 +82,7 @@ export async function observeBackend<T>(
           key,
           JSON.stringify({
             mcp,requestTokens,responseTokens,
-            runId:await runId,caller:await caller,
+            runId:await runId,caller:processContext.caller,processId:processContext.id,
             source,
             title,
             id,
@@ -98,7 +103,7 @@ export async function observeBackend<T>(
   }
   publish("Running");
   try {
-    const value = source === "Background inference" ? await (await import("./salesforce/usageLookup")).inferenceRun.run(id, work) : await work();
+    const value = await backendProcess.run(processContext,async()=>source === "Background inference" ? (await import("./salesforce/usageLookup")).inferenceRun.run(id, work) : work());
     const failed = value &&
         typeof value === "object" &&
         (("isError" in value && value.isError) ||

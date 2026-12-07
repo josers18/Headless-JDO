@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import Link from "next/link";
 import { Bot, CornerDownLeft, Monitor, Route, Server, Wrench, X } from "lucide-react";
 import { backendCaller, runCallLabel, runDescription, runUsage, subscribeTelemetry, telemetrySnapshot, type Run, type Wire } from "@/lib/client/siteTelemetry";
-import { trajectoryHops } from "@/lib/client/trajectory";
+import { backendProcesses, trajectoryHops } from "@/lib/client/trajectory";
 import { mcpServerName, mcpToolName } from "@/lib/mcp/displayNames";
 import { RunLifecycle } from "./RunLifecycle";
 import { AgentFlow } from "./AgentFlow";
@@ -60,13 +60,17 @@ export function CallTrajectory({initial,onSelect}:{initial?:string;onSelect?:(id
   const lastRun=useRef<string>();
   const [view,setView]=useState<"diagram"|"details">("details");
   const all=[...runs,...archived].sort((a,b)=>b.number-a.number);
-  const linkedIds=new Set(all.flatMap(r=>[r.id,...(r.mcpCallIds??[])]));
   const entries=[
-    ...all.map(run=>({id:"run-"+run.id,label:"#"+run.number+" · "+run.surface,at:run.started,status:run.status,run,call:undefined})),
-    ...wire.filter(w=>!linkedIds.has(w.runId??w.id)&&!linkedIds.has(w.id)).map(call=>({id:"wire-"+call.id,label:mcpServerName(call.step.server)+" · "+mcpToolName(call.step.tool),at:call.at,status:call.step.status==="ok"?"Completed":call.step.status,call,run:undefined}))
+    ...all.map(run=>({id:"run-"+run.id,label:"#"+run.number+" · "+run.surface,at:run.started,status:run.status,run,call:undefined,calls:undefined})),
+    ...backendProcesses(all,wire).map(({id,calls})=>{
+      const call=calls[0]!;
+      const label=backendCaller(call)??(mcpServerName(call.step.server)+" · "+mcpToolName(call.step.tool));
+      const status=calls.some(w=>w.step.status==="running")?"Running":calls.some(w=>w.step.status==="error")?"Error":"Completed";
+      return {id,label:label+" · "+calls.length+(calls.length===1?" call":" calls"),at:call.at,status,call,calls,run:undefined};
+    })
   ].sort((a,b)=>Number(!!b.run)-Number(!!a.run) ||
     Number(!!backendCaller(b.call))-Number(!!backendCaller(a.call)) || b.at-a.at);
-  const selected=entries.find(e=>e.id===pick)??entries.find(e=>e.run)??entries[0];
+  const selected=entries.find(e=>e.id===pick||e.calls?.some(w=>"wire-"+w.id===pick))??entries.find(e=>e.run)??entries[0];
   const selectedRunId=selected?.run ? selected.id : undefined;
   useEffect(()=>{
     if(selectedRunId) {
@@ -101,7 +105,11 @@ export function CallTrajectory({initial,onSelect}:{initial?:string;onSelect?:(id
       <nav className="trajectory-index" aria-label="Session calls"><h2>Session calls</h2>{entries.map(e=><button type="button" key={e.id} aria-current={selected.id===e.id?"true":undefined} onClick={()=>openEvent(e.id)}>
         <strong>{e.label}</strong><small>{time(e.at)} · {e.status}{e.call&&backendCaller(e.call)&&" · "+backendCaller(e.call)}</small></button>)}</nav>
       <div className="trajectory-canvas" ref={canvas} tabIndex={-1} key={selected.id}>{selected.run?<RunMap run={selected.run} wire={wire} archived={archived.some(r=>r.id===selected.run.id)}/>:selected.call&&
-        <article className="trajectory-map"><h2>Backend request</h2>{returnRun&&<button type="button" className="trajectory-trigger" onClick={showLifecycle}><CornerDownLeft size={15}/>Return to #{returnRun.number} · {returnRun.surface}</button>}<p>{time(selected.at)} · {backendCaller(selected.call)??"Source unavailable"} · {selected.call.runId?"Run outside retained history":"No run ID recorded"}</p><AgentFlow call={selected.call} wire={wire}/><ol><Stage kind="tool" icon={<Server/>} label={selected.call.step.mcp?"MCP dispatch":"Backend operation"}><TrailRow step={selected.call.step}/><p>{operationPurpose(selected.call.step)}</p></Stage></ol></article>}
+        <article className="trajectory-map"><h2>{backendCaller(selected.call)??"Backend request"}</h2>{returnRun&&<button type="button" className="trajectory-trigger" onClick={showLifecycle}><CornerDownLeft size={15}/>Return to #{returnRun.number} · {returnRun.surface}</button>}<p>{time(selected.at)} · {selected.call.caller??"Source unavailable"}</p>
+          {(selected.call.runId||selected.call.processId)&&<p>Process ID <code>{selected.call.processId??selected.call.runId}</code></p>}
+          <ol>{selected.calls.map(w=><Stage key={w.id} kind="tool" icon={<Server/>} label={w.step.mcp?"MCP dispatch":"Backend operation"}>
+            <TrailRow step={w.step}/><p>{metric(time(w.at),duration(w.step.durationMs),operationPurpose(w.step))}</p>
+          </Stage>)}</ol>{selected.calls.length===1&&<AgentFlow call={selected.call} wire={wire}/>}</article>}
       </div></div>}
   </div>;
 }
