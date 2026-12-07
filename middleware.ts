@@ -7,6 +7,9 @@ export function middleware(req: NextRequest) {
   if (req.nextUrl.pathname.startsWith("/api/")) {
     const requestHeaders = new Headers(req.headers);
     requestHeaders.set("x-horizon-surface", usageSurface(req.nextUrl.pathname));
+    const path=req.nextUrl.pathname;
+    const detailRoutes=["/api/sf/entity-by-names","/api/sf/labels","/api/telemetry/usage"];
+    requestHeaders.set("x-horizon-caller",detailRoutes.includes(path)?path:usageSurface(path));
     return NextResponse.next({ request: { headers: requestHeaders } });
   }
   const mode = req.nextUrl.searchParams.get("runtime");

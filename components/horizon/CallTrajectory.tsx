@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { Bot, CornerDownLeft, Monitor, Route, Server, Wrench, X } from "lucide-react";
-import { runCallLabel, runDescription, runUsage, subscribeTelemetry, telemetrySnapshot, type Run, type Wire } from "@/lib/client/siteTelemetry";
+import { backendCaller, runCallLabel, runDescription, runUsage, subscribeTelemetry, telemetrySnapshot, type Run, type Wire } from "@/lib/client/siteTelemetry";
 import { trajectoryHops } from "@/lib/client/trajectory";
 import { mcpServerName, mcpToolName } from "@/lib/mcp/displayNames";
 import { RunLifecycle } from "./RunLifecycle";
@@ -64,7 +64,8 @@ export function CallTrajectory({initial,onSelect}:{initial?:string;onSelect?:(id
   const entries=[
     ...all.map(run=>({id:"run-"+run.id,label:"#"+run.number+" · "+run.surface,at:run.started,status:run.status,run,call:undefined})),
     ...wire.filter(w=>!linkedIds.has(w.runId??w.id)&&!linkedIds.has(w.id)).map(call=>({id:"wire-"+call.id,label:mcpServerName(call.step.server)+" · "+mcpToolName(call.step.tool),at:call.at,status:call.step.status==="ok"?"Completed":call.step.status,call,run:undefined}))
-  ].sort((a,b)=>b.at-a.at);
+  ].sort((a,b)=>Number(!!b.run)-Number(!!a.run) ||
+    Number(!!backendCaller(b.call))-Number(!!backendCaller(a.call)) || b.at-a.at);
   const selected=entries.find(e=>e.id===pick)??entries.find(e=>e.run)??entries[0];
   const selectedRunId=selected?.run ? selected.id : undefined;
   useEffect(()=>{
@@ -98,9 +99,9 @@ export function CallTrajectory({initial,onSelect}:{initial?:string;onSelect?:(id
       </div></div>
     {!selected?<p>Session calls appear here as Horizon receives telemetry.</p>:view==="diagram"?<SessionDiagram events={entries} open={openEvent}/>:<div className="trajectory-columns">
       <nav className="trajectory-index" aria-label="Session calls"><h2>Session calls</h2>{entries.map(e=><button type="button" key={e.id} aria-current={selected.id===e.id?"true":undefined} onClick={()=>openEvent(e.id)}>
-        <strong>{e.label}</strong><small>{time(e.at)} · {e.status}</small></button>)}</nav>
+        <strong>{e.label}</strong><small>{time(e.at)} · {e.status}{e.call&&backendCaller(e.call)&&" · "+backendCaller(e.call)}</small></button>)}</nav>
       <div className="trajectory-canvas" ref={canvas} tabIndex={-1} key={selected.id}>{selected.run?<RunMap run={selected.run} wire={wire} archived={archived.some(r=>r.id===selected.run.id)}/>:selected.call&&
-        <article className="trajectory-map"><h2>Backend request</h2>{returnRun&&<button type="button" className="trajectory-trigger" onClick={showLifecycle}><CornerDownLeft size={15}/>Return to #{returnRun.number} · {returnRun.surface}</button>}<p>{time(selected.at)} · Originating run unavailable</p><AgentFlow call={selected.call} wire={wire}/><ol><Stage kind="tool" icon={<Server/>} label={selected.call.step.mcp?"MCP dispatch":"Backend operation"}><TrailRow step={selected.call.step}/><p>{operationPurpose(selected.call.step)}</p></Stage></ol></article>}
+        <article className="trajectory-map"><h2>Backend request</h2>{returnRun&&<button type="button" className="trajectory-trigger" onClick={showLifecycle}><CornerDownLeft size={15}/>Return to #{returnRun.number} · {returnRun.surface}</button>}<p>{time(selected.at)} · {backendCaller(selected.call)??"Source unavailable"} · {selected.call.runId?"Run outside retained history":"No run ID recorded"}</p><AgentFlow call={selected.call} wire={wire}/><ol><Stage kind="tool" icon={<Server/>} label={selected.call.step.mcp?"MCP dispatch":"Backend operation"}><TrailRow step={selected.call.step}/><p>{operationPurpose(selected.call.step)}</p></Stage></ol></article>}
       </div></div>}
   </div>;
 }

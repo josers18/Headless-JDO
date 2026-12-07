@@ -2,7 +2,7 @@
 
 import { ActorStrip } from "./AgentFlow";
 import { Activity, ChevronRight, Monitor, Network, Server } from "lucide-react";
-import { runCallLabel, type Run, type Wire } from "@/lib/client/siteTelemetry";
+import { backendCaller, runCallLabel, type Run, type Wire } from "@/lib/client/siteTelemetry";
 
 export type SessionEvent = {
   id:string; label:string; at:number; status?:string; run?:Run; call?:Wire;
@@ -11,7 +11,7 @@ export type SessionEvent = {
 export function SessionDiagram({events,open}:{events:SessionEvent[];open:(id:string)=>void}) {
   const sources=new Map<string,SessionEvent[]>();
   for(const event of events) {
-    const source=event.run?.surface ?? "Unlinked backend requests";
+    const source=event.run?.surface ?? (backendCaller(event.call) ? "Backend · "+backendCaller(event.call) : "Unlinked backend requests");
     const group=sources.get(source);
     if(group)group.push(event);
     else sources.set(source,[event]);

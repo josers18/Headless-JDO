@@ -49,6 +49,7 @@ export async function observeBackend<T>(
     id = randomUUID(),
     start = Date.now();
   if (mcp) mcpDispatchStream.getStore()?.({type:"mcp_dispatch",server:source,tool:title,callId:id});
+  const caller=headers().then(h=>h.get("x-horizon-caller")).catch(()=>null);
   const runId = (async () => {
     const { inferenceRun } = await import("./salesforce/usageLookup");
     return inferenceRun.getStore() ?? (await headers()).get("x-horizon-run");
@@ -76,7 +77,7 @@ export async function observeBackend<T>(
           key,
           JSON.stringify({
             mcp,requestTokens,responseTokens,
-            runId:await runId,
+            runId:await runId,caller:await caller,
             source,
             title,
             id,
