@@ -57,6 +57,7 @@ function RunMap({run,wire,archived}:{run:Run;wire:Wire[];archived:boolean}) {
 export function CallTrajectory({initial,onSelect}:{initial?:string;onSelect?:(id:string)=>void}) {
   const {runs,archived,wire}=useSyncExternalStore(subscribeTelemetry,telemetrySnapshot,telemetrySnapshot);
   const [pick,setPick]=useState(initial);
+  const lastRun=useRef<string>();
   const [view,setView]=useState<"diagram"|"details">("details");
   const all=[...runs,...archived].sort((a,b)=>b.number-a.number);
   const linkedIds=new Set(all.flatMap(r=>[r.id,...(r.mcpCallIds??[])]));
@@ -65,16 +66,25 @@ export function CallTrajectory({initial,onSelect}:{initial?:string;onSelect?:(id
     ...wire.filter(w=>!linkedIds.has(w.runId??w.id)&&!linkedIds.has(w.id)).map(call=>({id:"wire-"+call.id,label:mcpServerName(call.step.server)+" · "+mcpToolName(call.step.tool),at:call.at,status:call.step.status==="ok"?"Completed":call.step.status,call,run:undefined}))
   ].sort((a,b)=>b.at-a.at);
   const selected=entries.find(e=>e.id===pick)??entries.find(e=>e.run)??entries[0];
-  useEffect(()=>{if(!pick&&selected)setPick(selected.id);},[pick,selected]);
+  const selectedRunId=selected?.run ? selected.id : undefined;
+  useEffect(()=>{
+    if(selectedRunId) {
+      lastRun.current=selectedRunId;
+      if(!pick)setPick(selectedRunId);
+    }
+  },[pick,selectedRunId]);
+  const returnRun=all.find(r=>"run-"+r.id===lastRun.current)??all[0];
   const canvas=useRef<HTMLDivElement>(null);
   function showLifecycle() {
-    setView("details");
+    if(!returnRun)return;
+    openEvent(selectedRunId??"run-"+returnRun.id);
     requestAnimationFrame(()=>{
       const panel=canvas.current;
       if(panel){panel.scrollTop=0;panel.focus({preventScroll:true});panel.scrollIntoView({block:"nearest"});}
     });
   }
   function openEvent(id:string) {
+    if(id.startsWith("run-"))lastRun.current=id;
     setPick(id);
     onSelect?.(id);
     setView("details");
@@ -82,15 +92,15 @@ export function CallTrajectory({initial,onSelect}:{initial?:string;onSelect?:(id
   return <div className="trajectory-workspace">
     <div className="trajectory-heading"><Route aria-hidden/><h1>Call trajectories</h1>
       <div className="trajectory-view-switch" role="group" aria-label="Telemetry presentation">
-        <button type="button" aria-pressed={view==="details"} onClick={showLifecycle}>Run lifecycle</button>
+        <button type="button" disabled={!returnRun} aria-pressed={view==="details" && !!selectedRunId} onClick={showLifecycle}>Run lifecycle</button>
         <button type="button" aria-pressed={view==="diagram"} onClick={()=>setView("diagram")}>Session diagram</button>
 
       </div></div>
     {!selected?<p>Session calls appear here as Horizon receives telemetry.</p>:view==="diagram"?<SessionDiagram events={entries} open={openEvent}/>:<div className="trajectory-columns">
-      <nav className="trajectory-index" aria-label="Session calls"><h2>Session calls</h2>{entries.map(e=><button type="button" key={e.id} aria-current={selected.id===e.id?"true":undefined} onClick={()=>{setPick(e.id);onSelect?.(e.id);}}>
+      <nav className="trajectory-index" aria-label="Session calls"><h2>Session calls</h2>{entries.map(e=><button type="button" key={e.id} aria-current={selected.id===e.id?"true":undefined} onClick={()=>openEvent(e.id)}>
         <strong>{e.label}</strong><small>{time(e.at)} · {e.status}</small></button>)}</nav>
       <div className="trajectory-canvas" ref={canvas} tabIndex={-1} key={selected.id}>{selected.run?<RunMap run={selected.run} wire={wire} archived={archived.some(r=>r.id===selected.run.id)}/>:selected.call&&
-        <article className="trajectory-map"><h2>Backend request</h2><p>{time(selected.at)} · Originating run unavailable</p><AgentFlow call={selected.call} wire={wire}/><ol><Stage kind="tool" icon={<Server/>} label={selected.call.step.mcp?"MCP dispatch":"Backend operation"}><TrailRow step={selected.call.step}/><p>{operationPurpose(selected.call.step)}</p></Stage></ol></article>}
+        <article className="trajectory-map"><h2>Backend request</h2>{returnRun&&<button type="button" className="trajectory-trigger" onClick={showLifecycle}><CornerDownLeft size={15}/>Return to #{returnRun.number} · {returnRun.surface}</button>}<p>{time(selected.at)} · Originating run unavailable</p><AgentFlow call={selected.call} wire={wire}/><ol><Stage kind="tool" icon={<Server/>} label={selected.call.step.mcp?"MCP dispatch":"Backend operation"}><TrailRow step={selected.call.step}/><p>{operationPurpose(selected.call.step)}</p></Stage></ol></article>}
       </div></div>}
   </div>;
 }
