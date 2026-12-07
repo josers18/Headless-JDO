@@ -85,7 +85,7 @@ export async function invoke(server: Server, name: string, args: JsonObject, tok
     throw error;
   });
   try {
-    const result = await observeMcpTool(server,name,fields,()=>client.callTool({name,arguments:args},undefined,{signal:stop}));
+    const result = await observeMcpTool(server,name,fields,()=>client.callTool({name,arguments:args},undefined,{signal:stop}),args);
     const blocks = Array.isArray(result.content) ? result.content : [];
     if (result.isError) {
       const details = blocks.find(block => block.type === "text")?.text;

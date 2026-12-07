@@ -565,3 +565,14 @@ dialog.trajectory-dialog {position:fixed;inset:0;margin:auto;width:min(1080px,96
 .life-server,.life-tool{padding:.5rem}.life-server svg,.life-tool svg{flex:none}.life-server{font-size:.85rem}
 .life-tool{border-top:1px solid var(--rule);font-size:.8rem}.life-tool>strong{color:var(--amber,#c38c52)}.life-tool small{display:block}
 .life-tool summary{cursor:pointer}.life-tool ul{padding-left:1rem;margin:.3rem 0}
+
+.trajectory-workspace>.trajectory-heading{position:sticky;top:0;background:var(--paper);z-index:2}
+.trajectory-dialog .trajectory-heading{top:-1rem}
+.life-runtime{width:min(100%,42rem)}
+.lifecycle .life-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(5rem,1fr));gap:.35rem;width:100%;margin:.35rem 0 0;text-align:left}
+.lifecycle .life-metrics>div{padding:.4rem;border:1px solid var(--rule);border-radius:.35rem;background:var(--paper)}
+.lifecycle .life-metrics dt{font-size:.69rem;color:var(--muted)}
+.lifecycle .life-metrics dd{margin:.18rem 0 0;font-size:1rem;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.lifecycle .life-metrics>div:first-child{border-color:var(--violet);color:var(--violet)}
+.branch-usage{padding:.35rem .5rem .55rem}.branch-usage>small{color:var(--muted)}
+@media(max-width:700px){.trajectory-dialog .trajectory-actions{z-index:3}.trajectory-dialog .trajectory-heading{top:2rem}}

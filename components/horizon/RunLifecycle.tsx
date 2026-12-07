@@ -7,6 +7,25 @@ import { mcpServerName, mcpToolName } from "@/lib/mcp/displayNames";
 import { runUsage, type Run } from "@/lib/client/siteTelemetry";
 import type { Hop } from "@/lib/client/trajectory";
 
+function UsageMetrics({input,output,calls,turns,estimated=false}:{input?:number;output?:number;calls?:number;turns?:number;estimated?:boolean}) {
+  const total=input!=null&&output!=null?input+output:undefined;
+  const metrics=[["Total tokens",total,true],["Input tokens",input,true],["Output tokens",output,true],["MCP calls",calls,false],["Turns",turns,false]] as const;
+  return <dl className="life-metrics">{metrics.map(([label,value,tokens])=><div key={label} title={value==null?"Unreported":undefined}><dt>{label}</dt>
+    <dd>{value==null?"—":(tokens&&estimated?"≈ ":"")+value.toLocaleString()}</dd></div>)}</dl>;
+}
+
+function BranchMetrics({steps,partial}:{steps:Step[];partial:boolean}) {
+  function sum(key:"requestTokens"|"responseTokens") {
+    if(partial || !steps.length || steps.some(step=>step[key]==null))return;
+    return steps.reduce((n,step)=>n+step[key]!,0);
+  }
+  const turns=!partial && steps.length && steps.every(step=>step.iteration!=null)
+    ? new Set(steps.map(step=>step.iteration)).size : undefined;
+  return <div className="branch-usage"><small>Estimated MCP payload tokens</small>
+    <UsageMetrics input={sum("requestTokens")} output={sum("responseTokens")} estimated
+      calls={steps.length&&!partial?steps.length:undefined} turns={turns}/></div>;
+}
+
 function Connector({count,join=false}:{count:number;join?:boolean}) {
   const centers=Array.from({length:count},(_,i)=>100*(i+.5)/count);
   return <svg aria-hidden="true" className="lifecycle-lines" width="100%" height="32">
@@ -57,13 +76,14 @@ export function RunLifecycle({run,hops}:{run:Run;hops:Hop[]}) {
       <small>{new Date(run.started).toLocaleTimeString()}{run.sourcePath&&" · "+run.sourcePath}</small></div>
     <div className="life-stem"/>
     <div className="life-node life-runtime"><strong>{run.cached?"Original execution":"Execution"}{run.meta?.model&&<> · <ModelName id={run.meta.model}/></>}</strong>
-      <small>{[count!=null?count+" MCP "+(count===1?"call":"calls"):undefined,turns!=null?turns+" "+(turns===1?"turn":"turns"):undefined,usage?(usage.exact?"":"≈ ")+(usage.inputTokens+usage.outputTokens).toLocaleString()+" tokens":undefined].filter(Boolean).join(" · ")}</small></div>
+      <UsageMetrics input={usage?.inputTokens} output={usage?.outputTokens} estimated={usage?.exact===false} calls={count} turns={turns}/></div>
     {branches.size>0?<div className="life-scroll" tabIndex={0} aria-label="MCP server branches">
       <div style={{minWidth:branches.size*142}}>
         <Connector count={branches.size}/>
         <div className="life-branches" style={{gridTemplateColumns:"repeat("+branches.size+", minmax(0,1fr))"}}>
           {Array.from(branches,([server,tools])=><div className="life-branch" key={server}>
             <strong className="life-server"><Server size={17}/>{mcpServerName(server)}</strong>
+            <BranchMetrics steps={Array.from(tools.values()).flat()} partial={count!=null&&observed<count}/>
             {Array.from(tools,([name,steps])=><BranchTool key={name} name={name} steps={steps} partial={count!=null&&observed<count}/>)}
           </div>)}</div>
         <Connector count={branches.size} join/>

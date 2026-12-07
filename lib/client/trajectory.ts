@@ -15,6 +15,7 @@ export function trajectoryHops(run:Run, wire:Wire[]): Hop[] {
     const physical = step.mcp ? step : previous;
     calls.set(key,{...previous,...step,server:physical.server,tool:physical.tool,
       mcp:previous.mcp || step.mcp, status:step.status==="running" && previous.status && previous.status!=="running" ? previous.status : step.status??previous.status,
+      requestTokens:step.requestTokens??previous.requestTokens, responseTokens:step.responseTokens??previous.responseTokens,
       input:step.input??previous.input, durationMs:step.durationMs??previous.durationMs,
       observedAt:Math.min(previous.observedAt??Infinity,step.observedAt??Infinity),
     });

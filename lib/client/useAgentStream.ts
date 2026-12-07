@@ -98,7 +98,7 @@ function backoffMs(attemptIndex: number): number {
 }
 
 type IncomingEvent =
-  | {type:"mcp_dispatch";server:string;tool:string;callId:string}
+  | {type:"mcp_dispatch"|"mcp_payload_usage";server:string;tool:string;callId:string;requestTokens?:number;responseTokens?:number}
   | {type:"brief_snapshot";text:string}
   | {type:"profile_snapshot";text:string}
   | {type:"provider_progress"|"provider_chunk"|"provider_reset";text:string}

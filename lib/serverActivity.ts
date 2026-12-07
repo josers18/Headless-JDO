@@ -1,3 +1,4 @@
+import { estimateTokens } from "./llm/tokenUsageCapture";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { cookies, headers } from "next/headers";
 import { telemetryRunScope } from "@/lib/telemetryRuntime";
@@ -6,7 +7,7 @@ import { recordUsage, type UsageEvent } from "./mcp/weeklyUsage";
 import { getRedis } from "./redis";
 import { getSessionId, getTokenCookie } from "./salesforce/token";
 
-export type McpDispatch = {type:"mcp_dispatch";server:string;tool:string;callId:string};
+export type McpDispatch = {type:"mcp_dispatch"|"mcp_payload_usage";requestTokens?:number;responseTokens?:number;server:string;tool:string;callId:string};
 export const mcpDispatchStream = new AsyncLocalStorage<(event:McpDispatch)=>void>();
 
 type CrmReadStep =
@@ -14,8 +15,8 @@ type CrmReadStep =
   | {type:"tool_result"; server:"salesforce_crm"; tool:string; callId:string; durationMs:number; is_error:boolean; preview:string};
 export const crmReadTrail = new AsyncLocalStorage<(step: CrmReadStep) => void>();
 
-export function observeMcpTool<T>(server:string, tool:string, fields:Record<string,unknown>, work:()=>Promise<T>) {
-  return observeBackend(server,tool,fields,work,true);
+export function observeMcpTool<T>(server:string, tool:string, fields:Record<string,unknown>, work:()=>Promise<T>, args=fields) {
+  return observeBackend(server,tool,fields,work,true,args);
 }
 
 export function trackUsage(event: Omit<UsageEvent, "surface">, surface?: string) {
@@ -41,6 +42,7 @@ export async function observeBackend<T>(
   fields: Record<string, unknown>,
   work: () => Promise<T>,
   mcp = false,
+  args = fields,
 ) {
   // Scheduler jobs have no browser session. Telemetry is best effort.
   const channel = activityChannel().catch(() => null),
@@ -51,7 +53,15 @@ export async function observeBackend<T>(
     const { inferenceRun } = await import("./salesforce/usageLookup");
     return inferenceRun.getStore() ?? (await headers()).get("x-horizon-run");
   })().catch(()=>null);
-  function publish(status: string) {
+  function size(value:unknown) {
+    try { const encoded=JSON.stringify(value); return encoded===undefined?undefined:estimateTokens(encoded); }
+    catch { return undefined; }
+  }
+  const requestTokens=mcp?size(args):undefined;
+  function publish(status: string, responseTokens?:number) {
+    if(mcp && status!=="Running") mcpDispatchStream.getStore()?.({
+      type:"mcp_payload_usage",callId:id,server:source,tool:title,requestTokens,responseTokens
+    });
     void channel
       .then(async (key) => {
         if (!key) return;
@@ -65,7 +75,7 @@ export async function observeBackend<T>(
         return getRedis()?.publish(
           key,
           JSON.stringify({
-            mcp,
+            mcp,requestTokens,responseTokens,
             runId:await runId,
             source,
             title,
@@ -94,7 +104,7 @@ export async function observeBackend<T>(
           ("ok" in value && value.ok === false));
     if (mcp) trackUsage({id, kind:"dispatch", server:source, tool:title, outcome:failed ? "error" : "ok", durationMs:Date.now()-start});
     finishStep(Boolean(failed));
-    publish(failed ? "Error" : "Completed");
+    publish(failed ? "Error" : "Completed",mcp?size(value):undefined);
     return value;
   } catch (e) {
     if (mcp) trackUsage({id, kind:"dispatch", server:source, tool:title, outcome:"error", durationMs:Date.now()-start});

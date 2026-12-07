@@ -13,13 +13,13 @@ const initial = ():Snapshot => ({lastNumber:0,runs:[],wire:[],archived:[],prior:
 const labels:Record<string,string> = {brief:"Morning brief",ask:"Ask Horizon",priority:"Priority queue",pulse:"Portfolio pulse",
   drafts:"Pre-drafted actions",arc:"Today’s arc",client:"Customer profile",prep:"Call preparation",insights:"Section insights","pulse-strip":"Book overview"};
 function label(surface:string) { return labels[surface.split("/")[2]??""] ?? surface; }
-type Event = {type:string;description?:string;model?:string;backend?:string;endpoint?:string;usage?:RunUsage & {model?:string};durationMs?:number;
+type Event = {requestTokens?:number;responseTokens?:number;type:string;description?:string;model?:string;backend?:string;endpoint?:string;usage?:RunUsage & {model?:string};durationMs?:number;
   turns?:number;inputTokens?:number;outputTokens?:number;exact?:boolean;iteration?:number;server?:string;tool?:string;name?:string;
   callId?:string;input?:unknown;is_error?:boolean;isError?:boolean;resultTokens?:number;preview?:string};
 type Entry = {at:number} & (
   {kind:"turn";detail:{id:string;surface:string;event:Event}} |
   {kind:"visual";detail:{traceId:string;module:string;operation:string;status:string;tool?:string;server?:string;elapsed?:number;args?:unknown;request?:unknown;preview?:string;usage?:Record<string,number>}} |
-  {kind:"backend";detail:{id:string;runId?:string;mcp?:boolean;source:string;title:string;status:string;request?:string;latencyMs?:number}}
+  {kind:"backend";detail:{id:string;runId?:string;mcp?:boolean;source:string;title:string;status:string;request?:string;requestTokens?:number;responseTokens?:number;latencyMs?:number}}
 );
 declare global { interface Window {horizonTelemetryQueue?:Entry[];horizonTelemetryReceive?:(e:Entry)=>void} }
 let state = initial(), scope = "", frame = 0;
@@ -163,7 +163,7 @@ function receive(entry:Entry) {
     }
     const old=state.wire.find(w=>w.id===d.id);
     if(old && old.step.status!=="running" && d.status==="Running")return;
-    const row:Wire={id:d.id,runId:d.runId,at:old?.at??at,step:{mcp:d.mcp,callId:d.id,server:d.source,tool:d.title,input:parseRequest(d.request),
+    const row:Wire={id:d.id,runId:d.runId,at:old?.at??at,step:{requestTokens:d.requestTokens,responseTokens:d.responseTokens,mcp:d.mcp,callId:d.id,server:d.source,tool:d.title,input:parseRequest(d.request),
       observedAt:old?.at??at,status:d.status==="Running"?"running":d.status==="Error"?"error":"ok",durationMs:d.status==="Running"?undefined:d.latencyMs}};
     if (d.runId && d.mcp) {
       const link=(r:Run)=>r.id===d.runId ? withMcpTool(r,d.source,d.title,d.id) : r;
@@ -194,6 +194,10 @@ function receive(entry:Entry) {
       if(e.model||e.backend)r.meta={backend:e.backend??r.meta?.backend??"",model:e.model??r.meta?.model??"",endpoint:e.endpoint??r.meta?.endpoint};
       if(e.type==="start" && e.description)r.description=e.description;
       switch(e.type){
+        case "mcp_payload_usage":
+          r.dispatches=r.dispatches?.map(step=>step.callId===e.callId
+            ? {...step,requestTokens:e.requestTokens,responseTokens:e.responseTokens} : step);
+          break;
         case "mcp_dispatch":
           if(e.server && e.tool && e.callId) {
             r=withMcpTool(r,e.server,e.tool,e.callId);

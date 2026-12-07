@@ -11,6 +11,8 @@ import { JDO_MCP } from "@/lib/mcp/urls";
 import { formatToolLeafForDisplay } from "@/lib/utils";
 
 export interface Step {
+  requestTokens?:number;
+  responseTokens?:number;
   observedAt?: number;
   mcp?: boolean;
   callId?: string;
