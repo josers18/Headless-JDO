@@ -6,6 +6,7 @@ import { Bot, CornerDownLeft, Monitor, Route, Server, Wrench, X } from "lucide-r
 import { runCallLabel, runDescription, runUsage, subscribeTelemetry, telemetrySnapshot, type Run, type Wire } from "@/lib/client/siteTelemetry";
 import { trajectoryHops } from "@/lib/client/trajectory";
 import { mcpServerName, mcpToolName } from "@/lib/mcp/displayNames";
+import { SessionDiagram } from "./SessionDiagram";
 import { ModelName } from "./ModelName";
 import { actionType, TrailRow, type Step } from "./ReasoningTrail";
 
@@ -52,6 +53,7 @@ function RunMap({run,wire,archived}:{run:Run;wire:Wire[];archived:boolean}) {
 export function CallTrajectory({initial,onSelect}:{initial?:string;onSelect?:(id:string)=>void}) {
   const {runs,archived,wire}=useSyncExternalStore(subscribeTelemetry,telemetrySnapshot,telemetrySnapshot);
   const [pick,setPick]=useState(initial);
+  const [view,setView]=useState<"diagram"|"details">(initial?"details":"diagram");
   const all=[...runs,...archived].sort((a,b)=>b.number-a.number);
   const linkedIds=new Set(all.flatMap(r=>[r.id,...(r.mcpCallIds??[])]));
   const entries=[
@@ -60,9 +62,18 @@ export function CallTrajectory({initial,onSelect}:{initial?:string;onSelect?:(id
   ].sort((a,b)=>b.at-a.at);
   const selected=entries.find(e=>e.id===pick)??entries[0];
   useEffect(()=>{if(!pick&&selected)setPick(selected.id);},[pick,selected]);
+  function openEvent(id:string) {
+    setPick(id);
+    onSelect?.(id);
+    setView("details");
+  }
   return <div className="trajectory-workspace">
-    <div className="trajectory-heading"><Route aria-hidden/><h1>Call trajectories</h1></div>
-    {!selected?<p>Session calls appear here as Horizon receives telemetry.</p>:<div className="trajectory-columns">
+    <div className="trajectory-heading"><Route aria-hidden/><h1>Call trajectories</h1>
+      <div className="trajectory-view-switch" role="group" aria-label="Telemetry presentation">
+        <button type="button" aria-pressed={view==="diagram"} onClick={()=>setView("diagram")}>Session diagram</button>
+        <button type="button" aria-pressed={view==="details"} onClick={()=>setView("details")}>Event details</button>
+      </div></div>
+    {!selected?<p>Session calls appear here as Horizon receives telemetry.</p>:view==="diagram"?<SessionDiagram events={entries} open={openEvent}/>:<div className="trajectory-columns">
       <nav className="trajectory-index" aria-label="Session calls"><h2>Session calls</h2>{entries.map(e=><button type="button" key={e.id} aria-current={selected.id===e.id?"true":undefined} onClick={()=>{setPick(e.id);onSelect?.(e.id);}}>
         <strong>{e.label}</strong><small>{time(e.at)} · {e.status}</small></button>)}</nav>
       <div className="trajectory-canvas" key={selected.id}>{selected.run?<RunMap run={selected.run} wire={wire} archived={archived.some(r=>r.id===selected.run.id)}/>:selected.call&&

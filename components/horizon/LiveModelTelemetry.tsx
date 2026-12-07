@@ -33,7 +33,7 @@ export function LiveModelTelemetry({open,close,runtimeLabel}:{open:boolean;close
   return <aside ref={ref} id="site-telemetry" aria-label="Live model telemetry" className="site-telemetry component-trace">
     <div className="site-telemetry-head"><div><small><Radio size={14}/> Live · This session</small><h2>Model telemetry</h2><p className="telemetry-runtime"><span>Active runtime</span><strong>{runtimeLabel}</strong></p></div>
       <button ref={closer} aria-label="Close telemetry" className="drawer-x" onClick={close}><X size={24}/></button></div>
-    <Link href={{pathname:"/telemetry"}} className="trajectory-open" onClick={close}><Route size={16}/> Explore call trajectories</Link>
+    <Link href={{pathname:"/telemetry"}} className="trajectory-open" onClick={close}><Route size={16}/> Open session diagram</Link>
     <nav aria-label="Telemetry views">{(["runs","models","wire","activity"] as const).map(key=><button key={key} aria-pressed={view===key}
       onClick={()=>setView(key)}>{key==="runs"?"Runs":key==="models"?"Models":key==="activity"?"Activity":"Backend calls"}</button>)}</nav>
     {view==="activity" ? <div className="telemetry-scroll"><h3>Session activity</h3><AgentLog/><TokenSpendPanel/></div> : <TelemetryBody view={view} openTrajectory={setTrajectory}/>}
