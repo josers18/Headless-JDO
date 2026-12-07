@@ -6,6 +6,7 @@ import { Bot, CornerDownLeft, Monitor, Route, Server, Wrench, X } from "lucide-r
 import { runCallLabel, runDescription, runUsage, subscribeTelemetry, telemetrySnapshot, type Run, type Wire } from "@/lib/client/siteTelemetry";
 import { trajectoryHops } from "@/lib/client/trajectory";
 import { mcpServerName, mcpToolName } from "@/lib/mcp/displayNames";
+import { RunLifecycle } from "./RunLifecycle";
 import { AgentFlow } from "./AgentFlow";
 import { SessionDiagram } from "./SessionDiagram";
 import { ModelName } from "./ModelName";
@@ -36,7 +37,8 @@ function RunMap({run,wire,archived}:{run:Run;wire:Wire[];archived:boolean}) {
   const total=run.cached?"0 session tokens":usage?(usage.exact?"":"≈ ")+(usage.inputTokens+usage.outputTokens).toLocaleString()+" tokens":undefined;
   return <article className="trajectory-map"><h2>#{run.number} · {run.surface}</h2>
     <p>{metric(time(run.started),run.meta?.backend,runCallLabel(run),total)}</p>
-    <AgentFlow run={run} wire={wire}/>
+    <RunLifecycle run={run} hops={hops}/>
+    <details><summary>Sequence diagram</summary><AgentFlow run={run} wire={wire}/></details>
     <h3>Execution details</h3><ol><Stage kind="source" label="Request source" icon={<Monitor/>}><strong>{run.surface}</strong><p>{runDescription(run)}</p>{run.sourcePath&&<code>{run.sourcePath}</code>}</Stage>
       {run.cached && <Stage kind="source" label="Cache replay" icon={<CornerDownLeft/>}><p>Returned a saved response. Any model and tool details below describe the original execution.</p></Stage>}
       {!run.iterations.length && run.meta?.model && run.meta.model!=="Salesforce CRM" &&

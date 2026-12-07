@@ -554,3 +554,14 @@ dialog.trajectory-dialog {position:fixed;inset:0;margin:auto;width:min(1080px,96
 .actor-strip .actor-branches{display:grid;gap:.3rem;border-left:1px solid var(--rule);padding-left:.35rem}
 .actor-branches>span{display:flex;align-items:center;gap:.4rem}
 .flow-actor{overflow-wrap:anywhere}.actor-strip>svg,.actor-branches svg{flex:none}
+
+.lifecycle{margin:1rem 0;padding:1rem .6rem;border:1px solid var(--rule);border-radius:10px;background:var(--paper)}
+.lifecycle h3,.life-server,.life-tool>strong{display:flex;align-items:center;gap:.4rem}.lifecycle h3{margin:0 0 1rem}
+.life-node{display:grid;justify-items:center;gap:.25rem;margin:auto;width:fit-content;max-width:95%;padding:.55rem .9rem;text-align:center;background:var(--surface);border:1px solid var(--rule);border-radius:.6rem;overflow-wrap:anywhere}
+.life-source>svg,.life-server{color:var(--violet)}.life-result>svg{color:var(--green,#4b9d80)}
+.life-stem{height:18px;width:2px;margin:auto;background:var(--muted)}
+.life-scroll{overflow-x:auto}.lifecycle-lines{display:block;color:var(--muted);stroke-width:1.5}
+.life-branches{display:grid}.life-branch{margin:0 .22rem;border:1px solid var(--rule);background:var(--surface);border-radius:.5rem;overflow-wrap:anywhere}
+.life-server,.life-tool{padding:.5rem}.life-server svg,.life-tool svg{flex:none}.life-server{font-size:.85rem}
+.life-tool{border-top:1px solid var(--rule);font-size:.8rem}.life-tool>strong{color:var(--amber,#c38c52)}.life-tool small{display:block}
+.life-tool summary{cursor:pointer}.life-tool ul{padding-left:1rem;margin:.3rem 0}
