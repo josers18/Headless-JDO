@@ -11,6 +11,7 @@ import { JDO_MCP } from "@/lib/mcp/urls";
 import { formatToolLeafForDisplay } from "@/lib/utils";
 
 export interface Step {
+  observedAt?: number;
   mcp?: boolean;
   callId?: string;
   durationMs?: number;
@@ -29,6 +30,7 @@ export type RunUsage = { models?: {model:string;inputTokens:number;outputTokens:
 
 /** Per-iteration exact model usage, keyed by iteration number. */
 export interface IterationUsage {
+  observedAt?: number;
   backend?: string;
   model?: string;
   endpoint?: string;
@@ -356,7 +358,7 @@ function formatDuration(ms: number) {
   return ms < 1000 ? ms + " ms" : (ms / 1000).toFixed(2) + " s";
 }
 
-function actionType(step: Step) {
+export function actionType(step: Step) {
   const name = step.tool.toLowerCase();
   if (/metadata|describe|schema|list/.test(name)) return {icon: FileSearch, label: "Discovery"};
   if (/query|so?ql/.test(name)) return {icon: Database, label: "Query"};

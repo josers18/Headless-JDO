@@ -3,15 +3,18 @@ import { TelemetryCallLabels } from "./TelemetryCallLabels";
 import {ModelName,ModelNames} from "./ModelName";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { TrajectoryDialog } from "./CallTrajectory";
 import { AgentLog } from "./AgentLog";
 import { TokenSpendPanel } from "./TokenSpendPanel";
-import { Activity, ChevronRight, Radio, X } from "lucide-react";
+import { Activity, ChevronRight, Route, Radio, X } from "lucide-react";
 import { ProviderIcon, runModelNames } from "./ProviderIcon";
 import { TraceDetails, TrailRow } from "./ReasoningTrail";
 import { modelStats, refreshModelUsage, runCallLabel, runDescription, runUsage, startTelemetry, subscribeTelemetry, telemetrySnapshot, totals } from "@/lib/client/siteTelemetry";
 
 export function LiveModelTelemetry({open,close,runtimeLabel}:{open:boolean;close:()=>void;runtimeLabel:string}){
   useEffect(startTelemetry,[]);
+  const [trajectory,setTrajectory]=useState<string>();
   const ref=useRef<HTMLElement>(null);
   const closer=useRef<HTMLButtonElement>(null);
   const [view,setView]=useState<"runs"|"models"|"wire"|"activity">("runs");
@@ -30,13 +33,15 @@ export function LiveModelTelemetry({open,close,runtimeLabel}:{open:boolean;close
   return <aside ref={ref} id="site-telemetry" aria-label="Live model telemetry" className="site-telemetry component-trace">
     <div className="site-telemetry-head"><div><small><Radio size={14}/> Live · This session</small><h2>Model telemetry</h2><p className="telemetry-runtime"><span>Active runtime</span><strong>{runtimeLabel}</strong></p></div>
       <button ref={closer} aria-label="Close telemetry" className="drawer-x" onClick={close}><X size={24}/></button></div>
+    <Link href={{pathname:"/telemetry"}} className="trajectory-open" onClick={close}><Route size={16}/> Explore call trajectories</Link>
     <nav aria-label="Telemetry views">{(["runs","models","wire","activity"] as const).map(key=><button key={key} aria-pressed={view===key}
       onClick={()=>setView(key)}>{key==="runs"?"Runs":key==="models"?"Models":key==="activity"?"Activity":"Backend calls"}</button>)}</nav>
-    {view==="activity" ? <div className="telemetry-scroll"><h3>Session activity</h3><AgentLog/><TokenSpendPanel/></div> : <TelemetryBody view={view}/>}
+    {view==="activity" ? <div className="telemetry-scroll"><h3>Session activity</h3><AgentLog/><TokenSpendPanel/></div> : <TelemetryBody view={view} openTrajectory={setTrajectory}/>}
+    {trajectory && <TrajectoryDialog initial={trajectory} close={()=>setTrajectory(undefined)}/>}
   </aside>;
 }
 
-function TelemetryBody({view}:{view:"runs"|"models"|"wire"}){
+function TelemetryBody({view,openTrajectory}:{view:"runs"|"models"|"wire";openTrajectory:(id:string)=>void}){
   const {runs,wire,prior,archived}=useSyncExternalStore(subscribeTelemetry,telemetrySnapshot,telemetrySnapshot);
   const all=[...runs,...archived];
   const salesforceRuns=all.filter(r=>!r.cached && r.meta?.model!=="Salesforce CRM" && ["models","coworker"].includes(r.meta?.backend??""));
@@ -78,8 +83,8 @@ function TelemetryBody({view}:{view:"runs"|"models"|"wire"}){
     </>:view==="wire"?<>
       <h3>Backend calls</h3><p className="sub">Server requests as they arrive. A request can also appear under its originating run.</p>
       {wire.map(w=>{
-        const owner=w.runId && all.find(r=>r.id===w.runId);
-        return <div key={w.id}><small>{new Date(w.at).toLocaleTimeString()}{owner && <> · #{owner.number} {owner.surface}</>}</small><TrailRow step={w.step}/></div>;
+        const owner=all.find(r=>r.id===w.runId || r.id===w.id || r.mcpCallIds?.includes(w.id));
+        return <div key={w.id}><small>{new Date(w.at).toLocaleTimeString()}{owner && <> · #{owner.number} {owner.surface}</>}</small> <button className="trajectory-trigger" title="View call trajectory" aria-label={"View trajectory for "+w.step.tool} onClick={()=>openTrajectory(owner?"run-"+owner.id:"wire-"+w.id)}><Route size={16}/></button><TrailRow step={w.step}/></div>;
       })}
       {!wire.length&&<p>Waiting for a backend call.</p>}
     </>:<>
@@ -104,6 +109,7 @@ function TelemetryBody({view}:{view:"runs"|"models"|"wire"}){
             ? <span className="run-call-pairs">{r.cached && <span className="original-run-count">Original run{r.mcpCallIds?.length ? " ("+r.mcpCallIds.length+" calls)" : ""}</span>}
                 {r.mcpTools.map(t=><TelemetryCallLabels key={t.server+"/"+t.tool} server={t.server} tool={t.tool}/>)}</span>
             : <span>{r.status==="Running"?"Awaiting MCP dispatch":"MCP unreported"}</span>}
+          <button type="button" className="trajectory-trigger" aria-label={"View trajectory for run "+r.number} onClick={e=>{e.preventDefault();openTrajectory("run-"+r.id);}}><Route size={15}/> View trajectory</button>
         </span></summary>
         <div className="telemetry-run-details"><TraceDetails steps={r.steps} usage={r.usage} iterationUsage={r.iterations} inferenceMeta={r.meta} durationMs={r.latency} turns={r.turns}
           note={r.cached?"Original run telemetry. Replaying this result used 0 session tokens.":r.ended?"Observed in browser · "+((r.ended-r.started)/1000).toFixed(2)+" s":undefined}/></div>

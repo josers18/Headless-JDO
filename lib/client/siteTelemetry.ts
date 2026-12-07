@@ -3,9 +3,9 @@ import type { IterationUsage, RunUsage, Step } from "@/components/horizon/Reason
 type Meta = {model:string;backend:string;endpoint?:string};
 type Status = "Running"|"Completed"|"Cancelled"|"Error"|"Interrupted";
 type McpTool = {server:string;tool:string};
-export type Run = {mcpCallIds?:string[];mcpTools?:McpTool[];id:string;number:number;description?:string;lookup?:string;checkedAt?:number;firstReport?:number;lastReport?:number;toolCount?:number;surface:string;started:number;status:Status;cached?:boolean;ended?:number;
+export type Run = {sourcePath?:string;dispatches?:Step[];mcpCallIds?:string[];mcpTools?:McpTool[];id:string;number:number;description?:string;lookup?:string;checkedAt?:number;firstReport?:number;lastReport?:number;toolCount?:number;surface:string;started:number;status:Status;cached?:boolean;ended?:number;
   meta?:Meta;usage?:RunUsage;latency?:number;turns?:number;iterations:IterationUsage[];steps:Step[]};
-type Wire = {id:string;runId?:string;at:number;step:Step};
+export type Wire = {id:string;runId?:string;at:number;step:Step};
 type Totals = {runs:number;tools:number;turns:number;input:number;output:number;reported:number;estimated:boolean};
 const emptyTotals = ():Totals => ({runs:0,tools:0,turns:0,input:0,output:0,reported:0,estimated:false});
 type Snapshot = {archived:Run[];lastNumber:number;runs:Run[];wire:Wire[];prior:Totals};
@@ -121,7 +121,7 @@ export function modelStats(runs:Run[], prior:Totals): ModelStats[] {
   return [...groups.values()].sort((a,b)=>(b.input+b.output)-(a.input+a.output) || b.runs-a.runs);
 }
 function compact(r:Run):Run {
-  return {...r,description:undefined,toolCount:r.toolCount??r.steps.length,steps:[],turns:r.turns??r.iterations.length,
+  return {...r,dispatches:undefined,description:undefined,toolCount:r.toolCount??r.steps.length,steps:[],turns:r.turns??r.iterations.length,
     usage:runUsage(r),iterations:[]};
 }
 let wakeLookup:(()=>void)|undefined;
@@ -164,7 +164,7 @@ function receive(entry:Entry) {
     const old=state.wire.find(w=>w.id===d.id);
     if(old && old.step.status!=="running" && d.status==="Running")return;
     const row:Wire={id:d.id,runId:d.runId,at:old?.at??at,step:{mcp:d.mcp,callId:d.id,server:d.source,tool:d.title,input:parseRequest(d.request),
-      status:d.status==="Running"?"running":d.status==="Error"?"error":"ok",durationMs:d.status==="Running"?undefined:d.latencyMs}};
+      observedAt:old?.at??at,status:d.status==="Running"?"running":d.status==="Error"?"error":"ok",durationMs:d.status==="Running"?undefined:d.latencyMs}};
     if (d.runId && d.mcp) {
       const link=(r:Run)=>r.id===d.runId ? withMcpTool(r,d.source,d.title,d.id) : r;
       state={...state,runs:state.runs.map(link),archived:state.archived.map(link)};
@@ -177,6 +177,7 @@ function receive(entry:Entry) {
     const previous=retained ?? state.archived.find(r=>r.id===id);
     const surface=entry.kind==="turn"?label(entry.detail.surface):entry.detail.module;
     let r:Run={id,surface,number:state.lastNumber+1,started:at,status:"Running",steps:[],iterations:[],...previous};
+    if(entry.kind==="turn" && entry.detail.surface.startsWith("/")) r.sourcePath=entry.detail.surface.split(/[?#]/)[0];
     if (!previous) {
       for (const call of state.wire) if (call.runId===id && call.step.mcp) r=withMcpTool(r,call.step.server,call.step.tool,call.id);
     }
@@ -186,7 +187,7 @@ function receive(entry:Entry) {
       const input=u?.inputTokens??u?.input_tokens??u?.prompt_tokens,output=u?.outputTokens??u?.output_tokens??u?.completion_tokens;
       if(input!=null&&output!=null)r.usage={inputTokens:input,outputTokens:output,exact:true};
       r.status=visual.status as Status;r.latency=visual.elapsed;
-      r.steps=[{callId:id,server:visual.server??"Visual research",tool:visual.tool??visual.operation,input:safeInput(visual.args??visual.request),
+      r.steps=[{observedAt:r.steps[0]?.observedAt??at,callId:id,server:visual.server??"Visual research",tool:visual.tool??visual.operation,input:safeInput(visual.args??visual.request),
         status:r.status==="Running"?"running":r.status==="Completed"?"ok":"error",durationMs:visual.elapsed,preview:visual.preview?.slice(0,3200)}];
     }else if(entry.kind==="turn"){
       const e=entry.detail.event;
@@ -194,20 +195,24 @@ function receive(entry:Entry) {
       if(e.type==="start" && e.description)r.description=e.description;
       switch(e.type){
         case "mcp_dispatch":
-          if(e.server && e.tool && e.callId) r=withMcpTool(r,e.server,e.tool,e.callId);
+          if(e.server && e.tool && e.callId) {
+            r=withMcpTool(r,e.server,e.tool,e.callId);
+            if(!r.dispatches?.some(step=>step.callId===e.callId))
+              r.dispatches=[...(r.dispatches??[]),{mcp:true,callId:e.callId,server:e.server,tool:e.tool,observedAt:at}];
+          }
           break;
         case "cached": r.cached=true;break;
         case "usage_meta": if(e.usage){r.usage=e.usage;r.latency=e.usage.durationMs??r.latency;
           if(e.usage.model)r.meta={backend:r.meta?.backend??"",endpoint:r.meta?.endpoint,model:e.usage.model};}break;
         case "run_latency": r.latency=e.durationMs;r.turns=e.turns;break;
         case "iteration_usage": if(e.iteration!=null && e.inputTokens!=null && e.outputTokens!=null){
-          r.iterations=[...r.iterations.filter(i=>i.iteration!==e.iteration),{iteration:e.iteration,inputTokens:e.inputTokens,
+          r.iterations=[...r.iterations.filter(i=>i.iteration!==e.iteration),{observedAt:at,iteration:e.iteration,inputTokens:e.inputTokens,
             outputTokens:e.outputTokens,exact:e.exact===true,durationMs:e.durationMs,model:e.model}];}break;
         case "tool_use": case "tool_call": case "tool_result":{
           const tool=e.tool??e.name??"Tool",server=e.server??tool.split("__").slice(0,-1).join("__");
           const result=e.type==="tool_result";
           const index=result?r.steps.findIndex(s=>s.status==="running"&&(e.callId?s.callId===e.callId:s.tool===tool&&s.server===server)):-1;
-          const step:Step={...(index>=0?r.steps[index]:{input:safeInput(e.input),iteration:r.iterations.at(-1)?.iteration}),callId:e.callId,tool,server,
+          const step:Step={...(index>=0?r.steps[index]:{observedAt:at,input:safeInput(e.input),iteration:e.iteration??r.iterations.at(-1)?.iteration}),callId:e.callId,tool,server,
             status:result?(e.isError||e.is_error?"error":"ok"):"running",preview:e.preview?.slice(0,3200),durationMs:e.durationMs,resultTokens:e.resultTokens};
           r.steps=index<0?[...r.steps,step]:r.steps.map((s,i)=>i===index?step:s);break;
         }
